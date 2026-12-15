@@ -12,6 +12,7 @@
         <MudText Typo="Typo.h4" Style="margin: 16px">Factions</MudText>
     </MudCardHeader>
     <MudCardContent>
+        <PlayFilterControl Load="@StatisticClient.GetFactionStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats"
                         NavigationFormat="stats/factions/{0}"
                         GetCustomNamePrefixFragment="GetFactionIcon" />
@@ -21,12 +22,6 @@
 @code
 {
     private Statistics _statistics = new();
-
-    protected override async Task OnParametersSetAsync()
-    {
-        _statistics = await StatisticClient.GetFactionStatistics();
-        StateHasChanged();
-    }
 
     private RenderFragment? GetFactionIcon(object o)
     {

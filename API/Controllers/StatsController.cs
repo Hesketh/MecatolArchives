@@ -50,7 +50,7 @@ public sealed class StatsController : ControllerBase
     }
 
     [HttpGet("factions")]
-    public ActionResult<Statistics> GetFactionStats()
+    public ActionResult<Statistics> GetFactionStats([FromQuery] PlayFilter filter)
     {
         var overall = new Statistics();
 
@@ -60,9 +60,8 @@ public sealed class StatsController : ControllerBase
             statsLookup[faction.Identifier] = new Statistic(faction.Name, faction.Identifier);
         }
 
-        foreach (var play in _db.Plays.Include(x => x.Players)
-                     .ThenInclude(x => x.Faction)
-                     .Where(x => x.Players.Any(y => y.Winner)))
+        foreach (var play in GetFinishedPlays(filter).Include(x => x.Players)
+                     .ThenInclude(x => x.Faction))
         {
             foreach (var player in play.Players)
             {
@@ -82,14 +81,13 @@ public sealed class StatsController : ControllerBase
     }
 
     [HttpGet("people")]
-    public ActionResult<Statistics> GetPeopleStats()
+    public ActionResult<Statistics> GetPeopleStats([FromQuery] PlayFilter filter)
     {
         var overall = new Statistics();
 
         var statsLookup = new Dictionary<Guid, Statistic>();
-        foreach (var play in _db.Plays.Include(x => x.Players)
-                     .ThenInclude(x => x.Person)
-                     .Where(x => x.Players.Any(y => y.Winner)))
+        foreach (var play in GetFinishedPlays(filter).Include(x => x.Players)
+                     .ThenInclude(x => x.Person))
         {
             foreach (var player in play.Players.Where(x => !x.Person.HideFromStatistics))
             {
@@ -145,6 +143,22 @@ public sealed class StatsController : ControllerBase
         }
 
         return Ok(overall);
+    }
+
+    private IQueryable<DBM.Play> GetFinishedPlays(PlayFilter filter)
+    {
+        var plays = _db.Plays.Where(x => x.Players.Any(y => y.Winner));
+
+        if (filter.PlayerCounts.Length > 0)
+            plays = plays.Where(x => filter.PlayerCounts.Contains(x.Players.Count));
+
+        foreach (var expansion in filter.WithExpansions)
+            plays = plays.Where(x => x.Expansions.Any(y => y.Identifier == expansion));
+
+        if (filter.WithoutExpansions.Length > 0)
+            plays = plays.Where(x => !x.Expansions.Any(y => filter.WithoutExpansions.Contains(y.Identifier)));
+
+        return plays;
     }
 
     private static void AddResult(Statistic stats, DBM.Play play, DBM.Player player)

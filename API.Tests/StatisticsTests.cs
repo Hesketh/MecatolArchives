@@ -28,6 +28,80 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Results_can_be_filtered_by_the_number_of_players()
+    {
+        var ada = await CreatePlayer();
+        Post.Player[] others =
+        [
+            await CreatePlayer(), await CreatePlayer(), await CreatePlayer(), await CreatePlayer(hidePerson: true)
+        ];
+        // Ada wins with three players, then loses with four and five
+        await CreatePlay([With(ada, 10, true), ..others[..2]]);
+        await CreatePlay([With(ada, 5, false), With(others[0], 10, true), ..others[1..3]]);
+        await CreatePlay([With(ada, 0, false), With(others[0], 10, true), ..others[1..]]);
+
+        await AssertAda([], plays: 3, wins: 1, points: 50);
+        await AssertAda([3], plays: 1, wins: 1, points: 100);
+        await AssertAda([3, 5], plays: 2, wins: 1, points: 50);
+        // Hidden people still count as players
+        await AssertAda([5], plays: 1, wins: 0, points: 0);
+
+        Assert.Null(Find(await Statistics.GetPeopleStatistics(new PlayFilter { PlayerCounts = [3] }), others[2].PersonIdentifier));
+        Assert.Empty((await Statistics.GetPeopleStatistics(new PlayFilter { PlayerCounts = [8] })).Stats);
+        // Factions are listed even if they have not been played
+        Assert.Equal(0, Find(await Statistics.GetFactionStatistics(new PlayFilter { PlayerCounts = [3] }), others[2].FactionIdentifier)!.Plays);
+        Assert.Equal(0, (await Statistics.GetFactionStatistics(new PlayFilter { PlayerCounts = [8] })).Overall.Plays);
+
+        async Task AssertAda(int[] playerCounts, int plays, int wins, double points)
+        {
+            var filter = new PlayFilter { PlayerCounts = playerCounts };
+            AssertStatistic(await Statistics.GetPeopleStatistics(filter), ada.PersonIdentifier, plays, wins,
+                points);
+            AssertStatistic(await Statistics.GetFactionStatistics(filter), ada.FactionIdentifier, plays, wins,
+                points);
+        }
+    }
+
+    [Fact]
+    public async Task Results_can_be_filtered_by_expansion()
+    {
+        var first = await Expansions.CreateAsync(new Post.Expansion { Name = "First" });
+        var second = await Expansions.CreateAsync(new Post.Expansion { Name = "Second" });
+        var ada = await CreatePlayer(points: 10, winner: true);
+        var grace = await CreatePlayer();
+        // One game each with no expansions, the first, the second and both. The last has another player.
+        await CreateGame([], ada);
+        await CreateGame([first], ada);
+        await CreateGame([second], ada);
+        await CreateGame([first, second], ada, grace);
+
+        await AssertPlays(4, new PlayFilter());
+        await AssertPlays(2, new PlayFilter { WithExpansions = [first.Identifier] });
+        await AssertPlays(2, new PlayFilter { WithoutExpansions = [first.Identifier] });
+        await AssertPlays(1, new PlayFilter { WithExpansions = [first.Identifier, second.Identifier] });
+        await AssertPlays(1, new PlayFilter { WithoutExpansions = [first.Identifier, second.Identifier] });
+        await AssertPlays(1, new PlayFilter
+            { WithExpansions = [first.Identifier], WithoutExpansions = [second.Identifier] });
+        await AssertPlays(1, new PlayFilter { PlayerCounts = [2], WithExpansions = [first.Identifier] });
+        await AssertPlays(0, new PlayFilter { PlayerCounts = [2], WithoutExpansions = [first.Identifier] });
+
+        Task CreateGame(Expansion[] expansions, params Post.Player[] players)
+        {
+            return Plays.CreateAsync(new Post.Play
+            {
+                Players = players,
+                ExpansionIdentifiers = expansions.Select(x => x.Identifier).ToArray()
+            });
+        }
+
+        async Task AssertPlays(int plays, PlayFilter filter)
+        {
+            Assert.Equal(plays, Find(await Statistics.GetPeopleStatistics(filter), ada.PersonIdentifier)?.Plays ?? 0);
+            Assert.Equal(plays, Find(await Statistics.GetFactionStatistics(filter), ada.FactionIdentifier)!.Plays);
+        }
+    }
+
+    [Fact]
     public async Task A_persons_results_are_split_by_faction()
     {
         var ada = await CreatePlayer(points: 10, winner: true);

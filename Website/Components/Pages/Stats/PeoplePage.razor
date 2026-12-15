@@ -11,6 +11,7 @@
         <MudText Typo="Typo.h4" Style="margin: 16px">People</MudText>
     </MudCardHeader>
     <MudCardContent>
+        <PlayFilterControl Load="@StatisticClient.GetPeopleStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats" NavigationFormat="stats/people/{0}" />
     </MudCardContent>
 </MudCard>
@@ -18,10 +19,4 @@
 @code
 {
     private Statistics _statistics = new();
-
-    protected override async Task OnParametersSetAsync()
-    {
-        _statistics = await StatisticClient.GetPeopleStatistics();
-        StateHasChanged();
-    }
 }

@@ -9,9 +9,9 @@ public sealed class StatisticClient : Client
     {
     }
 
-    public async Task<Statistics> GetFactionStatistics()
+    public async Task<Statistics> GetFactionStatistics(PlayFilter? filter = null)
     {
-        return await GetAsync<Statistics>("stats/factions");
+        return await GetAsync<Statistics>("stats/factions?" + GetQuery(filter ?? new PlayFilter()));
     }
 
     public async Task<Statistics> GetPersonFactionStatistics(Guid personIdentifier)
@@ -19,9 +19,9 @@ public sealed class StatisticClient : Client
         return await GetAsync<Statistics>($"stats/factions/person={personIdentifier}");
     }
 
-    public async Task<Statistics> GetPeopleStatistics()
+    public async Task<Statistics> GetPeopleStatistics(PlayFilter? filter = null)
     {
-        return await GetAsync<Statistics>("stats/people");
+        return await GetAsync<Statistics>("stats/people?" + GetQuery(filter ?? new PlayFilter()));
     }
 
     public async Task<Statistics> GetFactionPeopleStatistics(Guid factionIdentifier)
@@ -29,4 +29,10 @@ public sealed class StatisticClient : Client
         return await GetAsync<Statistics>($"stats/people/faction={factionIdentifier}");
     }
 
+    private static string GetQuery(PlayFilter filter)
+    {
+        return string.Join('&', filter.PlayerCounts.Select(x => $"playerCounts={x}")
+            .Concat(filter.WithExpansions.Select(x => $"withExpansions={x}"))
+            .Concat(filter.WithoutExpansions.Select(x => $"withoutExpansions={x}")));
+    }
 }
