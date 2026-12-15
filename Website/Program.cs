@@ -1,6 +1,5 @@
-using Blazored.LocalStorage;
-using Hesketh.MecatolArchives.API.Client.Auth;
 using Hesketh.MecatolArchives.API.Client.Extensions;
+using Hesketh.MecatolArchives.Website.Auth;
 using Hesketh.MecatolArchives.Website.Components;
 using Hesketh.MecatolArchives.Website.Services;
 using MudBlazor.Services;
@@ -11,13 +10,12 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddMudServices();
-builder.Services.AddBlazoredLocalStorage();
-builder.Services.AddTransient<IPreferenceStore, CookiePreferenceStore>();
+builder.Services.AddTransient<IPreferenceStore, LocalStoragePreferenceStore>();
 
 var apiUrl = builder.Configuration.GetValue<string>("APIUrl");
 if (string.IsNullOrEmpty(apiUrl))
     throw new InvalidOperationException("No APIUrl was specified");
-builder.Services.AddTransient<IAdminCredentialStore, PreferenceCredentialStore>();
+builder.Services.AddEntraAuthentication(builder.Configuration);
 builder.Services.AddClients(new Uri(apiUrl));
 
 var app = builder.Build();
@@ -32,8 +30,11 @@ if (app.Configuration.GetValue("Https", false))
     app.UseHttpsRedirection();
 
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
+app.MapAuthenticationEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

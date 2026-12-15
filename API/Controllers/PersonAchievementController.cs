@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.API.Mapping;
+﻿using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 
 [ApiController]
 [Route("people/{playerIdentifier}/achievements")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class PersonAchievementController(MecatolArchivesDbContext db) : ControllerBase
 {
     [HttpGet]

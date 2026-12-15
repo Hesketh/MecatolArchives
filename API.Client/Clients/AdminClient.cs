@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
 using Hesketh.MecatolArchives.API.Client.Auth;
 
 namespace Hesketh.MecatolArchives.API.Client.Clients;
@@ -9,15 +9,19 @@ public sealed class AdminClient : Client
     {
     }
 
+    /// <summary>
+    /// Asks the API if the current user is an admin
+    /// </summary>
     public async Task<bool> Confirm()
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Get, "admin");
         requestMessage.Headers.Authorization = await AuthHeaderProvider.GetHeaderAsync();
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            return false;
 
-        var content = await response.Content.ReadFromJsonAsync<bool>();
-        return content;
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 }

@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
@@ -9,7 +10,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 
 [ApiController]
 [Route("variants")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class VariantController : ControllerBase
 {
     private readonly CrudControllerHelper<Variant, Data.Variant, Data.Variant, Data.Post.Variant> _crud;

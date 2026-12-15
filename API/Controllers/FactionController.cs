@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 
 [ApiController]
 [Route("factions")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class FactionController : ControllerBase
 {
     private readonly MecatolArchivesDbContext _db;

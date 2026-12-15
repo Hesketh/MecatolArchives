@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
@@ -9,7 +10,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 
 [ApiController]
 [Route("colours")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class ColourController : ControllerBase
 {
     private readonly CrudControllerHelper<Colour, Data.Colour, Data.Colour, Data.Post.Colour> _crud;

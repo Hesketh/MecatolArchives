@@ -23,6 +23,9 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
+		<PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+		<!-- Only referenced to replace the vulnerable version used by Microsoft.Identity.Web -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
 	</ItemGroup>
 

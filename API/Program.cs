@@ -1,8 +1,9 @@
 using Hesketh.MecatolArchives.API.Auth;
 using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.DB;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,10 +19,11 @@ builder.Services.AddSwaggerGen(options => options.CustomSchemaIds(x =>
     return x.Name;
 }));
 
-builder.Services.Configure<AdminAccountOptions>(builder.Configuration.GetSection(AdminAccountOptions.SectionName));
-builder.Services.AddTransient<IBasicAuthenticationService, BasicAuthenticationService>();
-builder.Services.AddAuthentication("BasicAuthentication")
-    .AddScheme<AuthenticationSchemeOptions, BasicAuthenticationHandler>("BasicAuthentication", null);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetEntraSection());
+builder.Services.AddAuthorization(options => options.AddPolicy(AuthPolicies.Admin, policy => policy
+    .RequireAuthenticatedUser()
+    .RequireRole(AuthPolicies.AdminRole)));
 
 var databaseMode = builder.Configuration.GetValue<string>("DatabaseMode");
 if (databaseMode == "memory")
@@ -58,6 +60,7 @@ if (app.Environment.IsDevelopment())
 if (app.Configuration.GetValue("Https", false))
     app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

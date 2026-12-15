@@ -12,7 +12,9 @@
 
 
 	<ItemGroup>
-		<PackageReference Include="Blazored.LocalStorage" Version="4.5.0" />
+		<PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+		<!-- Only referenced to replace the vulnerable version used by Microsoft.Identity.Web -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="Bromix.MudBlazor.MaterialDesignIcons" Version="7.4.47.56" />
 		<PackageReference Include="MudBlazor" Version="6.*" />
 	</ItemGroup>

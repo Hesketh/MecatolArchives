@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
@@ -10,7 +11,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 
 [ApiController]
 [Route("people")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.Admin)]
 public sealed class PersonController : ControllerBase
 {
     private readonly MecatolArchivesDbContext _db;

@@ -1,11 +1,13 @@
 ﻿@using Hesketh.MecatolArchives.Website.Services
 @using System.Runtime.CompilerServices
-@using Hesketh.MecatolArchives.API.Client.Auth
-@using Hesketh.MecatolArchives.Website.Components.Dialogs
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.Website.Auth
+@using Microsoft.AspNetCore.Components.Authorization
 @inherits LayoutComponentBase
 @inject IPreferenceStore Preferences
-@inject IDialogService DialogService
-@inject IAdminCredentialStore Admin
+@inject AdminClient AdminClient
+@inject ISnackbar Snackbar
+@inject ILogger<MainLayout> Logger
 @inject NavigationManager NavigationManager
 
 <link href="app.css" rel="stylesheet" />
@@ -34,16 +36,21 @@
         <MudIconButton Icon="@Icons.Custom.Brands.GitHub" 
                        Color="Color.Inherit"
                        Href="https://github.com/Hesketh/MecatolArchives/"/>
-        @if (Authenticated)
+        @if (_loggedIn)
         {
-            <MudIconButton Icon="@Icons.Material.Filled.Logout"
-                           OnClick="@OnLogoutClicked"
-                           Color="Color.Inherit" />
+            <form action="@AuthenticationExtensions.LogoutPath" method="post">
+                <AntiforgeryToken />
+                <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                               ButtonType="ButtonType.Submit"
+                               Title="Log out"
+                               Color="Color.Inherit" />
+            </form>
         }
         else
         {
             <MudIconButton Icon="@Icons.Material.Filled.AdminPanelSettings"
-                           OnClick="@OnAuthenticateClicked"
+                           OnClick="@OnLoginClicked"
+                           Title="Log in"
                            Color="Color.Inherit" />
         }
         <MudToggleIconButton @bind-Toggled="DarkMode"
@@ -74,7 +81,12 @@
 @code {
     private bool _drawerOpen;
     private bool _darkMode = true;
+    private bool _loggedIn;
+
+    // True only when the API has confirmed that the logged in user is an admin
     public bool Authenticated { get; set; } = false;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
     
     public bool DrawerOpen
     {
@@ -96,14 +108,37 @@
         }
     }
 
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationState;
+        _loggedIn = state.User.Identity?.IsAuthenticated == true;
+        if (!_loggedIn)
+            return;
+
+        try
+        {
+            Authenticated = await AdminClient.Confirm();
+            if (!Authenticated)
+                Snackbar.Add("You are logged in, but your account does not have admin access", Severity.Warning);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not check if the user is an admin");
+            Snackbar.Add("Could not check your access, please try again later", Severity.Error);
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             DrawerOpen = await Preferences.GetPreferenceAsync(nameof(DrawerOpen), DrawerOpen);
             DarkMode = await Preferences.GetPreferenceAsync(nameof(DarkMode), DarkMode);       
-            Authenticated = await Admin.AreDetailsSet();
-            
+
+            // Previous versions kept the admin login here in plain text
+            await Preferences.RemovePreferenceAsync("Username");
+            await Preferences.RemovePreferenceAsync("Password");
+
             StateHasChanged();
         }
     }
@@ -113,26 +148,9 @@
         await Preferences.SetPreferenceAsync(propertyName, value);
     }
 
-    private async void OnAuthenticateClicked()
+    private void OnLoginClicked()
     {
-        var dialog = await DialogService.ShowAsync<AuthDialog>();
-        var result = await dialog.Result;
-        if (result.Canceled)
-            return;
-
-        Authenticated = await Admin.AreDetailsSet();
-        StateHasChanged();
-    }
-
-    private async void OnLogoutClicked()
-    {
-        var dialog = await DialogService.ShowMessageBox("Logout", "Are you sure you want to logout?", "Yes", "No");
-        if (dialog != true)
-            return;
-
-        await Admin.ResetAsync();
-        Authenticated = false;
-        
-        StateHasChanged();
+        var returnUrl = "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.NavigateTo($"{AuthenticationExtensions.LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
     }
 }
