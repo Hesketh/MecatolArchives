@@ -3,30 +3,35 @@ using System;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
+namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
 {
     [DbContext(typeof(MecatolArchivesDbContext))]
-    [Migration("20261215100148_AchievementTypo")]
-    partial class AchievementTypo
+    [Migration("20261215113800_RemoveAchievements")]
+    partial class RemoveAchievements
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
+            modelBuilder
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("ExpansionPlay", b =>
                 {
                     b.Property<Guid>("ExpansionsIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("PlaysIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("ExpansionsIdentifier", "PlaysIdentifier");
 
@@ -35,192 +40,19 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("ExpansionPlay");
                 });
 
-            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Achievement", b =>
-                {
-                    b.Property<Guid>("Identifier")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Condition")
-                        .IsRequired()
-                        .HasMaxLength(1024)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Identifier");
-
-                    b.ToTable("Achievements");
-
-                    b.HasData(
-                        new
-                        {
-                            Identifier = new Guid("92ea4713-8c2d-43a8-8be1-0b24a4d1dc72"),
-                            Condition = "Win a game with 40 or more unspent trade goods",
-                            Name = "Dragon Hoard"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("bd1cf513-c6ef-44e5-ac4d-02c17fd0b11c"),
-                            Condition = "Score 6 VP in one game round",
-                            Name = "Not a Threat"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("ac0da407-c6ef-44e5-ac4d-02c17fd0b11c"),
-                            Condition = "Win a 1v1 Infantry-only combat that lasted longer than 8 rounds",
-                            Name = "Forever War"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("bc8e2ebc-a3a6-4311-932e-f99f5093ef06"),
-                            Condition = "Be on the losing side of an agenda in which at least 4 riders were contributed to the losing side",
-                            Name = "Four Horsemen, or Not a Very Good Psychic"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("0e928bf1-9527-42ea-9f2f-c3844e5af89f"),
-                            Condition = "Trade someone their own promissory note",
-                            Name = "I Made This"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("b2427957-809f-48df-82cd-a3e68ec6acd9"),
-                            Condition = "Achieve a move value of 9 on a single ship",
-                            Name = "Interdimensional Highway"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("164130f9-04b2-4565-83e2-a6e447eeac1d"),
-                            Condition = "Score your 10th victory point from Become a Martyr",
-                            Name = "It was Always Going to Be Me"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("bca4b731-ed05-4a8d-a999-6d2691bd2910"),
-                            Condition = "Research every technology of one colour",
-                            Name = "It's Probably Blue"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("de70f3cb-055b-4e00-adad-a13a3fd389d3"),
-                            Condition = "Score at least 5 secret objectives",
-                            Name = "Not-Very-Secret Objective"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("f695d3ad-c45f-4ca1-a6b7-24eca4fc3f2c"),
-                            Condition = "Win a game without researching technology",
-                            Name = "Mano-a-Mano"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("ff07a297-5138-4833-bf5f-0d05c5b03714"),
-                            Condition = "Build all of your plastic units",
-                            Name = "Materiel World"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("d36b22df-ec6d-462c-bbad-5e4c1de7c31e"),
-                            Condition = "Lose 10 or more units at once to the Van Hague as the Yin Brotherhood",
-                            Name = "OSHA Violation"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("346cd853-985b-43fd-aef9-84f3ab191a84"),
-                            Condition = "Have an Alliance promissory that belongs to each other player in a 6-8 player game",
-                            Name = "Rainbow Deluxe Ultra"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("39671dae-9c18-48df-a553-97da3c274825"),
-                            Condition = "Lose 35 resources worth of units in one combat",
-                            Name = "Reduce, Reuse, Regret"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("9b6702fc-e324-477a-802d-d356641f22e2"),
-                            Condition = "As Jol-Nar, have at least 12 technologies and replace them with 12 different technologies",
-                            Name = "Rinfinity"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("199cac45-fb56-4a1d-b70e-b15e92e3295b"),
-                            Condition = "Have at least 1 promissory note that belongs to each other player in a 6-8 player game",
-                            Name = "ROYGBIV"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("296beeb1-3274-4bd3-aca4-0286aa56ea60"),
-                            Condition = "Lose 10 or more units at once to the Van Hague, Nova Seed, Armageddon Relay, Stellar Converter, Ixthian Artifact, or Dimensional Anchor",
-                            Name = "Sincerely, Deleted"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("7d4629c6-f7e9-447e-a782-af89ed6ce9fd"),
-                            Condition = "Win a game without initiating combat against or exchanging possessions with another player",
-                            Name = "Solitaire"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("3b4a3002-bde6-4987-9286-0657c9a3a855"),
-                            Condition = "As the Mahact, have at least 5 command tokens on your sheet that belong to other players",
-                            Name = "Someone Call and Ambulance"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("bdc26e9a-d83d-43f8-8bfd-31828e9341cf"),
-                            Condition = "As a non-Creuss player, fire a PDS shot through the Hil Colish into another system",
-                            Name = "That's Illegal"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("5b5904b4-43f8-4a5e-8135-bd16b940c3c5"),
-                            Condition = "Participate in a game that ends with Imperium Rex",
-                            Name = "This Doesn't Seem Physically Possible"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("fa69694d-1f7f-4e56-8a72-6dc6c1c37039"),
-                            Condition = "Control 3 other players' home system at the same time",
-                            Name = "This Hurts You"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("6925136c-5ab4-46cd-a056-10ae4954bf05"),
-                            Condition = "Research Dacxive Animators, Magen Defense Grid, Infantry II, X-89 Bacterial Weapon, Psychoarchaeology and no other technologies",
-                            Name = "We Trained Him Wrong, As a Joke"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("94a53e84-ad95-47c0-92c1-a69a0c3c60d0"),
-                            Condition = "Refresh no other player's commodities when resolving the primary ability of the Trade strategy card",
-                            Name = "X Minus This"
-                        },
-                        new
-                        {
-                            Identifier = new Guid("8e9165ba-6f5e-4690-971f-ec62120f50a2"),
-                            Condition = "Completely wipe out a planet that had at least 3 infantry using the Plague action card",
-                            Name = "49/59"
-                        });
-                });
-
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Colour", b =>
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Hex")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Identifier");
 
@@ -287,11 +119,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Identifier");
 
@@ -334,17 +166,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("HideFromStatistics")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bit");
 
                     b.Property<string>("Link")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Identifier");
 
@@ -525,17 +357,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("DefaultColourIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("HideFromStatistics")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Identifier");
 
@@ -544,47 +376,23 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("People");
                 });
 
-            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PersonAchievement", b =>
-                {
-                    b.Property<Guid>("Identifier")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("AchievementIdentifier")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("DateAccomplished")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("PersonIdentifier")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Identifier");
-
-                    b.HasIndex("AchievementIdentifier");
-
-                    b.HasIndex("PersonIdentifier");
-
-                    b.ToTable("PersonAchievements");
-                });
-
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Map")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<uint>("PointGoal")
-                        .HasColumnType("INTEGER");
+                    b.Property<long>("PointGoal")
+                        .HasColumnType("bigint");
 
                     b.Property<double>("RulesVersion")
-                        .HasColumnType("REAL");
+                        .HasColumnType("float");
 
                     b.Property<DateTime>("UtcDate")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Identifier");
 
@@ -595,31 +403,31 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("ColourIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<uint>("DraftOrder")
-                        .HasColumnType("INTEGER");
+                    b.Property<long>("DraftOrder")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("Eliminated")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("FactionIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("PersonIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("PlayIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<uint>("Points")
-                        .HasColumnType("INTEGER");
+                    b.Property<long>("Points")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("Winner")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bit");
 
                     b.HasKey("Identifier");
 
@@ -638,11 +446,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                 {
                     b.Property<Guid>("Identifier")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Identifier");
 
@@ -679,10 +487,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
             modelBuilder.Entity("PlayVariant", b =>
                 {
                     b.Property<Guid>("PlaysIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("VariantsIdentifier")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("PlaysIdentifier", "VariantsIdentifier");
 
@@ -713,25 +521,6 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasForeignKey("DefaultColourIdentifier");
 
                     b.Navigation("DefaultColour");
-                });
-
-            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PersonAchievement", b =>
-                {
-                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Achievement", "Achievement")
-                        .WithMany("People")
-                        .HasForeignKey("AchievementIdentifier")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Person", "Person")
-                        .WithMany("Achievements")
-                        .HasForeignKey("PersonIdentifier")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Achievement");
-
-                    b.Navigation("Person");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Player", b =>
@@ -782,16 +571,6 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasForeignKey("VariantsIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Achievement", b =>
-                {
-                    b.Navigation("People");
-                });
-
-            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Person", b =>
-                {
-                    b.Navigation("Achievements");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>

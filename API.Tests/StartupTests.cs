@@ -26,7 +26,6 @@ public sealed class StartupTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.NotEmpty(await Colours.GetAsync());
         Assert.NotEmpty(await Expansions.GetAsync());
         Assert.NotEmpty(await Variants.GetAsync());
-        Assert.NotEmpty(await Achievements.GetAsync());
         Assert.Empty(await People.GetAsync());
         Assert.Empty(await Plays.GetAsync());
     }

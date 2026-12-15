@@ -27,7 +27,6 @@ public abstract class ApiTest : IClassFixture<SqliteApiFactory>
         Colours = clients.GetRequiredService<ColourClient>();
         Variants = clients.GetRequiredService<VariantClient>();
         Expansions = clients.GetRequiredService<ExpansionClient>();
-        Achievements = clients.GetRequiredService<AchievementClient>();
         Plays = clients.GetRequiredService<PlayClient>();
         Statistics = clients.GetRequiredService<StatisticClient>();
         Admin = clients.GetRequiredService<AdminClient>();
@@ -40,7 +39,6 @@ public abstract class ApiTest : IClassFixture<SqliteApiFactory>
     protected ColourClient Colours { get; }
     protected VariantClient Variants { get; }
     protected ExpansionClient Expansions { get; }
-    protected AchievementClient Achievements { get; }
     protected PlayClient Plays { get; }
     protected StatisticClient Statistics { get; }
     protected AdminClient Admin { get; }

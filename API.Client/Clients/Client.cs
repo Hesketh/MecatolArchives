@@ -36,15 +36,6 @@ public abstract class Client
         return content;
     }
 
-    protected async Task PostAsync(string endpoint)
-    {
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        requestMessage.Headers.Authorization = await AuthHeaderProvider.GetHeaderAsync();
-
-        using var response = await HttpClient.SendAsync(requestMessage);
-        await EnsureSuccessAsync(response);
-    }
-
     protected async Task PostAsync<TPostType>(string endpoint, TPostType content)
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint);

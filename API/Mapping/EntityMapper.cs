@@ -88,33 +88,6 @@ public static class EntityMapper
     }
     #endregion
 
-    #region Achievement
-    public static DTM.Achievement ToTransfer(this DBM.Achievement entity) => new()
-    {
-        Identifier = entity.Identifier,
-        Name = entity.Name,
-        Condition = entity.Condition
-    };
-
-    public static DBM.Achievement ToEntity(this DTPost.Achievement model) => new()
-    {
-        Name = model.Name,
-        Condition = model.Condition
-    };
-
-    public static void ApplyTo(this DTM.Achievement model, DBM.Achievement entity)
-    {
-        entity.Name = model.Name;
-        entity.Condition = model.Condition;
-    }
-
-    public static DTM.PersonAchievement ToTransfer(this DBM.PersonAchievement entity) => new()
-    {
-        Achievement = entity.Achievement.ToTransfer(),
-        DateAccomplished = entity.DateAccomplished
-    };
-    #endregion
-
     #region Person
     public static DTM.Person ToTransfer(this DBM.Person entity) => new()
     {

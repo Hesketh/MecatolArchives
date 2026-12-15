@@ -55,15 +55,13 @@ public sealed class DataTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
-    public async Task Default_colours_and_earned_achievements_can_not_be_deleted()
+    public async Task Default_colours_can_not_be_deleted()
     {
         var colour = await CreateColour();
-        var achievement = await Achievements.CreateAsync(new Post.Achievement { Name = "First", Condition = "Win" });
-        var person = await People.CreateAsync(new Post.Person { Name = "Ada", DefaultColourId = colour.Identifier });
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
+        await People.CreateAsync(new Post.Person { Name = "Ada", DefaultColourId = colour.Identifier });
 
-        await AssertFails(HttpStatusCode.Conflict, "It is the default colour of 1 person", () => Colours.DeleteAsync(colour.Identifier));
-        await AssertFails(HttpStatusCode.Conflict, "It has been earned by 1 person", () => Achievements.DeleteAsync(achievement.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "It is the default colour of 1 person",
+            () => Colours.DeleteAsync(colour.Identifier));
     }
 
     [Theory]

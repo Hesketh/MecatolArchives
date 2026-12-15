@@ -1,5 +1,4 @@
 using System.Net;
-using Hesketh.MecatolArchives.API.Data;
 using Xunit;
 using Post = Hesketh.MecatolArchives.API.Data.Post;
 using Put = Hesketh.MecatolArchives.API.Data.Put;
@@ -73,89 +72,12 @@ public sealed class PersonTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
-    public async Task All_achievements_are_listed_with_the_date_they_were_earned()
+    public async Task People_without_games_can_be_deleted()
     {
         var person = await People.CreateAsync(new Post.Person { Name = "Ada" });
-        var other = await People.CreateAsync(new Post.Person { Name = "Grace" });
-        var achievement = await CreateAchievement();
-
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
-
-        var achievements = await People.GetAchievements(person.Identifier);
-        Assert.Equal((await Achievements.GetAsync()).Count(), achievements.Count);
-        Assert.Equal(achievements.Select(x => x.Achievement.Name).Order(), achievements.Select(x => x.Achievement.Name));
-        var earned = Assert.Single(achievements, x => x.DateAccomplished != null);
-        Assert.Equivalent(achievement, earned.Achievement, strict: true);
-        Assert.Equal(DateTime.UtcNow, earned.DateAccomplished!.Value, TimeSpan.FromMinutes(1));
-        Assert.All(await People.GetAchievements(other.Identifier), x => Assert.Null(x.DateAccomplished));
-    }
-
-    [Fact]
-    public async Task Earning_an_achievement_again_keeps_the_first_date()
-    {
-        var person = await People.CreateAsync(new Post.Person { Name = "Ada" });
-        var achievement = await CreateAchievement();
-
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
-        var first = await GetDateEarned(person, achievement);
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
-
-        Assert.NotNull(first);
-        Assert.Equal(first, await GetDateEarned(person, achievement));
-    }
-
-    [Fact]
-    public async Task Achievements_can_be_revoked()
-    {
-        var person = await People.CreateAsync(new Post.Person { Name = "Ada" });
-        var other = await People.CreateAsync(new Post.Person { Name = "Grace" });
-        var achievement = await CreateAchievement();
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
-        await People.GrantAchievementAsync(other.Identifier, achievement.Identifier);
-
-        await People.RevokeAchievementAsync(person.Identifier, achievement.Identifier);
-        // Nothing happens when it has not been earned
-        await People.RevokeAchievementAsync(person.Identifier, achievement.Identifier);
-
-        Assert.Null(await GetDateEarned(person, achievement));
-        Assert.NotNull(await GetDateEarned(other, achievement));
-    }
-
-    [Fact]
-    public async Task Achievements_need_an_existing_person_and_achievement()
-    {
-        var missing = Guid.NewGuid();
-        var person = (await People.CreateAsync(new Post.Person { Name = "Ada" })).Identifier;
-        var achievement = (await CreateAchievement()).Identifier;
-
-        await AssertFails(HttpStatusCode.NotFound, null, () => People.GetAchievements(missing));
-        await AssertFails(HttpStatusCode.NotFound, null, () => People.GrantAchievementAsync(missing, achievement));
-        await AssertFails(HttpStatusCode.NotFound, null, () => People.GrantAchievementAsync(person, missing));
-        await AssertFails(HttpStatusCode.NotFound, null, () => People.RevokeAchievementAsync(missing, achievement));
-        await AssertFails(HttpStatusCode.NotFound, null, () => People.RevokeAchievementAsync(person, missing));
-    }
-
-    [Fact]
-    public async Task Deleting_a_person_also_removes_their_achievements()
-    {
-        var person = await People.CreateAsync(new Post.Person { Name = "Ada" });
-        var achievement = await CreateAchievement();
-        await People.GrantAchievementAsync(person.Identifier, achievement.Identifier);
 
         await People.DeleteAsync(person);
 
-        // It could not be deleted if it was still earned by somebody
-        await Achievements.DeleteAsync(achievement);
-    }
-
-    private Task<Achievement> CreateAchievement()
-    {
-        return Achievements.CreateAsync(new Post.Achievement { Name = "Test", Condition = "Win" });
-    }
-
-    private async Task<DateTime?> GetDateEarned(Person person, Achievement achievement)
-    {
-        return (await People.GetAchievements(person.Identifier))
-            .Single(x => x.Achievement.Identifier == achievement.Identifier).DateAccomplished;
+        await AssertFails(HttpStatusCode.NotFound, null, () => People.GetAsync(person.Identifier));
     }
 }

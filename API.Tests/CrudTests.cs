@@ -10,7 +10,7 @@ using Post = Hesketh.MecatolArchives.API.Data.Post;
 namespace Hesketh.MecatolArchives.API.Tests;
 
 /// <summary>
-/// Covers the types that only have their own values: colours, expansions, variants, factions and achievements
+/// Covers the types that only have their own values: colours, expansions, variants and factions
 /// </summary>
 public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
 {
@@ -46,21 +46,12 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
             id => new Faction { Identifier = id, Name = "Changed", Link = "https://example.com/2" });
     }
 
-    [Fact]
-    public Task Achievements_can_be_managed()
-    {
-        return CheckCrud(Achievements, x => x.Name,
-            name => new Post.Achievement { Name = name, Condition = "Win" },
-            id => new Achievement { Identifier = id, Name = "Changed", Condition = "Lose" });
-    }
-
     [Theory]
     [InlineData("colours")]
     [InlineData("expansions")]
     [InlineData("variants")]
     [InlineData("factions")]
     [InlineData("people")]
-    [InlineData("achievements")]
     public async Task A_name_is_required(string path)
     {
         foreach (var method in new[] { HttpMethod.Post, HttpMethod.Put })
@@ -76,15 +67,6 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Contains("Name", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
-    }
-
-    [Fact]
-    public async Task Achievements_have_a_limited_length()
-    {
-        await AssertFails(HttpStatusCode.BadRequest, null, () => Achievements.CreateAsync(
-            new Post.Achievement { Name = new string('a', 513) }));
-        await AssertFails(HttpStatusCode.BadRequest, null, () => Achievements.CreateAsync(
-            new Post.Achievement { Name = "Name", Condition = new string('a', 1025) }));
     }
 
     [Fact]
