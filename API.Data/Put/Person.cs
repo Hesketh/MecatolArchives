@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Hesketh.MecatolArchives.API.Data.Put;
 
 public sealed class Person : IEntity
@@ -13,6 +15,7 @@ public sealed class Person : IEntity
     }
     
     public Guid Identifier { get; set; }
+    [Required]
     public string Name { get; set; } = null!;
     public bool HideFromStatistics { get; set; } = false;
     public Guid? DefaultColourId { get; set; } = null;

@@ -19,7 +19,7 @@ namespace Hesketh.MecatolArchives.API.Tests;
 /// Runs the API with its real authentication set up. The only difference is that it trusts a signing
 /// key and tenant made for the tests, instead of looking them up from Microsoft.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string TenantId = "11111111-1111-1111-1111-111111111111";
     public const string ClientId = "22222222-2222-2222-2222-222222222222";
@@ -33,7 +33,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("DatabaseMode", "memory");
+        UseDatabase(builder);
         builder.UseSetting("AzureAd:TenantId", TenantId);
         builder.UseSetting("AzureAd:ClientId", ClientId);
 
@@ -54,6 +54,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                     new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
             });
         });
+    }
+
+    protected virtual void UseDatabase(IWebHostBuilder builder)
+    {
+        builder.UseSetting("DatabaseMode", "memory");
     }
 
     public static string CreateToken(string[]? roles = null, string? scope = "access_as_user",

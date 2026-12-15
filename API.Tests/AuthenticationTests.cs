@@ -83,6 +83,21 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
             await CreateVariant(new AuthenticationHeaderValue("Bearer", ApiFactory.CreateToken(Admin, scope: null))));
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("Reader", HttpStatusCode.Forbidden)]
+    [InlineData(AuthPolicies.AdminRole, HttpStatusCode.OK)]
+    public async Task Only_admins_are_confirmed(string? role, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "admin");
+        if (role != null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiFactory.CreateToken([role]));
+
+        using var response = await factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public void Every_endpoint_that_changes_data_requires_an_admin()
     {

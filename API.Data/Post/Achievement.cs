@@ -4,7 +4,7 @@ namespace Hesketh.MecatolArchives.API.Data.Post;
 
 public class Achievement
 {
-    [MinLength(0)]
+    [Required]
     [MaxLength(512)]
     public string Name { get; set; } = string.Empty;
 

@@ -6,7 +6,7 @@ public class Achievement : IEntity
 {
     public Guid Identifier { get; set; }
 
-    [MinLength(0)]
+    [Required]
     [MaxLength(512)]
     public string Name { get; set; } = string.Empty;
 
