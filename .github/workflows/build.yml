@@ -1,0 +1,70 @@
+# Tests every change, then publishes the Docker images:
+#   main branch        -> latest
+#   development branch -> development
+# Both are also tagged with the short commit ID, e.g. 514bc9e, so that an earlier version can be used again.
+# Publishing needs the repository secrets DOCKERREGISTRY (host name only), DOCKERUSER and DOCKERPASSWORD.
+name: build
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only one run at a time for each branch, so that an older build can't replace a newer one
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build MecatolArchives.sln -c Release
+      - name: Test
+        run: dotnet test --project API.Tests/API.Tests.csproj -c Release --no-build
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REVISION: ${{ github.sha }}
+      IMAGE_TAG: ${{ github.ref == 'refs/heads/main' && 'latest' || 'development' }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development') }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the images
+        run: |
+          docker build --pull -f API/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t api .
+          docker build --pull -f Website/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t web .
+
+      - name: Log in to the registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ secrets.DOCKERREGISTRY }}
+          username: ${{ secrets.DOCKERUSER }}
+          password: ${{ secrets.DOCKERPASSWORD }}
+
+      # The branch's tag is only replaced once both images have been uploaded, so that their versions match
+      - name: Publish the images
+        if: env.PUBLISH == 'true'
+        env:
+          REGISTRY: ${{ secrets.DOCKERREGISTRY }}
+        run: |
+          for tag in "${REVISION::7}" "$IMAGE_TAG"; do
+            for name in api web; do
+              docker tag "$name" "$REGISTRY/mecatolarchives-$name:$tag"
+              docker push "$REGISTRY/mecatolarchives-$name:$tag"
+            done
+          done
