@@ -11,11 +11,11 @@
                 <div class="d-flex">
                     <MudText>@play.UtcDate.ToLocalTime().ToLongDateString()</MudText>
                     <MudSpacer />
-                    @if (!ReadOnly && EditPlayPressedAction != null)
+                    @if (!ReadOnly && EditPlayPressedAction.HasDelegate)
                     {
                         <div class="d-flex align-center">
-                            <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayPressedAction?.Invoke(play))" />
-                            <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditPlayPressedAction?.Invoke(play))"/>
+                            <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayPressedAction.InvokeAsync(play))" />
+                            <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditPlayPressedAction.InvokeAsync(play))"/>
                         </div>
                     }
                 </div>
@@ -71,8 +71,8 @@
 {
     [Parameter] public ICollection<Play> Plays { get; set; } = new List<Play>();
     [Parameter] public bool ReadOnly { get; set; } = false;
-    [Parameter] public Action<Play>? EditPlayPressedAction { get; set; } = null;
-    [Parameter] public Action<Play>? DeletePlayPressedAction { get; set; } = null;
+    [Parameter] public EventCallback<Play> EditPlayPressedAction { get; set; }
+    [Parameter] public EventCallback<Play> DeletePlayPressedAction { get; set; }
     
     private string GetFactionLink(Guid factionId)
     {

@@ -1,4 +1,5 @@
-﻿using Hesketh.MecatolArchives.DB;
+﻿using System.Linq.Expressions;
+using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -70,11 +71,21 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
         return Ok(mapped);
     }
 
+    /// <remarks>
+    /// Deleting something that a game refers to would also remove it from the results of that game,
+    /// so this is refused when any games match <paramref name="usedBy"/>
+    /// </remarks>
     //[HttpDelete("{identifier}")]
-    public async Task<IActionResult> DeleteAsync(Guid identifier)
+    public async Task<IActionResult> DeleteAsync(Guid identifier, Expression<Func<Play, bool>>? usedBy = null)
     {
         var entity = await _db.Set<TDatabase>().FirstOrDefaultAsync(x => x.Identifier == identifier);
         if (entity == null) return NotFound();
+
+        if (usedBy != null)
+        {
+            var games = await _db.Plays.CountAsync(usedBy);
+            if (games > 0) return Conflict($"It is used in {games} {(games == 1 ? "game" : "games")}");
+        }
 
         _db.Set<TDatabase>().Remove(entity);
         await _db.SaveChangesAsync();

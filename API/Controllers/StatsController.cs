@@ -36,15 +36,7 @@ public sealed class StatsController : ControllerBase
             {
                 if (statsLookup.TryGetValue(player.Faction.Identifier, out var stats))
                 {
-                    stats.Plays += 1;
-
-                    if (player.Winner)
-                    {
-                        stats.Wins += 1;
-                    }
-
-                    var pointPercentage = (double)player.Points / play.PointGoal;
-                    stats.PointPercentSum += pointPercentage;
+                    AddResult(stats, play, player);
                 }
             }
         }
@@ -76,15 +68,7 @@ public sealed class StatsController : ControllerBase
             {
                 if (statsLookup.TryGetValue(player.Faction.Identifier, out var stats))
                 {
-                    stats.Plays += 1;
-
-                    if (player.Winner)
-                    {
-                        stats.Wins += 1;
-                    }
-
-                    var pointPercentage = (double)player.Points / play.PointGoal;
-                    stats.PointPercentSum += pointPercentage;
+                    AddResult(stats, play, player);
                 }
             }
         }
@@ -115,15 +99,7 @@ public sealed class StatsController : ControllerBase
                     statsLookup[player.Person.Identifier] = stats;
                 }
 
-                stats.Plays += 1;
-
-                if (player.Winner)
-                {
-                    stats.Wins += 1;
-                }
-
-                var pointPercentage = (double)player.Points / play.PointGoal;
-                stats.PointPercentSum += pointPercentage;
+                AddResult(stats, play, player);
             }
         }
 
@@ -139,6 +115,7 @@ public sealed class StatsController : ControllerBase
     public ActionResult<Statistics> GetFactionPeopleStats(Guid factionIdentifier)
     {
         var overall = new Statistics();
+        var hiddenPeople = _db.People.Where(x => x.HideFromStatistics).Select(x => x.Identifier).ToHashSet();
 
         var statsLookup = new Dictionary<Guid, Statistic>();
         foreach (var play in _db.Plays.Include(x => x.Players)
@@ -154,23 +131,31 @@ public sealed class StatsController : ControllerBase
                     statsLookup[player.Person.Identifier] = stats;
                 }
 
-                stats.Plays += 1;
-
-                if (player.Winner)
-                {
-                    stats.Wins += 1;
-                }
-
-                var pointPercentage = (double)player.Points / play.PointGoal;
-                stats.PointPercentSum += pointPercentage;
+                AddResult(stats, play, player);
             }
         }
 
+        // Hidden people still count towards the faction, which keeps its totals the same as in the list of factions
         foreach (var (id, stat) in statsLookup)
         {
-            overall.AddStatistic(stat);
+            if (hiddenPeople.Contains(id))
+                overall.AddToOverall(stat);
+            else
+                overall.AddStatistic(stat);
         }
 
         return Ok(overall);
+    }
+
+    private static void AddResult(Statistic stats, DBM.Play play, DBM.Player player)
+    {
+        stats.Plays += 1;
+
+        if (player.Winner)
+            stats.Wins += 1;
+
+        // Eliminated players finish without any points. Games saved without a point goal can't have a percentage.
+        if (!player.Eliminated && play.PointGoal > 0)
+            stats.PointPercentSum += (double)player.Points / play.PointGoal;
     }
 }

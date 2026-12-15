@@ -171,7 +171,10 @@
 
     private void CalculateBonusStats()
     {
-        int streak = 0;
+        // This runs again whenever the parameters change
+        _biggestWinStreak = 0;
+        _currentWinStreak = 0;
+        var streak = 0;
 
         var victoryPointsPerc = new List<double>();
         var avgVpPerc = new List<double>();
@@ -184,7 +187,7 @@
 
             // Add data to the line chart
             var points = player.Eliminated ? 0 : player.Points;
-            victoryPointsPerc.Insert(0,((double)points / (double)play.PointGoal) * 100.0);
+            victoryPointsPerc.Insert(0, play.PointGoal > 0 ? (double)points / play.PointGoal * 100.0 : 0);
 
             avgVpPerc.Insert(0,_statistics.Overall.PointPercentage);
 
@@ -194,24 +197,21 @@
             if (player.Winner)
             {
                 streak++;
+                _biggestWinStreak = Math.Max(_biggestWinStreak, streak);
 
                 if (countingCurrentStreak)
                 {
                     _currentWinStreak++;
                 }
             }
-            else if (!player.Winner)
+            else
             {
                 countingCurrentStreak = false;
-
-                if (_biggestWinStreak < streak)
-                {
-                    _biggestWinStreak = streak;
-                }
                 streak = 0;
             }
         }
 
+        _playerStatsChart = new List<ChartSeries>();
         _playerStatsChart.Add(new ChartSeries
         {
             Data = victoryPointsPerc.ToArray(),

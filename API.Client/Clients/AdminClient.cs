@@ -21,7 +21,7 @@ public sealed class AdminClient : Client
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             return false;
 
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
         return true;
     }
 }

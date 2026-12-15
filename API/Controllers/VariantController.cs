@@ -50,6 +50,7 @@ public sealed class VariantController : ControllerBase
     [HttpDelete("{identifier}")]
     public async Task<IActionResult> Delete(Guid identifier)
     {
-        return await _crud.DeleteAsync(identifier);
+        return await _crud.DeleteAsync(identifier,
+            play => play.Variants.Any(x => x.Identifier == identifier));
     }
 }

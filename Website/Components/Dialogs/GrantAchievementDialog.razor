@@ -1,7 +1,9 @@
 ﻿@using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @inject AchievementClient AchievementClient
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject PersonClient PersonClient
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>
@@ -50,9 +52,12 @@
     {
         if (_selectedAchievement != null)
         {
-            await PersonClient.GrantAchievementAsync(PersonIdentifier, _selectedAchievement.Identifier);
+            var success = await Snackbar.TryAsync(
+                () => PersonClient.GrantAchievementAsync(PersonIdentifier, _selectedAchievement.Identifier),
+                "Could not grant the achievement");
 
-            MudDialog.Close();
+            if (success)
+                MudDialog.Close();
         }
     }
     
@@ -60,9 +65,12 @@
     {
         if (_selectedAchievement != null)
         {
-            await PersonClient.RevokeAchievementAsync(PersonIdentifier, _selectedAchievement.Identifier);
+            var success = await Snackbar.TryAsync(
+                () => PersonClient.RevokeAchievementAsync(PersonIdentifier, _selectedAchievement.Identifier),
+                "Could not revoke the achievement");
 
-            MudDialog.Close();
+            if (success)
+                MudDialog.Close();
         }
     }
 }

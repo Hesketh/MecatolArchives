@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject FactionClient FactionClient
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Factions</PageTitle>
 
@@ -75,44 +76,55 @@
     
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _factions = new List<Faction>(await FactionClient.GetAsync());
     }
 
-    private async void Delete(Faction faction)
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Faction faction)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {faction.Name}?", "Yes", "No");
         if (delete != true)
             return;
 
-        await FactionClient.DeleteAsync(faction.Identifier);
-        _factions.Remove(faction);
-
-        StateHasChanged();
+        await Snackbar.TryAsync(() => FactionClient.DeleteAsync(faction.Identifier), $"Could not delete {faction.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Faction());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Faction faction)
+    private async Task CommitItemChanges(Faction faction)
     {
-        if (faction.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await FactionClient.UpdateAsync(faction);
-        }
-        else
-        {
-            var result = await FactionClient.CreateAsync(new API.Data.Post.Faction
+            if (faction.Identifier != Guid.Empty)
             {
-                Name = faction.Name,
-                HideFromStatistics = faction.HideFromStatistics
-            });
-            faction.Identifier = result.Identifier;
-            _factions.Add(faction);
-        }
+                await FactionClient.UpdateAsync(faction);
+            }
+            else
+            {
+                await FactionClient.CreateAsync(new API.Data.Post.Faction
+                {
+                    Name = faction.Name,
+                    Link = faction.Link,
+                    HideFromStatistics = faction.HideFromStatistics
+                });
+            }
+        }, $"Could not save {faction.Name}");
 
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
 }

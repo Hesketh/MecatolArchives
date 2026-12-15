@@ -4,8 +4,10 @@
 @using Hesketh.MecatolArchives.API.Client.Auth
 @using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject PlayClient PlayClient
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Games</PageTitle>
 
@@ -32,16 +34,20 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        await RefreshPlays();
+        await Load();
     }
 
-    private async Task RefreshPlays()
+    private async Task Load()
     {
         _plays = new List<Play>(await PlayClient.GetAsync());
-        StateHasChanged();
     }
 
-    private async void CreateGameButtonClicked()
+    private Task RefreshPlays()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the games");
+    }
+
+    private async Task CreateGameButtonClicked()
     {
         var res = await DialogService.ShowAsync<EditPlayDialog>("New Play", new DialogOptions
             {
@@ -53,7 +59,7 @@
         await RefreshPlays();
     }
 
-    private async void DeleteGameButtonClicked(Play play)
+    private async Task DeleteGameButtonClicked(Play play)
     {
         var result = await DialogService.ShowMessageBox("Delete Game?", 
             $"Are you sure you want to delete the game from {play.UtcDate.ToLocalTime().ToLongDateString()}?", 
@@ -62,12 +68,12 @@
 
         if (result == true)
         {
-            await PlayClient.DeleteAsync(play.Identifier);
+            await Snackbar.TryAsync(() => PlayClient.DeleteAsync(play.Identifier), "Could not delete the game");
             await RefreshPlays();
         }
     }
     
-    private async void EditGameButtonClicked(Play play)
+    private async Task EditGameButtonClicked(Play play)
     {
         var parameters = new DialogParameters<EditPlayDialog> { { x => x.ExistingPlay, play } };
         var res = await DialogService.ShowAsync<EditPlayDialog>("Edit Play", parameters, new DialogOptions

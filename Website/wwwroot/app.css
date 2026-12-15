@@ -35,37 +35,37 @@
 
 @font-face {
     font-family: MyriadPro;
-    src: url("Fonts/Myriad Pro/Myriad Pro Regular.ttf");
+    src: url("fonts/Myriad Pro/Myriad Pro Regular.ttf");
 }
 
 @font-face {
     font-family: MyriadPro;
-    src: url("Fonts/Myriad Pro/Myriad Pro Bold.ttf");
+    src: url("fonts/Myriad Pro/Myriad Pro Bold.ttf");
     font-weight: bold;
 }
 
 @font-face {
     font-family: MyriadPro;
-    src: url("Fonts/Myriad Pro/Myriad Pro Bold.ttf");
+    src: url("fonts/Myriad Pro/Myriad Pro Bold.ttf");
     font-weight: bold;
     font-style: italic;
 }
 
 @font-face {
     font-family: MyriadPro;
-    src: url("Fonts/Myriad Pro/Myriad Pro Bold.ttf");
+    src: url("fonts/Myriad Pro/Myriad Pro Bold.ttf");
     font-style: italic;
 }
 
 @font-face {
     font-family: MyriadPro;
-    src: url("Fonts/Myriad Pro/Myriad Pro Bold.ttf");
+    src: url("fonts/Myriad Pro/Myriad Pro Bold.ttf");
     font-weight: 600;
 }
 
 @font-face {
     font-family: AmbroiseFirmin;
-    src: url("Fonts/Ambroise Firmin Bold/Ambroise Firmin Bold.otf");
+    src: url("fonts/Ambroise Firmin Bold/Ambroise Firmin Bold.otf");
     font-weight: bold;
 }
 

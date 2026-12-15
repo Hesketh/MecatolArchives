@@ -2,8 +2,10 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.API.Client.Auth
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject ExpansionClient ExpansionClient;
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Expansions</PageTitle>
 
@@ -47,43 +49,53 @@
     
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _expansions = new List<Expansion>(await ExpansionClient.GetAsync());
     }
 
-    private async void Delete(Expansion expansion)
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Expansion expansion)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {expansion.Name}?", "Yes", "No");
         if (delete != true)
             return;
 
-        await ExpansionClient.DeleteAsync(expansion.Identifier);
-        _expansions.Remove(expansion);
-
-        StateHasChanged();
+        await Snackbar.TryAsync(() => ExpansionClient.DeleteAsync(expansion.Identifier), $"Could not delete {expansion.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Expansion());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Expansion expansion)
+    private async Task CommitItemChanges(Expansion expansion)
     {
-        if (expansion.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await ExpansionClient.UpdateAsync(expansion);
-        }
-        else
-        {
-            var result = await ExpansionClient.CreateAsync(new API.Data.Post.Expansion
+            if (expansion.Identifier != Guid.Empty)
             {
-                Name = expansion.Name
-            });
-            expansion.Identifier = result.Identifier;
-            _expansions.Add(expansion);
-        }
+                await ExpansionClient.UpdateAsync(expansion);
+            }
+            else
+            {
+                await ExpansionClient.CreateAsync(new API.Data.Post.Expansion
+                {
+                    Name = expansion.Name
+                });
+            }
+        }, $"Could not save {expansion.Name}");
 
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
 }

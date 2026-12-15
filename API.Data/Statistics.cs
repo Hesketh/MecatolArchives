@@ -8,7 +8,14 @@ public class Statistics
     public void AddStatistic(Statistic statistic)
     {
         Stats.Add(statistic);
+        AddToOverall(statistic);
+    }
 
+    /// <summary>
+    /// Includes a statistic in the totals without listing it
+    /// </summary>
+    public void AddToOverall(Statistic statistic)
+    {
         Overall.Plays += statistic.Plays;
         Overall.Wins += statistic.Wins;
         Overall.PointPercentSum += statistic.PointPercentSum;

@@ -50,6 +50,7 @@ public sealed class ExpansionController : ControllerBase
     [HttpDelete("{identifier}")]
     public async Task<IActionResult> Delete(Guid identifier)
     {
-        return await _crud.DeleteAsync(identifier);
+        return await _crud.DeleteAsync(identifier,
+            play => play.Expansions.Any(x => x.Identifier == identifier));
     }
 }

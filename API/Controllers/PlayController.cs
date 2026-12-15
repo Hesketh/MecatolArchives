@@ -35,8 +35,10 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Variants)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == identifier);
-        var mapped = res?.ToTransfer();
-        return Ok(mapped);
+        if (res == null)
+            return NotFound();
+
+        return Ok(res.ToTransfer());
     }
 
     [HttpGet]
@@ -113,7 +115,7 @@ public sealed class PlayController : ControllerBase
 
             var faction = await _db.Factions.FirstOrDefaultAsync(x => x.Identifier == playerPost.FactionIdentifier);
             if (faction == null)
-                return NotFound($"Player person could not be found");
+                return NotFound($"Player faction could not be found");
 
             var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == playerPost.ColourIdentifier);
             if (colour == null)
@@ -170,7 +172,7 @@ public sealed class PlayController : ControllerBase
 
             var faction = await _db.Factions.FirstOrDefaultAsync(x => x.Identifier == playerPost.FactionIdentifier);
             if (faction == null)
-                return NotFound($"Player person could not be found");
+                return NotFound($"Player faction could not be found");
 
             var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == playerPost.ColourIdentifier);
             if (colour == null)

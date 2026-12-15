@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject ColourClient ColourClient;
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Colours</PageTitle>
 
@@ -58,45 +59,54 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _colours = new List<Colour>(await ColourClient.GetAsync());
     }
 
-    private async void Delete(Colour colour)
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Colour colour)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {colour.Name}?", "Yes", "No");
         if (delete != true)
             return;
-        
-        await ColourClient.DeleteAsync(colour.Identifier);
-        _colours.Remove(colour);
 
-        StateHasChanged();
+        await Snackbar.TryAsync(() => ColourClient.DeleteAsync(colour.Identifier), $"Could not delete {colour.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Colour());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Colour colour)
+    private async Task CommitItemChanges(Colour colour)
     {
-        if (colour.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await ColourClient.UpdateAsync(colour);
-        }
-        else
-        {
-            var result = await ColourClient.CreateAsync(new API.Data.Post.Colour
+            if (colour.Identifier != Guid.Empty)
             {
-                Hex = colour.Hex,
-                Name = colour.Name
-            });
-            colour.Identifier = result.Identifier;
+                await ColourClient.UpdateAsync(colour);
+            }
+            else
+            {
+                await ColourClient.CreateAsync(new API.Data.Post.Colour
+                {
+                    Hex = colour.Hex,
+                    Name = colour.Name
+                });
+            }
+        }, $"Could not save {colour.Name}");
 
-            _colours.Add(colour);
-        }
-
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
 }

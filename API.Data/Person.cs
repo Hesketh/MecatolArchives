@@ -17,7 +17,7 @@ public sealed class Person : IEntity
                 return string.Empty;
             
             var sb = new StringBuilder();
-            var split = Name.Split(' ');
+            var split = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
             foreach (var item in split)
             {

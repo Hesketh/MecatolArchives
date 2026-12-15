@@ -1,4 +1,6 @@
-﻿namespace Hesketh.MecatolArchives.API.Data.Put;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Hesketh.MecatolArchives.API.Data.Put;
 
 public sealed class Play : IEntity
 {
@@ -21,6 +23,7 @@ public sealed class Play : IEntity
 
     public DateTime UtcDate { get; set; } = DateTime.Now;
     public double RulesVersion { get; set; } = 1.0;
+    [Range(1d, uint.MaxValue, ErrorMessage = "The point goal must be at least 1")]
     public uint PointGoal { get; set; } = 10;
     public string? Map { get; set; }
 

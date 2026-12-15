@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject PersonClient PersonClient;
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject ColourClient ColourClient
 
 <PageTitle>People</PageTitle>
@@ -74,7 +75,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _people = new List<Person>(await PersonClient.GetAsync());
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
     }
 
     protected override async Task OnInitializedAsync()
@@ -82,42 +93,43 @@
         Colours = new List<Colour>(await ColourClient.GetAsync());
     }
 
-    private async void Delete(Person person)
+    private async Task Delete(Person person)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {person.Name}?", "Yes", "No");
         if (delete != true)
             return;
 
-        await PersonClient.DeleteAsync(person.Identifier);
-        _people.Remove(person);
-
-        StateHasChanged();
+        await Snackbar.TryAsync(() => PersonClient.DeleteAsync(person.Identifier), $"Could not delete {person.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Person());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Person person)
+    private async Task CommitItemChanges(Person person)
     {
-        if (person.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await PersonClient.UpdateAsync(new API.Data.Put.Person(person));
-        }
-        else
-        {
-            var result = await PersonClient.CreateAsync(new API.Data.Post.Person
+            if (person.Identifier != Guid.Empty)
             {
-                Name = person.Name,
-                HideFromStatistics = person.HideFromStatistics
-            });
-            person.Identifier = result.Identifier;
-            _people.Add(person);
-        }
+                await PersonClient.UpdateAsync(new API.Data.Put.Person(person));
+            }
+            else
+            {
+                await PersonClient.CreateAsync(new API.Data.Post.Person
+                {
+                    Name = person.Name,
+                    DefaultColourId = person.DefaultColour?.Identifier,
+                    HideFromStatistics = person.HideFromStatistics
+                });
+            }
+        }, $"Could not save {person.Name}");
 
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
     
     private string ToStringFunc(Colour? arg)

@@ -14,6 +14,7 @@
 @inject PersonClient PersonClient
 @inject ExpansionClient ExpansionClient
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <EditForm Model="@_play"
           OnValidSubmit="Submit">
@@ -24,115 +25,122 @@
             </MudText>
         </TitleContent>
         <DialogContent>
-            <MudGrid>
-                <MudItem xs="4">
-                    <MudDatePicker @bind-Date="_play.UtcDate" Label="Date" />
-                </MudItem>
+            @if (!_loaded)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudGrid>
+                    <MudItem xs="4">
+                        <MudDatePicker @bind-Date="_play.UtcDate" Label="Date" />
+                    </MudItem>
 
-                <MudItem xs="4">
-                    <MudNumericField @bind-Value="_play.RulesVersion" Label="Rules Version" />
-                </MudItem>
+                    <MudItem xs="4">
+                        <MudNumericField @bind-Value="_play.RulesVersion" Label="Rules Version" />
+                    </MudItem>
 
-                <MudItem xs="4">
-                    <MudNumericField @bind-Value="_play.PointGoal" Label="Point Goal" />
-                </MudItem>
+                    <MudItem xs="4">
+                        <MudNumericField T="uint" @bind-Value="_play.PointGoal" Min="1" Label="Point Goal" />
+                    </MudItem>
 
-                <MudItem xs="6">
-                    <MudSelect MultiSelection="true" T="Variant" Label="Variants" SelectAll="true" @bind-SelectedValues="_play.Variants" ToStringFunc="ToStringFunc">
-                        @foreach (var variant in Variants)
-                        {
-                            <MudSelectItem T="Variant" Value="@variant">@variant.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect MultiSelection="true" T="Variant" Label="Variants" SelectAll="true" @bind-SelectedValues="_play.Variants" ToStringFunc="ToStringFunc">
+                            @foreach (var variant in Variants)
+                            {
+                                <MudSelectItem T="Variant" Value="@variant">@variant.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
 
-                <MudItem xs="6">
-                    <MudSelect MultiSelection="true" T="Expansion" Label="Expansions" SelectAll="true" @bind-SelectedValues="_play.Expansions" ToStringFunc="ToStringFunc">
-                        @foreach (var expansion in Expansions)
-                        {
-                            <MudSelectItem T="Expansion" Value="@expansion">@expansion.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect MultiSelection="true" T="Expansion" Label="Expansions" SelectAll="true" @bind-SelectedValues="_play.Expansions" ToStringFunc="ToStringFunc">
+                            @foreach (var expansion in Expansions)
+                            {
+                                <MudSelectItem T="Expansion" Value="@expansion">@expansion.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
 
-                <MudItem xs="12">
-                    <MudTextField T="string?" @bind-Value="_play.Map" Label="Map String" />
-                </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField T="string?" @bind-Value="_play.Map" Label="Map String" />
+                    </MudItem>
 
-                <MudItem xs="12">
-                    <MudTable T="PlayerModel"
-                              Items="_play.Players"
-                              Breakpoint="Breakpoint.None"
-                              Hover="true"
-                              Elevation="0">
-                        <ToolBarContent>
-                            <MudText Typo="Typo.h6">Players</MudText>
-                            <MudSpacer />
-                            <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNewPlayer" />
-                        </ToolBarContent>
-                        <HeaderContent>
-                            <MudTh>Player</MudTh>
-                            <MudTh>Colour</MudTh>
-                            <MudTh>Faction</MudTh>
-                            <MudTh>Draft</MudTh>
-                            <MudTh>Eliminated</MudTh>
-                            <MudTh>Points</MudTh>
-                            <MudTh>Winner</MudTh>
-                            <MudTh />
-                        </HeaderContent>
-                        <RowTemplate Context="playerContext">
-                            <MudTd>
-                                <MudSelect T="Person" Label="Person" @bind-Value="playerContext.Person" ToStringFunc="ToStringFunc">
-                                    @foreach (var person in People)
-                                    {
-                                        <MudSelectItem T="Person" Value="@person">@person.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </MudTd>
-                            <MudTd>
-                                <MudSelect T="Colour" Label="Colour" @bind-Value="playerContext.Colour" ToStringFunc="ToStringFunc">
-                                    @foreach (var colour in Colours)
-                                    {
-                                        <MudSelectItem T="Colour" Style="@ColourStyleHelper.GetUnderlineStyle(colour.Hex)" Value="@colour">@colour.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </MudTd>
-                            <MudTd>
-                                <MudSelect T="Faction" Label="Faction" @bind-Value="playerContext.Faction" ToStringFunc="ToStringFunc">
-                                    @foreach (var faction in Factions)
-                                    {
-                                        <MudSelectItem T="Faction" Value="@faction">
-                                            <div class="d-flex align-center">
-                                                <MudImage Src="@FactionIconHelper.GetFactionIcon(faction.Name)" Width="24"/>
-                                                <MudText Style="margin-left: 4px">@faction.Name</MudText>
-                                            </div>
-                                        </MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </MudTd>
-                            <MudTh>
-                                <MudNumericField T="uint" @bind-Value="playerContext.DraftOrder" Label="Draft"/>
-                            </MudTh>
-                            <MudTd>
-                                <MudCheckBox T="bool" @bind-Value="playerContext.Eliminated" Label="Eliminated" />
-                            </MudTd>
-                            <MudTd>
-                                <MudNumericField T="uint" @bind-Value="playerContext.Points" />
-                            </MudTd>
-                            <MudTd>
-                                <MudCheckBox T="bool" @bind-Value="playerContext.Winner" Label="Winner" />
-                            </MudTd>
-                            <MudTd>
-                                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayer(playerContext))" />
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
-                </MudItem>
-            </MudGrid>
+                    <MudItem xs="12">
+                        <MudTable T="PlayerModel"
+                                  Items="_play.Players"
+                                  Breakpoint="Breakpoint.None"
+                                  Hover="true"
+                                  Elevation="0">
+                            <ToolBarContent>
+                                <MudText Typo="Typo.h6">Players</MudText>
+                                <MudSpacer />
+                                <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNewPlayer" />
+                            </ToolBarContent>
+                            <HeaderContent>
+                                <MudTh>Player</MudTh>
+                                <MudTh>Colour</MudTh>
+                                <MudTh>Faction</MudTh>
+                                <MudTh>Draft</MudTh>
+                                <MudTh>Eliminated</MudTh>
+                                <MudTh>Points</MudTh>
+                                <MudTh>Winner</MudTh>
+                                <MudTh />
+                            </HeaderContent>
+                            <RowTemplate Context="playerContext">
+                                <MudTd>
+                                    <MudSelect T="Person" Label="Person" @bind-Value="playerContext.Person" ToStringFunc="ToStringFunc">
+                                        @foreach (var person in People)
+                                        {
+                                            <MudSelectItem T="Person" Value="@person">@person.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudTd>
+                                <MudTd>
+                                    <MudSelect T="Colour" Label="Colour" @bind-Value="playerContext.Colour" ToStringFunc="ToStringFunc">
+                                        @foreach (var colour in Colours)
+                                        {
+                                            <MudSelectItem T="Colour" Style="@ColourStyleHelper.GetUnderlineStyle(colour.Hex)" Value="@colour">@colour.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudTd>
+                                <MudTd>
+                                    <MudSelect T="Faction" Label="Faction" @bind-Value="playerContext.Faction" ToStringFunc="ToStringFunc">
+                                        @foreach (var faction in Factions)
+                                        {
+                                            <MudSelectItem T="Faction" Value="@faction">
+                                                <div class="d-flex align-center">
+                                                    <MudImage Src="@FactionIconHelper.GetFactionIcon(faction.Name)" Width="24"/>
+                                                    <MudText Style="margin-left: 4px">@faction.Name</MudText>
+                                                </div>
+                                            </MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudTd>
+                                <MudTh>
+                                    <MudNumericField T="uint" @bind-Value="playerContext.DraftOrder" Label="Draft"/>
+                                </MudTh>
+                                <MudTd>
+                                    <MudCheckBox T="bool" @bind-Value="playerContext.Eliminated" Label="Eliminated" />
+                                </MudTd>
+                                <MudTd>
+                                    <MudNumericField T="uint" @bind-Value="playerContext.Points" />
+                                </MudTd>
+                                <MudTd>
+                                    <MudCheckBox T="bool" @bind-Value="playerContext.Winner" Label="Winner" />
+                                </MudTd>
+                                <MudTd>
+                                    <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayer(playerContext))" />
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudItem>
+                </MudGrid>
+            }
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="Cancel">Cancel</MudButton>
-            <MudButton ButtonType="ButtonType.Submit">Confirm</MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Disabled="@(!_loaded || _saving)">Confirm</MudButton>
         </DialogActions>
     </MudDialog>
 </EditForm>
@@ -143,6 +151,9 @@
     [Parameter] public Play? ExistingPlay { get; set; }
     
     private PlayModel _play = new();
+
+    private bool _loaded;
+    private bool _saving;
 
     private ICollection<Variant> Variants { get; set; } = new List<Variant>();
     private ICollection<Expansion> Expansions { get; set; } = new List<Expansion>();
@@ -180,35 +191,57 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Variants = new List<Variant>(await VariantClient.GetAsync());
-        Expansions = new List<Expansion>(await ExpansionClient.GetAsync());
-        Factions = new List<Faction>(await FactionClient.GetAsync());
-        People = new List<Person>(await PersonClient.GetAsync());
-        Colours = new List<Colour>(await ColourClient.GetAsync());
+        _loaded = await Snackbar.TryAsync(Load, "Could not load the game");
+        if (!_loaded)
+            MudDialog.Cancel();
     }
 
-    protected override void OnParametersSet()
+    private async Task Load()
     {
-        _play = new();
+        var variants = VariantClient.GetAsync();
+        var expansions = ExpansionClient.GetAsync();
+        var factions = FactionClient.GetAsync();
+        var people = PersonClient.GetAsync();
+        var colours = ColourClient.GetAsync();
+        await Task.WhenAll(variants, expansions, factions, people, colours);
+
+        Variants = new List<Variant>(await variants);
+        Expansions = new List<Expansion>(await expansions);
+        Factions = new List<Faction>(await factions);
+        People = new List<Person>(await people);
+        Colours = new List<Colour>(await colours);
+
+        // Only done once, as the parameters are set again whenever another dialog opens
         if (ExistingPlay != null)
         {
             SetPlayModelFromTransfer(ExistingPlay);
         }
     }
 
-    private async void Submit()
+    private async Task Submit()
     {
         if (!_play.IsValid())
         {
-            await DialogService.ShowMessageBox("Play not Valid!", "The Play or Players do not contain valid data");
+            await DialogService.ShowMessageBox("Play not Valid!", "The game needs a date and a point goal, and each player needs a person, colour and faction");
             return;
         }
         
-        object? created = null;
+        _saving = true;
+        Play? saved = null;
+        var success = await Snackbar.TryAsync(async () => saved = await Save(), "Could not save the game");
 
+        // Stays open on failure so that nothing has to be entered again
+        if (success)
+            MudDialog.Close(DialogResult.Ok(saved));
+
+        _saving = false;
+    }
+
+    private async Task<Play> Save()
+    {
         if (_play.Identifier.HasValue)
         {
-            created = await PlayClient.UpdateAsync(new API.Data.Put.Play
+            return await PlayClient.UpdateAsync(new API.Data.Put.Play
                 {
                     Identifier = _play.Identifier.Value,
                     ExpansionIdentifiers = _play.Expansions.Select(x => x.Identifier).ToList(),
@@ -231,7 +264,7 @@
         }
         else
         {
-            created = await PlayClient.CreateAsync(new API.Data.Post.Play
+            return await PlayClient.CreateAsync(new API.Data.Post.Play
                 {
                     ExpansionIdentifiers = _play.Expansions.Select(x => x.Identifier).ToList(),
                     Map = _play.Map,
@@ -242,7 +275,8 @@
                         FactionIdentifier = x.Faction!.Identifier,
                         PersonIdentifier = x.Person!.Identifier,
                         Points = x.Points,
-                        Winner = x.Winner
+                        Winner = x.Winner,
+                        DraftOrder = x.DraftOrder
                     }).ToList(),
                     PointGoal = _play.PointGoal,
                     RulesVersion = _play.RulesVersion,
@@ -250,8 +284,6 @@
                     VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList()
                 });
         }
-
-        MudDialog.Close(DialogResult.Ok(created));
     }
 
     private void Cancel()
@@ -259,7 +291,7 @@
         MudDialog.Cancel();
     }
 
-    private async void DeletePlayer(PlayerModel player)
+    private async Task DeletePlayer(PlayerModel player)
     {
         var delete = await DialogService.ShowMessageBox("DeletePlayer", $"Are you sure you wish to remove this row?", "Yes", "No");
         if (delete != true)
@@ -324,6 +356,9 @@
         
         public bool IsValid()
         {
+            if (UtcDate == null || PointGoal == 0)
+                return false;
+
             foreach (var player in Players)
             {
                 if (!player.IsValid())

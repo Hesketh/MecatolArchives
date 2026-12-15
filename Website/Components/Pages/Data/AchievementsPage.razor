@@ -1,8 +1,10 @@
 ﻿@page "/data/achievements"
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject AchievementClient AchievementClient;
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Achievements</PageTitle>
 
@@ -49,45 +51,54 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _achievements = new List<Achievement>(await AchievementClient.GetAsync());
     }
 
-    private async void Delete(Achievement achievement)
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Achievement achievement)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {achievement.Name}?", "Yes", "No");
         if (delete != true)
             return;
 
-        await AchievementClient.DeleteAsync(achievement.Identifier);
-        _achievements.Remove(achievement);
-
-        StateHasChanged();
+        await Snackbar.TryAsync(() => AchievementClient.DeleteAsync(achievement.Identifier), $"Could not delete {achievement.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Achievement());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Achievement achievement)
+    private async Task CommitItemChanges(Achievement achievement)
     {
-        if (achievement.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await AchievementClient.UpdateAsync(achievement);
-        }
-        else
-        {
-            var result = await AchievementClient.CreateAsync(new API.Data.Post.Achievement
-                {
-                    Condition = achievement.Condition,
-                    Name = achievement.Name
-                });
-            achievement.Identifier = result.Identifier;
+            if (achievement.Identifier != Guid.Empty)
+            {
+                await AchievementClient.UpdateAsync(achievement);
+            }
+            else
+            {
+                await AchievementClient.CreateAsync(new API.Data.Post.Achievement
+                    {
+                        Condition = achievement.Condition,
+                        Name = achievement.Name
+                    });
+            }
+        }, $"Could not save {achievement.Name}");
 
-            _achievements.Add(achievement);
-        }
-
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
 }

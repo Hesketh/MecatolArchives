@@ -15,6 +15,12 @@ public abstract class Client
     protected HttpClient HttpClient { get; }
     public IAuthHeaderProvider AuthHeaderProvider { get; }
 
+    protected static async Task EnsureSuccessAsync(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+            throw await ApiException.CreateAsync(response);
+    }
+
     protected async Task<TTransfer> PostAsync<TTransfer, TPost>(string endpoint, TPost entity) where TTransfer : IEntity
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Post, endpoint);
@@ -22,7 +28,7 @@ public abstract class Client
         requestMessage.Content = JsonContent.Create(entity);
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
 
         var content = await response.Content.ReadFromJsonAsync<TTransfer>()
                       ?? throw new InvalidOperationException("Expected valid JSON response from request");
@@ -36,7 +42,7 @@ public abstract class Client
         requestMessage.Headers.Authorization = await AuthHeaderProvider.GetHeaderAsync();
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
     }
 
     protected async Task PostAsync<TPostType>(string endpoint, TPostType content)
@@ -46,7 +52,7 @@ public abstract class Client
         requestMessage.Content = JsonContent.Create(content);
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
     }
 
     protected async Task<TTransfer> PutAsync<TTransfer, TPut>(string endpoint, TPut entity)
@@ -58,7 +64,7 @@ public abstract class Client
         requestMessage.Content = JsonContent.Create(entity);
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
 
         var content = await response.Content.ReadFromJsonAsync<TTransfer>()
                       ?? throw new InvalidOperationException("Expected valid JSON response from request");
@@ -72,13 +78,13 @@ public abstract class Client
         requestMessage.Headers.Authorization = await AuthHeaderProvider.GetHeaderAsync();
 
         using var response = await HttpClient.SendAsync(requestMessage);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
     }
 
     protected async Task<TTransfer> GetAsync<TTransfer>(string endpoint)
     {
         using var response = await HttpClient.GetAsync(endpoint);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
 
         var content = await response.Content.ReadFromJsonAsync<TTransfer>()
                       ?? throw new InvalidOperationException("Expected valid JSON response from request");
@@ -89,7 +95,7 @@ public abstract class Client
     protected async Task<IEnumerable<TTransfer>> GetAllAsync<TTransfer>(string endpoint)
     {
         using var response = await HttpClient.GetAsync(endpoint);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response);
 
         var content = await response.Content.ReadFromJsonAsync<IEnumerable<TTransfer>>()
                       ?? throw new InvalidOperationException("Expected valid JSON response from request");

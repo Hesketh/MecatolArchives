@@ -55,13 +55,14 @@ public sealed class PersonController : ControllerBase
         var person = model.ToEntity();
         if (model.DefaultColourId != null)
         {
-            var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == person.Identifier);
+            var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == model.DefaultColourId);
             if (colour == null)
                 return NotFound("The colour could not be found");
 
             person.DefaultColour = colour;
         }
-        
+
+        await _db.People.AddAsync(person);
         await _db.SaveChangesAsync();
 
         var mapped = person.ToTransfer();
@@ -99,6 +100,7 @@ public sealed class PersonController : ControllerBase
     [HttpDelete("{identifier}")]
     public async Task<IActionResult> Delete(Guid identifier)
     {
-        return await _crud.DeleteAsync(identifier);
+        return await _crud.DeleteAsync(identifier,
+            play => play.Players.Any(x => x.Person.Identifier == identifier));
     }
 }

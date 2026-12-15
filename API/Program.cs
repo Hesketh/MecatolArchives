@@ -47,6 +47,11 @@ else if (databaseMode == "mssql")
             b.MigrationsAssembly("DB.Migrations.Mssql");
         }));
 }
+else
+{
+    throw new InvalidOperationException(
+        $"DatabaseMode must be set to memory, sqlite or mssql, but it is '{databaseMode}'. See README.md");
+}
 
 var app = builder.Build();
 

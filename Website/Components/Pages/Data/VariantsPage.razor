@@ -2,8 +2,10 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Client.Auth
 @using Variant = Hesketh.MecatolArchives.API.Data.Variant
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject VariantClient VariantClient;
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Variants</PageTitle>
 
@@ -47,43 +49,53 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        await Load();
+    }
+
+    private async Task Load()
+    {
         _variants = new List<Variant>(await VariantClient.GetAsync());
     }
 
-    private async void Delete(Variant variant)
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Variant variant)
     {
         var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {variant.Name}?", "Yes", "No");
         if (delete != true)
             return;
 
-        await VariantClient.DeleteAsync(variant.Identifier);
-        _variants.Remove(variant);
-
-        StateHasChanged();
+        await Snackbar.TryAsync(() => VariantClient.DeleteAsync(variant.Identifier), $"Could not delete {variant.Name}");
+        await Refresh();
     }
 
-    private async void CreateNew()
+    private async Task CreateNew()
     {
         await _dataGrid.SetEditingItemAsync(new Variant());
         StateHasChanged();
     }
 
-    private async void CommitItemChanges(Variant variant)
+    private async Task CommitItemChanges(Variant variant)
     {
-        if (variant.Identifier != Guid.Empty)
+        await Snackbar.TryAsync(async () =>
         {
-            await VariantClient.UpdateAsync(variant);
-        }
-        else
-        {
-            var result = await VariantClient.CreateAsync(new API.Data.Post.Variant
-                {
-                    Name = variant.Name
-                });
-            variant.Identifier = result.Identifier;
-            _variants.Add(variant);
-        }
+            if (variant.Identifier != Guid.Empty)
+            {
+                await VariantClient.UpdateAsync(variant);
+            }
+            else
+            {
+                await VariantClient.CreateAsync(new API.Data.Post.Variant
+                    {
+                        Name = variant.Name
+                    });
+            }
+        }, $"Could not save {variant.Name}");
 
-        StateHasChanged();
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
     }
 }
