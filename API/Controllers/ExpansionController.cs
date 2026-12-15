@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,9 +14,10 @@ public sealed class ExpansionController : ControllerBase
 {
     private readonly CrudControllerHelper<Expansion, Data.Expansion, Data.Expansion, Data.Post.Expansion> _crud;
 
-    public ExpansionController(MecatolArchivesDbContext db, IMapper mapper)
+    public ExpansionController(MecatolArchivesDbContext db)
     {
-        _crud = new CrudControllerHelper<Expansion, Data.Expansion, Data.Expansion, Data.Post.Expansion>(db, mapper);
+        _crud = new CrudControllerHelper<Expansion, Data.Expansion, Data.Expansion, Data.Post.Expansion>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]

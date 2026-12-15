@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,14 +14,13 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 public sealed class PlayController : ControllerBase
 {
     private readonly MecatolArchivesDbContext _db;
-    private readonly IMapper _mapper;
     private readonly CrudControllerHelper<Play, Data.Play, Data.Put.Play, Data.Post.Play> _crud;
 
-    public PlayController(MecatolArchivesDbContext db, IMapper mapper)
+    public PlayController(MecatolArchivesDbContext db)
     {
         _db = db;
-        _mapper = mapper;
-        _crud = new CrudControllerHelper<Play, Data.Play, Data.Put.Play, Data.Post.Play>(db, mapper);
+        _crud = new CrudControllerHelper<Play, Data.Play, Data.Put.Play, Data.Post.Play>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]
@@ -35,7 +34,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Variants)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == identifier);
-        var mapped = _mapper.Map<Data.Play>(res);
+        var mapped = res?.ToTransfer();
         return Ok(mapped);
     }
 
@@ -51,7 +50,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Variants)
             .Include(x => x.Expansions)
             .ToListAsync();
-        var mapped = _mapper.Map<ICollection<Data.Play>>(res);
+        var mapped = res.Select(x => x.ToTransfer()).ToList();
         return Ok(mapped);
     }
     
@@ -68,7 +67,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Person.Identifier == personIdentifier))
             .ToListAsync();
-        var mapped = _mapper.Map<ICollection<Data.Play>>(res);
+        var mapped = res.Select(x => x.ToTransfer()).ToList();
         return Ok(mapped);
     }
     
@@ -85,14 +84,14 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Faction.Identifier == factionIdentifier))
             .ToListAsync();
-        var mapped = _mapper.Map<ICollection<Data.Play>>(res);
+        var mapped = res.Select(x => x.ToTransfer()).ToList();
         return Ok(mapped);
     }
 
     [HttpPost]
     public async Task<ActionResult<Data.Play>> Post(Data.Post.Play model)
     {
-        var entity = _mapper.Map<Play>(model);
+        var entity = model.ToEntity();
 
         entity.Variants = await _db.Variants.Where(x => model.VariantIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Variants.Count != model.VariantIdentifiers.Count)
@@ -105,7 +104,7 @@ public sealed class PlayController : ControllerBase
         entity.Players = new List<Player>();
         foreach (var playerPost in model.Players)
         {
-            var playerEntity = _mapper.Map<Player>(playerPost);
+            var playerEntity = playerPost.ToEntity();
             
             var person = await _db.People.FirstOrDefaultAsync(x => x.Identifier == playerPost.PersonIdentifier);
             if (person == null)
@@ -131,7 +130,7 @@ public sealed class PlayController : ControllerBase
         await _db.Set<Play>().AddAsync(entity);
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<Data.Play>(entity);
+        var mapped = entity.ToTransfer();
         return Ok(mapped);
     }
 
@@ -148,7 +147,8 @@ public sealed class PlayController : ControllerBase
         if (existingEntity == null)
             return NotFound("Play could not be located");
 
-        var entity = _mapper.Map(model, existingEntity);
+        var entity = existingEntity;
+        model.ApplyTo(entity);
 
         entity.Variants = await _db.Variants.Where(x => model.VariantIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Variants.Count != model.VariantIdentifiers.Count)
@@ -161,7 +161,7 @@ public sealed class PlayController : ControllerBase
         entity.Players.Clear();
         foreach (var playerPost in model.Players)
         {
-            var playerEntity = _mapper.Map<Player>(playerPost);
+            var playerEntity = playerPost.ToEntity();
 
             var person = await _db.People.FirstOrDefaultAsync(x => x.Identifier == playerPost.PersonIdentifier);
             if (person == null)
@@ -186,7 +186,7 @@ public sealed class PlayController : ControllerBase
         
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<Data.Play>(entity);
+        var mapped = entity.ToTransfer();
         return Ok(mapped);
     }
 

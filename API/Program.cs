@@ -23,8 +23,6 @@ builder.Services.AddTransient<IBasicAuthenticationService, BasicAuthenticationSe
 builder.Services.AddAuthentication("BasicAuthentication")
     .AddScheme<AuthenticationSchemeOptions, BasicAuthenticationHandler>("BasicAuthentication", null);
 
-builder.Services.AddAutoMapper(typeof(Program).Assembly);
-
 var databaseMode = builder.Configuration.GetValue<string>("DatabaseMode");
 if (databaseMode == "memory")
 {

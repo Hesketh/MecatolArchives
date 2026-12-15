@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,9 +14,10 @@ public sealed class AchievementController : ControllerBase
 {
     private readonly CrudControllerHelper<Achievement, Data.Achievement, Data.Achievement, Data.Post.Achievement> _crud;
 
-    public AchievementController(MecatolArchivesDbContext db, IMapper mapper)
+    public AchievementController(MecatolArchivesDbContext db)
     {
-        _crud = new CrudControllerHelper<Achievement, Data.Achievement, Data.Achievement, Data.Post.Achievement>(db, mapper);
+        _crud = new CrudControllerHelper<Achievement, Data.Achievement, Data.Achievement, Data.Post.Achievement>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]

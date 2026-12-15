@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,9 +14,10 @@ public sealed class ColourController : ControllerBase
 {
     private readonly CrudControllerHelper<Colour, Data.Colour, Data.Colour, Data.Post.Colour> _crud;
 
-    public ColourController(MecatolArchivesDbContext db, IMapper mapper)
+    public ColourController(MecatolArchivesDbContext db)
     {
-        _crud = new CrudControllerHelper<Colour, Data.Colour, Data.Colour, Data.Post.Colour>(db, mapper);
+        _crud = new CrudControllerHelper<Colour, Data.Colour, Data.Colour, Data.Post.Colour>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]

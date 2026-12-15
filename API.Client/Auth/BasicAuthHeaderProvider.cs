@@ -9,6 +9,6 @@ public class BasicAuthHeaderProvider(IAdminCredentialStore credentialStore) : IA
     {
         var details = await credentialStore.GetDetailsAsync();
         return new AuthenticationHeaderValue("Basic",
-            Convert.ToBase64String(Encoding.ASCII.GetBytes($"{details.Username}:{details.Password}")));
+            Convert.ToBase64String(Encoding.UTF8.GetBytes($"{details.Username}:{details.Password}")));
     }
 }

@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,9 +14,10 @@ public sealed class VariantController : ControllerBase
 {
     private readonly CrudControllerHelper<Variant, Data.Variant, Data.Variant, Data.Post.Variant> _crud;
 
-    public VariantController(MecatolArchivesDbContext db, IMapper mapper)
+    public VariantController(MecatolArchivesDbContext db)
     {
-        _crud = new CrudControllerHelper<Variant, Data.Variant, Data.Variant, Data.Post.Variant>(db, mapper);
+        _crud = new CrudControllerHelper<Variant, Data.Variant, Data.Variant, Data.Post.Variant>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]

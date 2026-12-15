@@ -1,5 +1,4 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.DB;
+﻿using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,13 +11,19 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
     where TPut : Data.IEntity
 {
     private readonly MecatolArchivesDbContext _db;
-    private readonly IMapper _mapper;
+    private readonly Func<TDatabase, TGet> _toTransfer;
+    private readonly Func<TPost, TDatabase> _toEntity;
+    private readonly Action<TPut, TDatabase> _applyTo;
 
     public CrudControllerHelper(MecatolArchivesDbContext db,
-        IMapper mapper)
+        Func<TDatabase, TGet> toTransfer,
+        Func<TPost, TDatabase> toEntity,
+        Action<TPut, TDatabase> applyTo)
     {
         _db = db;
-        _mapper = mapper;
+        _toTransfer = toTransfer;
+        _toEntity = toEntity;
+        _applyTo = applyTo;
     }
 
     //[HttpGet("{identifier}")]
@@ -27,7 +32,7 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
         var res = await _db.Set<TDatabase>().FirstOrDefaultAsync(x => x.Identifier == identifier);
         if (res == null) return NotFound();
 
-        var mapped = _mapper.Map<TGet>(res);
+        var mapped = _toTransfer(res);
         return Ok(mapped);
     }
 
@@ -37,18 +42,18 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
         var res = await _db.Set<TDatabase>()
             .OrderBy(x => x.Name)
             .ToListAsync();
-        var mapped = _mapper.Map<ICollection<TGet>>(res);
+        var mapped = res.Select(_toTransfer).ToList();
         return Ok(mapped);
     }
 
     //[HttpPost]
     public async Task<ActionResult<TGet>> PostAsync(TPost model)
     {
-        var entity = _mapper.Map<TDatabase>(model);
+        var entity = _toEntity(model);
         await _db.Set<TDatabase>().AddAsync(entity);
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<TGet>(entity);
+        var mapped = _toTransfer(entity);
         return Ok(mapped);
     }
 
@@ -58,10 +63,10 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
         var entity = await _db.Set<TDatabase>().FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
         if (entity == null) return NotFound();
 
-        entity = _mapper.Map(model, entity);
+        _applyTo(model, entity);
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<TGet>(entity);
+        var mapped = _toTransfer(entity);
         return Ok(mapped);
     }
 

@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,14 +13,13 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 public sealed class FactionController : ControllerBase
 {
     private readonly MecatolArchivesDbContext _db;
-    private readonly IMapper _mapper;
     private readonly CrudControllerHelper<Faction, Data.Faction, Data.Faction, Data.Post.Faction> _crud;
 
-    public FactionController(MecatolArchivesDbContext db, IMapper mapper)
+    public FactionController(MecatolArchivesDbContext db)
     {
         _db = db;
-        _mapper = mapper;
-        _crud = new CrudControllerHelper<Faction, Data.Faction, Data.Faction, Data.Post.Faction>(db, mapper);
+        _crud = new CrudControllerHelper<Faction, Data.Faction, Data.Faction, Data.Post.Faction>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]

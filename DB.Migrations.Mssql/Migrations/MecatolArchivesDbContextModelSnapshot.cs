@@ -17,7 +17,7 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.1")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -199,7 +199,7 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         new
                         {
                             Identifier = new Guid("94a53e84-ad95-47c0-92c1-a69a0c3c60d0"),
-                            Condition = "Refresh no toehr player's commodities when resolving the primary ability of the Trade strategy card",
+                            Condition = "Refresh no other player's commodities when resolving the primary ability of the Trade strategy card",
                             Name = "X Minus This"
                         },
                         new

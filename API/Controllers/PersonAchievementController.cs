@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+﻿using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +10,7 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 [ApiController]
 [Route("people/{playerIdentifier}/achievements")]
 [Authorize]
-public sealed class PersonAchievementController(MecatolArchivesDbContext db, IMapper mapper) : ControllerBase
+public sealed class PersonAchievementController(MecatolArchivesDbContext db) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
@@ -28,7 +28,7 @@ public sealed class PersonAchievementController(MecatolArchivesDbContext db, IMa
         var returnAchievements = new Dictionary<Guid, Data.PersonAchievement>();
         foreach (var playerAchievement in player.Achievements)
         {
-            var mapped = mapper.Map<Data.PersonAchievement>(playerAchievement);
+            var mapped = playerAchievement.ToTransfer();
             returnAchievements[mapped.Achievement.Identifier] = mapped;
         }
 
@@ -38,7 +38,7 @@ public sealed class PersonAchievementController(MecatolArchivesDbContext db, IMa
             {
                 returnAchievements[achievement.Identifier] = new Data.PersonAchievement
                 {
-                    Achievement = mapper.Map<Data.Achievement>(achievement)
+                    Achievement = achievement.ToTransfer()
                 };
             }
         }
@@ -75,7 +75,7 @@ public sealed class PersonAchievementController(MecatolArchivesDbContext db, IMa
             await db.SaveChangesAsync();
         }
 
-        return mapper.Map<Data.PersonAchievement>(personAchievement);
+        return personAchievement.ToTransfer();
     }
 
     [HttpDelete("{achievementIdentifier}")]

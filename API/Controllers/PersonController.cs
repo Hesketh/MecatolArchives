@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using Hesketh.MecatolArchives.API.Helpers;
+﻿using Hesketh.MecatolArchives.API.Helpers;
+using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -14,14 +14,13 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 public sealed class PersonController : ControllerBase
 {
     private readonly MecatolArchivesDbContext _db;
-    private readonly IMapper _mapper;
-    private readonly CrudControllerHelper<Person, Data.Person, Data.Person, Data.Post.Person> _crud;
+    private readonly CrudControllerHelper<Person, Data.Person, Data.Put.Person, Data.Post.Person> _crud;
 
-    public PersonController(MecatolArchivesDbContext db, IMapper mapper)
+    public PersonController(MecatolArchivesDbContext db)
     {
         _db = db;
-        _mapper = mapper;
-        _crud = new CrudControllerHelper<Person, Data.Person, Data.Person, Data.Post.Person>(db, mapper);
+        _crud = new CrudControllerHelper<Person, Data.Person, Data.Put.Person, Data.Post.Person>(db,
+            EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
 
     [HttpGet("{identifier}")]
@@ -33,7 +32,7 @@ public sealed class PersonController : ControllerBase
         if (person == null)
             return NotFound();
 
-        return _mapper.Map<DTM.Person>(person);
+        return person.ToTransfer();
     }
 
     [HttpGet]
@@ -45,14 +44,14 @@ public sealed class PersonController : ControllerBase
             .OrderBy(x => x.Name)
             .ToListAsync();
         
-        var mapped = _mapper.Map<ICollection<DTM.Person>>(res);
+        var mapped = res.Select(x => x.ToTransfer()).ToList();
         return Ok(mapped);
     }
 
     [HttpPost]
     public async Task<ActionResult<Data.Person>> Post(Data.Post.Person model)
     {
-        var person = _mapper.Map<DBM.Person>(model);
+        var person = model.ToEntity();
         if (model.DefaultColourId != null)
         {
             var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == person.Identifier);
@@ -64,7 +63,7 @@ public sealed class PersonController : ControllerBase
         
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<Data.Person>(person);
+        var mapped = person.ToTransfer();
         return Ok(mapped);
     }
 
@@ -76,7 +75,7 @@ public sealed class PersonController : ControllerBase
         if (person == null)
             return NotFound();
 
-        _mapper.Map(model, person);
+        model.ApplyTo(person);
         if (model.DefaultColourId != null)
         {
             var colour = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == model.DefaultColourId);
@@ -92,7 +91,7 @@ public sealed class PersonController : ControllerBase
         
         await _db.SaveChangesAsync();
 
-        var mapped = _mapper.Map<Data.Person>(person);
+        var mapped = person.ToTransfer();
         return Ok(mapped);
     }
 
