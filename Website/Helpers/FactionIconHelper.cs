@@ -58,6 +58,16 @@
                     return "factions/Yssaril.png";
                 case "The Xxcha Kingdom":
                     return "factions/Xxcha.png";
+                case "Last Bastion":
+                    return "factions/Bastion.png";
+                case "The Crimson Rebellion":
+                    return "factions/Crimson.png";
+                case "The Deepwrought Scholarate":
+                    return "factions/Deepwrought.png";
+                case "The Firmament / The Obsidian":
+                    return "factions/Firmament.png";
+                case "The Ral Nel Consortium":
+                    return "factions/Ral Nel.png";
                 // DS
                 case "The Bentor Conglomerate":
                     return "factions/ds/Bentor_icon.webp";
