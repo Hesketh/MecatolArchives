@@ -13,6 +13,8 @@ public class Play : IEntity, INamed
     public virtual ICollection<Player> Players { get; set; } = null!;
     public virtual ICollection<Expansion> Expansions { get; set; } = null!;
     public virtual ICollection<Variant> Variants { get; set; } = null!;
+    public virtual ICollection<HouseRule> HouseRules { get; set; } = null!;
+    public virtual DraftPlan? DraftPlan { get; set; }
 
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

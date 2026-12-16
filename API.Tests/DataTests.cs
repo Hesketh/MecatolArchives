@@ -31,18 +31,29 @@ public sealed class DataTests(SqliteApiFactory factory) : ApiTest(factory)
     {
         var variant = await Variants.CreateAsync(new Post.Variant { Name = "Variant" });
         var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Expansion" });
+        var houseRule = await HouseRules.CreateAsync(new Post.HouseRule { Name = "House rule" });
+        var draftPlan = await DraftPlans.CreateAsync(new Post.DraftPlan { Name = "Draft plan" });
         var play = await CreatePlay([await CreatePlayer()], variant, expansion);
+        await Plays.UpdateAsync(new Put.Play(play)
+        {
+            HouseRuleIdentifiers = [houseRule.Identifier],
+            DraftPlanIdentifier = draftPlan.Identifier
+        });
         var player = play.Players.Single();
 
         await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => People.DeleteAsync(player.Person.Identifier));
         await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => Factions.DeleteAsync(player.Faction.Identifier));
         await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => Colours.DeleteAsync(player.Colour.Identifier));
         await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => Variants.DeleteAsync(variant.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => HouseRules.DeleteAsync(houseRule.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => DraftPlans.DeleteAsync(draftPlan.Identifier));
         await AssertFails(HttpStatusCode.Conflict, "It is used in 1 game", () => Expansions.DeleteAsync(expansion.Identifier));
 
         var saved = await Plays.GetAsync(play.Identifier);
         Assert.Single(saved.Players);
         Assert.Single(saved.Variants);
+        Assert.Single(saved.HouseRules);
+        Assert.NotNull(saved.DraftPlan);
         Assert.Single(saved.Expansions);
 
         // They can be deleted once the game is gone
@@ -51,6 +62,8 @@ public sealed class DataTests(SqliteApiFactory factory) : ApiTest(factory)
         await Factions.DeleteAsync(player.Faction.Identifier);
         await Colours.DeleteAsync(player.Colour.Identifier);
         await Variants.DeleteAsync(variant.Identifier);
+        await HouseRules.DeleteAsync(houseRule.Identifier);
+        await DraftPlans.DeleteAsync(draftPlan.Identifier);
         await Expansions.DeleteAsync(expansion.Identifier);
     }
 

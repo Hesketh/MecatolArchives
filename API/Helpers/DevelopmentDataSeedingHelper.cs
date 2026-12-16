@@ -38,6 +38,8 @@ public static class DevelopmentDataSeedingHelper
                 Map = GetRandomMap(),
                 Expansions = GetRandomExpansions(db),
                 Variants = GetRandomVariants(db),
+                HouseRules = GetRandomHouseRules(db),
+                DraftPlan = GetRandomDraftPlan(db),
             };
             play.Players = GetRandomPlayers(db, play);
             await db.AddAsync(play);
@@ -126,6 +128,25 @@ public static class DevelopmentDataSeedingHelper
         return res;
     }
 
+    private static ICollection<DBM.HouseRule> GetRandomHouseRules(MecatolArchivesDbContext db)
+    {
+        var res = new List<DBM.HouseRule>();
+        foreach (var houseRule in db.HouseRules)
+        {
+            if (GetRandomBool(3))
+            {
+                res.Add(houseRule);
+            }
+        }
+        return res;
+    }
+
+    private static DBM.DraftPlan? GetRandomDraftPlan(MecatolArchivesDbContext db)
+    {
+        // Not every game has its draft plan recorded
+        return GetRandomBool(4) ? null : db.DraftPlans.Skip(Random.Next(0, db.DraftPlans.Count())).First();
+    }
+
     private static string? GetRandomMap()
     {
         return GetRandomBool(2)
@@ -159,6 +180,12 @@ public static class DevelopmentDataSeedingHelper
 
             var variant = GenerateVariant();
             await db.AddAsync(variant);
+            
+            var houseRule = GenerateHouseRule();
+            await db.AddAsync(houseRule);
+            
+            var draftPlan = GenerateDraftPlan();
+            await db.AddAsync(draftPlan);
             
             var expansion = GenerateExpansion();
             await db.AddAsync(expansion);
@@ -198,6 +225,24 @@ public static class DevelopmentDataSeedingHelper
     private static DBM.Variant GenerateVariant()
     {
         return new DBM.Variant
+        {
+            Identifier = Guid.NewGuid(),
+            Name = NounHelper.GetRandomNoun()
+        };
+    }
+    
+    private static DBM.HouseRule GenerateHouseRule()
+    {
+        return new DBM.HouseRule
+        {
+            Identifier = Guid.NewGuid(),
+            Name = NounHelper.GetRandomNoun()
+        };
+    }
+    
+    private static DBM.DraftPlan GenerateDraftPlan()
+    {
+        return new DBM.DraftPlan
         {
             Identifier = Guid.NewGuid(),
             Name = NounHelper.GetRandomNoun()

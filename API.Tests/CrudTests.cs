@@ -10,7 +10,7 @@ using Post = Hesketh.MecatolArchives.API.Data.Post;
 namespace Hesketh.MecatolArchives.API.Tests;
 
 /// <summary>
-/// Covers the types that only have their own values: colours, expansions, variants and factions
+/// Covers the types that only have their own values: colours, expansions, variants, house rules, draft plans and factions
 /// </summary>
 public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
 {
@@ -39,6 +39,22 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public Task House_rules_can_be_managed()
+    {
+        return CheckCrud(HouseRules, x => x.Name,
+            name => new Post.HouseRule { Name = name },
+            id => new HouseRule { Identifier = id, Name = "Changed" });
+    }
+
+    [Fact]
+    public Task Draft_plans_can_be_managed()
+    {
+        return CheckCrud(DraftPlans, x => x.Name,
+            name => new Post.DraftPlan { Name = name },
+            id => new DraftPlan { Identifier = id, Name = "Changed" });
+    }
+
+    [Fact]
     public Task Factions_can_be_managed()
     {
         return CheckCrud(Factions, x => x.Name,
@@ -50,6 +66,8 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
     [InlineData("colours")]
     [InlineData("expansions")]
     [InlineData("variants")]
+    [InlineData("house-rules")]
+    [InlineData("draft-plans")]
     [InlineData("factions")]
     [InlineData("people")]
     public async Task A_name_is_required(string path)

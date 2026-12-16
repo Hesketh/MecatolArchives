@@ -26,6 +26,8 @@ public abstract class ApiTest : IClassFixture<SqliteApiFactory>
         Factions = clients.GetRequiredService<FactionClient>();
         Colours = clients.GetRequiredService<ColourClient>();
         Variants = clients.GetRequiredService<VariantClient>();
+        HouseRules = clients.GetRequiredService<HouseRuleClient>();
+        DraftPlans = clients.GetRequiredService<DraftPlanClient>();
         Expansions = clients.GetRequiredService<ExpansionClient>();
         Plays = clients.GetRequiredService<PlayClient>();
         Statistics = clients.GetRequiredService<StatisticClient>();
@@ -38,6 +40,8 @@ public abstract class ApiTest : IClassFixture<SqliteApiFactory>
     protected FactionClient Factions { get; }
     protected ColourClient Colours { get; }
     protected VariantClient Variants { get; }
+    protected HouseRuleClient HouseRules { get; }
+    protected DraftPlanClient DraftPlans { get; }
     protected ExpansionClient Expansions { get; }
     protected PlayClient Plays { get; }
     protected StatisticClient Statistics { get; }

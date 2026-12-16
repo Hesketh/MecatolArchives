@@ -19,6 +19,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHttpClient<FactionClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PersonClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<VariantClient>(client => { client.BaseAddress = apiAddress; });
+        serviceCollection.AddHttpClient<HouseRuleClient>(client => { client.BaseAddress = apiAddress; });
+        serviceCollection.AddHttpClient<DraftPlanClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PlayClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<StatisticClient>(client => { client.BaseAddress = apiAddress; });
 

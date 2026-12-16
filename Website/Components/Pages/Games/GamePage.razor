@@ -48,6 +48,14 @@ else
                     <MudText Typo="Typo.subtitle2">Variants</MudText>
                     @NameList(_play.Variants.Select(x => x.Name))
                 </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.subtitle2">Draft Plan</MudText>
+                    <MudText>@(_play.DraftPlan?.Name ?? "None")</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.subtitle2">House Rules</MudText>
+                    @NameList(_play.HouseRules.Select(x => x.Name))
+                </MudItem>
                 @if (!string.IsNullOrWhiteSpace(_play.Map))
                 {
                     <MudItem xs="12">

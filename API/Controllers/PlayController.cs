@@ -33,6 +33,8 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Faction)
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
+            .Include(x => x.HouseRules)
+            .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == identifier);
         if (res == null)
@@ -51,6 +53,8 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Faction)
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
+            .Include(x => x.HouseRules)
+            .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .ToListAsync();
         var mapped = res.Select(x => x.ToTransfer()).ToList();
@@ -67,6 +71,8 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Faction)
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
+            .Include(x => x.HouseRules)
+            .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Person.Identifier == personIdentifier))
             .ToListAsync();
@@ -84,6 +90,8 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Faction)
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
+            .Include(x => x.HouseRules)
+            .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Faction.Identifier == factionIdentifier))
             .ToListAsync();
@@ -99,6 +107,14 @@ public sealed class PlayController : ControllerBase
         entity.Variants = await _db.Variants.Where(x => model.VariantIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Variants.Count != model.VariantIdentifiers.Count)
             return NotFound("Variants could not be located");
+
+        entity.HouseRules = await _db.HouseRules.Where(x => model.HouseRuleIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (entity.HouseRules.Count != model.HouseRuleIdentifiers.Count)
+            return NotFound("House rules could not be located");
+
+        entity.DraftPlan = await _db.DraftPlans.FirstOrDefaultAsync(x => x.Identifier == model.DraftPlanIdentifier);
+        if (entity.DraftPlan == null && model.DraftPlanIdentifier != null)
+            return NotFound("Draft plan could not be located");
 
         entity.Expansions = await _db.Expansions.Where(x => model.ExpansionIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Expansions.Count != model.ExpansionIdentifiers.Count)
@@ -145,6 +161,8 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Faction)
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
+            .Include(x => x.HouseRules)
+            .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
         if (existingEntity == null)
@@ -156,6 +174,14 @@ public sealed class PlayController : ControllerBase
         entity.Variants = await _db.Variants.Where(x => model.VariantIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Variants.Count != model.VariantIdentifiers.Count)
             return NotFound("Variants could not be located");
+
+        entity.HouseRules = await _db.HouseRules.Where(x => model.HouseRuleIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (entity.HouseRules.Count != model.HouseRuleIdentifiers.Count)
+            return NotFound("House rules could not be located");
+
+        entity.DraftPlan = await _db.DraftPlans.FirstOrDefaultAsync(x => x.Identifier == model.DraftPlanIdentifier);
+        if (entity.DraftPlan == null && model.DraftPlanIdentifier != null)
+            return NotFound("Draft plan could not be located");
 
         entity.Expansions = await _db.Expansions.Where(x => model.ExpansionIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Expansions.Count != model.ExpansionIdentifiers.Count)

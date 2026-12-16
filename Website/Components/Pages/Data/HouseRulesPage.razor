@@ -1,0 +1,101 @@
+﻿@page "/data/house-rules"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Client.Auth
+@using HouseRule = Hesketh.MecatolArchives.API.Data.HouseRule
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject HouseRuleClient HouseRuleClient;
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>House Rules</PageTitle>
+
+<MudDataGrid T="HouseRule" Items="@_houseRules"
+             ReadOnly="@(!Authenticated)"
+             EditMode="DataGridEditMode.Form"
+             CommittedItemChanges="CommitItemChanges"
+             EditTrigger="DataGridEditTrigger.Manual"
+             @ref="_dataGrid">
+    <ColGroup>
+        <col style="width: auto" />
+        @if (!_dataGrid.ReadOnly)
+        {
+            <col style="width: 100px" />
+        }
+    </ColGroup>
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">HOUSE RULES</MudText>
+        <MudSpacer />
+        @if (!_dataGrid.ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNew" />
+        }
+    </ToolBarContent>
+    <Columns>
+        <PropertyColumn Property="x => x.Name" />
+        <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))" />
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@context.Actions.StartEditingItemAsync" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code
+{
+    private MudDataGrid<HouseRule> _dataGrid = null!;
+    private List<HouseRule> _houseRules = new();
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _houseRules = new List<HouseRule>(await HouseRuleClient.GetAsync());
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(HouseRule houseRule)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {houseRule.Name}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => HouseRuleClient.DeleteAsync(houseRule.Identifier), $"Could not delete {houseRule.Name}");
+        await Refresh();
+    }
+
+    private async Task CreateNew()
+    {
+        await _dataGrid.SetEditingItemAsync(new HouseRule());
+        StateHasChanged();
+    }
+
+    private async Task CommitItemChanges(HouseRule houseRule)
+    {
+        await Snackbar.TryAsync(async () =>
+        {
+            if (houseRule.Identifier != Guid.Empty)
+            {
+                await HouseRuleClient.UpdateAsync(houseRule);
+            }
+            else
+            {
+                await HouseRuleClient.CreateAsync(new API.Data.Post.HouseRule
+                    {
+                        Name = houseRule.Name
+                    });
+            }
+        }, $"Could not save {houseRule.Name}");
+
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
+    }
+}

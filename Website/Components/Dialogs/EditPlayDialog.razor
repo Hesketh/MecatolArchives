@@ -2,6 +2,8 @@
 @using Hesketh.MecatolArchives.API.Data.Post
 @using Hesketh.MecatolArchives.Website.Helpers
 @using Variant = Hesketh.MecatolArchives.API.Data.Variant
+@using HouseRule = Hesketh.MecatolArchives.API.Data.HouseRule
+@using DraftPlan = Hesketh.MecatolArchives.API.Data.DraftPlan
 @using Expansion = Hesketh.MecatolArchives.API.Data.Expansion
 @using Faction = Hesketh.MecatolArchives.API.Data.Faction
 @using Person = Hesketh.MecatolArchives.API.Data.Person
@@ -9,6 +11,8 @@
 @using Colour = Hesketh.MecatolArchives.API.Data.Colour
 @inject PlayClient PlayClient
 @inject VariantClient VariantClient
+@inject HouseRuleClient HouseRuleClient
+@inject DraftPlanClient DraftPlanClient
 @inject ColourClient ColourClient
 @inject FactionClient FactionClient
 @inject PersonClient PersonClient
@@ -58,6 +62,24 @@
                             @foreach (var expansion in Expansions)
                             {
                                 <MudSelectItem T="Expansion" Value="@expansion">@expansion.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="DraftPlan" Label="Draft Plan" Clearable="true" @bind-Value="_play.DraftPlan" ToStringFunc="ToStringFunc">
+                            @foreach (var draftPlan in DraftPlans)
+                            {
+                                <MudSelectItem T="DraftPlan" Value="@draftPlan">@draftPlan.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect MultiSelection="true" T="HouseRule" Label="House Rules" SelectAll="true" @bind-SelectedValues="_play.HouseRules" ToStringFunc="ToStringFunc">
+                            @foreach (var houseRule in HouseRules)
+                            {
+                                <MudSelectItem T="HouseRule" Value="@houseRule">@houseRule.Name</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
@@ -157,6 +179,8 @@
     private bool _saving;
 
     private ICollection<Variant> Variants { get; set; } = new List<Variant>();
+    private ICollection<HouseRule> HouseRules { get; set; } = new List<HouseRule>();
+    private ICollection<DraftPlan> DraftPlans { get; set; } = new List<DraftPlan>();
     private ICollection<Expansion> Expansions { get; set; } = new List<Expansion>();
     private ICollection<Person> People { get; set; } = new List<Person>();
     private ICollection<Faction> Factions { get; set; } = new List<Faction>();
@@ -170,6 +194,8 @@
         _play.RulesVersion = play.RulesVersion;
         _play.UtcDate = play.UtcDate;
         _play.Variants = new List<Variant>(Variants.Where(x => play.Variants.Any(y => y.Identifier == x.Identifier)));
+        _play.HouseRules = new List<HouseRule>(HouseRules.Where(x => play.HouseRules.Any(y => y.Identifier == x.Identifier)));
+        _play.DraftPlan = DraftPlans.FirstOrDefault(x => x.Identifier == play.DraftPlan?.Identifier);
         _play.Expansions = new List<Expansion>(Expansions.Where(x => play.Expansions.Any(y => y.Identifier == x.Identifier)));
         _play.Players = new List<PlayerModel>();
 
@@ -200,13 +226,17 @@
     private async Task Load()
     {
         var variants = VariantClient.GetAsync();
+        var houseRules = HouseRuleClient.GetAsync();
+        var draftPlans = DraftPlanClient.GetAsync();
         var expansions = ExpansionClient.GetAsync();
         var factions = FactionClient.GetAsync();
         var people = PersonClient.GetAsync();
         var colours = ColourClient.GetAsync();
-        await Task.WhenAll(variants, expansions, factions, people, colours);
+        await Task.WhenAll(variants, houseRules, draftPlans, expansions, factions, people, colours);
 
         Variants = new List<Variant>(await variants);
+        HouseRules = new List<HouseRule>(await houseRules);
+        DraftPlans = new List<DraftPlan>(await draftPlans);
         Expansions = new List<Expansion>(await expansions);
         Factions = new List<Faction>(await factions);
         People = new List<Person>(await people);
@@ -260,7 +290,9 @@
                     PointGoal = _play.PointGoal,
                     RulesVersion = _play.RulesVersion,
                     UtcDate = _play.UtcDate!.Value,
-                    VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList()
+                    VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList(),
+                    HouseRuleIdentifiers = _play.HouseRules.Select(x => x.Identifier).ToList(),
+                    DraftPlanIdentifier = _play.DraftPlan?.Identifier
                 });
         }
         else
@@ -282,7 +314,9 @@
                     PointGoal = _play.PointGoal,
                     RulesVersion = _play.RulesVersion,
                     UtcDate = _play.UtcDate!.Value,
-                    VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList()
+                    VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList(),
+                    HouseRuleIdentifiers = _play.HouseRules.Select(x => x.Identifier).ToList(),
+                    DraftPlanIdentifier = _play.DraftPlan?.Identifier
                 });
         }
     }
@@ -323,6 +357,16 @@
         return arg?.Name ?? string.Empty;
     }
 
+    private string ToStringFunc(HouseRule? arg)
+    {
+        return arg?.Name ?? string.Empty;
+    }
+
+    private string ToStringFunc(DraftPlan? arg)
+    {
+        return arg?.Name ?? string.Empty;
+    }
+
     private string ToStringFunc(Expansion? arg)
     {
         return arg?.Name ?? string.Empty;
@@ -352,6 +396,8 @@
         public string? Map { get; set; }
 
         public IEnumerable<Variant> Variants { get; set; } = new HashSet<Variant>();
+        public IEnumerable<HouseRule> HouseRules { get; set; } = new HashSet<HouseRule>();
+        public DraftPlan? DraftPlan { get; set; }
         public IEnumerable<Expansion> Expansions { get; set; } = new HashSet<Expansion>();
         public ICollection<PlayerModel> Players { get; set; } = new HashSet<PlayerModel>();
         

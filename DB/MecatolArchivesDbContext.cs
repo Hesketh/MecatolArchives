@@ -12,9 +12,11 @@ public sealed class MecatolArchivesDbContext : DbContext
     }
 
     public DbSet<Colour> Colours { get; set; } = null!;
+    public DbSet<DraftPlan> DraftPlans { get; set; } = null!;
     public DbSet<Expansion> Expansions { get; set; } = null!;
     public DbSet<Faction> Factions { get; set; } = null!;
     public DbSet<FactionIcon> FactionIcons { get; set; } = null!;
+    public DbSet<HouseRule> HouseRules { get; set; } = null!;
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
@@ -37,6 +39,8 @@ public sealed class MecatolArchivesDbContext : DbContext
         SeedColours(modelBuilder);
         SeedFactions(modelBuilder);
         SeedVariants(modelBuilder);
+        SeedHouseRules(modelBuilder);
+        SeedDraftPlans(modelBuilder);
     }
 
     private void SeedVariants(ModelBuilder modelBuilder)
@@ -47,20 +51,42 @@ public sealed class MecatolArchivesDbContext : DbContext
             Name = "Standard"
         }, new Variant
         {
-            Identifier = Guid.Parse("f018f38e-85fd-4c5b-9036-d9c071aae506"),
-            Name = "Competitive"
-        }, new Variant
-        {
-            Identifier = Guid.Parse("c0db28a6-29e1-4463-a187-dd49d5416c0a"),
-            Name = "Milty"
-        }, new Variant
-        {
             Identifier = Guid.Parse("b6125086-d6ae-4f4a-b981-5f4e63b15cc0"),
             Name = "Alliance"
         }, new Variant
         {
             Identifier = Guid.Parse("5b8c8301-b5e9-4c72-b6fa-b07cb30005be"),
             Name = "Pax Magnifica"
+        });
+    }
+
+    private void SeedHouseRules(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<HouseRule>().HasData(new HouseRule
+        {
+            Identifier = Guid.Parse("9d0f5c1e-6a47-4b0b-8e53-2f7c1d94ab36"),
+            Name = "No Support Swaps"
+        });
+    }
+
+    private void SeedDraftPlans(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<DraftPlan>().HasData(new DraftPlan
+        {
+            Identifier = Guid.Parse("3b8e2a70-51cd-4f96-9a1d-c7e04f6b2d18"),
+            Name = "Competitive"
+        }, new DraftPlan
+        {
+            Identifier = Guid.Parse("e64d19b5-0c2f-4d83-b7a6-58f13c9e7042"),
+            Name = "Cooperative"
+        }, new DraftPlan
+        {
+            Identifier = Guid.Parse("71fa3c86-d95b-4e02-a4c8-0b6d82e517f9"),
+            Name = "Milty"
+        }, new DraftPlan
+        {
+            Identifier = Guid.Parse("c25b7e49-83a0-4716-9fde-14a9360cb85d"),
+            Name = "Prebuilt"
         });
     }
 

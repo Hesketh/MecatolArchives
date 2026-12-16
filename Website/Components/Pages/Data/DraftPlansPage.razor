@@ -1,0 +1,101 @@
+﻿@page "/data/draft-plans"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Client.Auth
+@using DraftPlan = Hesketh.MecatolArchives.API.Data.DraftPlan
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject DraftPlanClient DraftPlanClient;
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Draft Plans</PageTitle>
+
+<MudDataGrid T="DraftPlan" Items="@_draftPlans"
+             ReadOnly="@(!Authenticated)"
+             EditMode="DataGridEditMode.Form"
+             CommittedItemChanges="CommitItemChanges"
+             EditTrigger="DataGridEditTrigger.Manual"
+             @ref="_dataGrid">
+    <ColGroup>
+        <col style="width: auto" />
+        @if (!_dataGrid.ReadOnly)
+        {
+            <col style="width: 100px" />
+        }
+    </ColGroup>
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">DRAFT PLANS</MudText>
+        <MudSpacer />
+        @if (!_dataGrid.ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNew" />
+        }
+    </ToolBarContent>
+    <Columns>
+        <PropertyColumn Property="x => x.Name" />
+        <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))" />
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@context.Actions.StartEditingItemAsync" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code
+{
+    private MudDataGrid<DraftPlan> _dataGrid = null!;
+    private List<DraftPlan> _draftPlans = new();
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _draftPlans = new List<DraftPlan>(await DraftPlanClient.GetAsync());
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(DraftPlan draftPlan)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {draftPlan.Name}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => DraftPlanClient.DeleteAsync(draftPlan.Identifier), $"Could not delete {draftPlan.Name}");
+        await Refresh();
+    }
+
+    private async Task CreateNew()
+    {
+        await _dataGrid.SetEditingItemAsync(new DraftPlan());
+        StateHasChanged();
+    }
+
+    private async Task CommitItemChanges(DraftPlan draftPlan)
+    {
+        await Snackbar.TryAsync(async () =>
+        {
+            if (draftPlan.Identifier != Guid.Empty)
+            {
+                await DraftPlanClient.UpdateAsync(draftPlan);
+            }
+            else
+            {
+                await DraftPlanClient.CreateAsync(new API.Data.Post.DraftPlan
+                    {
+                        Name = draftPlan.Name
+                    });
+            }
+        }, $"Could not save {draftPlan.Name}");
+
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
+    }
+}

@@ -12,6 +12,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
     public static TheoryData<string, string> UnknownParts => new()
     {
         { "variant", "Variants could not be located" },
+        { "house rule", "House rules could not be located" },
+        { "draft plan", "Draft plan could not be located" },
         { "expansion", "Expansions could not be located" },
         { "person", "Player person could not be found" },
         { "faction", "Player faction could not be found" },
@@ -22,6 +24,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
     public async Task Games_are_saved_with_all_of_their_details()
     {
         var variant = await Variants.CreateAsync(new Post.Variant { Name = "Variant" });
+        var houseRule = await HouseRules.CreateAsync(new Post.HouseRule { Name = "House rule" });
+        var draftPlan = await DraftPlans.CreateAsync(new Post.DraftPlan { Name = "Draft plan" });
         var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Expansion" });
         var winner = await CreatePlayer(points: 14, winner: true);
         winner.DraftOrder = 2;
@@ -34,6 +38,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
             PointGoal = 14,
             Map = "1 2 3",
             VariantIdentifiers = [variant.Identifier],
+            HouseRuleIdentifiers = [houseRule.Identifier],
+            DraftPlanIdentifier = draftPlan.Identifier,
             ExpansionIdentifiers = [expansion.Identifier],
             Players = [eliminated, winner]
         });
@@ -44,6 +50,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.Equal(14u, play.PointGoal);
         Assert.Equal("1 2 3", play.Map);
         Assert.Equivalent(variant, Assert.Single(play.Variants), strict: true);
+        Assert.Equivalent(houseRule, Assert.Single(play.HouseRules), strict: true);
+        Assert.Equivalent(draftPlan, play.DraftPlan, strict: true);
         Assert.Equivalent(expansion, Assert.Single(play.Expansions), strict: true);
         Assert.Equivalent(new[] { winner, eliminated }, play.Players.Select(x => new Post.Player(x)), strict: true);
     }
@@ -93,6 +101,38 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.Equivalent(new[] { kept, added }, saved.Players.Select(x => new Post.Player(x)), strict: true);
     }
 
+    [Fact]
+    public async Task House_rules_and_the_draft_plan_can_be_changed_and_removed()
+    {
+        var houseRule = await HouseRules.CreateAsync(new Post.HouseRule { Name = "House rule" });
+        var draftPlan = await DraftPlans.CreateAsync(new Post.DraftPlan { Name = "Draft plan" });
+        var other = await DraftPlans.CreateAsync(new Post.DraftPlan { Name = "Other" });
+        var play = await CreatePlay([await CreatePlayer()]);
+        Assert.Null(play.DraftPlan);
+        Assert.Empty(play.HouseRules);
+
+        foreach (var plan in new[] { draftPlan, other })
+        {
+            await Plays.UpdateAsync(new Put.Play(play)
+            {
+                HouseRuleIdentifiers = [houseRule.Identifier],
+                DraftPlanIdentifier = plan.Identifier
+            });
+            play = await Plays.GetAsync(play.Identifier);
+            Assert.Equal(plan.Identifier, play.DraftPlan?.Identifier);
+            Assert.Equal(houseRule.Identifier, Assert.Single(play.HouseRules).Identifier);
+        }
+
+        // Everything is kept when a game is sent back as it was
+        await Plays.UpdateAsync(new Put.Play(play));
+        Assert.Equivalent(play.DraftPlan, (await Plays.GetAsync(play.Identifier)).DraftPlan, strict: true);
+
+        await Plays.UpdateAsync(new Put.Play(play) { HouseRuleIdentifiers = [], DraftPlanIdentifier = null });
+        play = await Plays.GetAsync(play.Identifier);
+        Assert.Null(play.DraftPlan);
+        Assert.Empty(play.HouseRules);
+    }
+
     [Theory]
     [MemberData(nameof(UnknownParts))]
     public async Task Games_with_unknown_parts_are_not_saved(string unknown, string message)
@@ -108,6 +148,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
         await AssertFails(HttpStatusCode.NotFound, message, () => Plays.CreateAsync(new Post.Play
         {
             VariantIdentifiers = unknown == "variant" ? missing : [],
+            HouseRuleIdentifiers = unknown == "house rule" ? missing : [],
+            DraftPlanIdentifier = unknown == "draft plan" ? missing[0] : null,
             ExpansionIdentifiers = unknown == "expansion" ? missing : [],
             Players = [player]
         }));
@@ -115,6 +157,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
         {
             Identifier = existing.Identifier,
             VariantIdentifiers = unknown == "variant" ? missing : [],
+            HouseRuleIdentifiers = unknown == "house rule" ? missing : [],
+            DraftPlanIdentifier = unknown == "draft plan" ? missing[0] : null,
             ExpansionIdentifiers = unknown == "expansion" ? missing : [],
             Players = [player]
         }));

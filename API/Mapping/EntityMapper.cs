@@ -64,6 +64,42 @@ public static class EntityMapper
     }
     #endregion
 
+    #region HouseRule
+    public static DTM.HouseRule ToTransfer(this DBM.HouseRule entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name
+    };
+
+    public static DBM.HouseRule ToEntity(this DTPost.HouseRule model) => new()
+    {
+        Name = model.Name
+    };
+
+    public static void ApplyTo(this DTM.HouseRule model, DBM.HouseRule entity)
+    {
+        entity.Name = model.Name;
+    }
+    #endregion
+
+    #region DraftPlan
+    public static DTM.DraftPlan ToTransfer(this DBM.DraftPlan entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name
+    };
+
+    public static DBM.DraftPlan ToEntity(this DTPost.DraftPlan model) => new()
+    {
+        Name = model.Name
+    };
+
+    public static void ApplyTo(this DTM.DraftPlan model, DBM.DraftPlan entity)
+    {
+        entity.Name = model.Name;
+    }
+    #endregion
+
     #region Faction
     public static DTM.Faction ToTransfer(this DBM.Faction entity) => new()
     {
@@ -126,10 +162,12 @@ public static class EntityMapper
             .ThenByDescending(x => x.Points)
             .ToList(),
         Expansions = entity.Expansions.Select(x => x.ToTransfer()).ToList(),
-        Variants = entity.Variants.Select(x => x.ToTransfer()).ToList()
+        Variants = entity.Variants.Select(x => x.ToTransfer()).ToList(),
+        HouseRules = entity.HouseRules.Select(x => x.ToTransfer()).ToList(),
+        DraftPlan = entity.DraftPlan?.ToTransfer()
     };
 
-    /// <remarks>The players, expansions and variants must be looked up and set by the caller</remarks>
+    /// <remarks>The players, expansions, variants, house rules and draft plan must be looked up and set by the caller</remarks>
     public static DBM.Play ToEntity(this DTPost.Play model) => new()
     {
         UtcDate = model.UtcDate,
@@ -138,7 +176,7 @@ public static class EntityMapper
         Map = model.Map
     };
 
-    /// <remarks>The players, expansions and variants must be looked up and set by the caller</remarks>
+    /// <remarks>The players, expansions, variants, house rules and draft plan must be looked up and set by the caller</remarks>
     public static void ApplyTo(this DTPut.Play model, DBM.Play entity)
     {
         entity.UtcDate = model.UtcDate;

@@ -1,0 +1,96 @@
+using Hesketh.MecatolArchives.DB;
+using Hesketh.MecatolArchives.DB.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Xunit;
+
+namespace Hesketh.MecatolArchives.API.Tests;
+
+/// <summary>
+/// Covers the migrations that move existing data
+/// </summary>
+public sealed class MigrationTests
+{
+    [Fact]
+    public async Task Variants_are_split_into_house_rules_draft_plans_and_expansions()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+
+        Guid full, plain, custom, none;
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("HouseRulesAndDraftPlans", cancel);
+
+            // Some of the variants that came with the database were renamed, and one became something unrelated
+            await db.Variants.Where(x => x.Name == "Standard")
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.Name, "Mode - Standard"), cancel);
+            await db.Variants.Where(x => x.Name == "Milty")
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.Name, "4 / 4 / 4"), cancel);
+
+            foreach (var name in new[]
+                     {
+                         "Build - Milty", "Build - Custom", "Draft - Milty", "Draft - Snake",
+                         "HB - Absols Agendas", "HB - Existing", "HR - No Support Swaps",
+                         "HR - Public Objectives Visible"
+                     })
+                db.Variants.Add(new Variant { Name = name });
+            var existing = new Expansion { Name = "Existing" };
+            db.Expansions.Add(existing);
+            await db.SaveChangesAsync(cancel);
+
+            full = AddPlay(db, "Build - Milty", "Draft - Milty", "HB - Absols Agendas", "HR - No Support Swaps",
+                "HR - Public Objectives Visible", "Mode - Standard", "4 / 4 / 4");
+            plain = AddPlay(db, "Competitive", "Alliance");
+            custom = AddPlay(db, "Build - Custom", "Draft - Snake", "HB - Existing");
+            db.Plays.Local.Single(x => x.Identifier == custom).Expansions = [existing];
+            none = AddPlay(db);
+            await db.SaveChangesAsync(cancel);
+        }
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.Database.MigrateAsync(cancel);
+
+            await AssertPlay(db, full, "Milty", ["No Support Swaps", "Public Objectives Visible"],
+                ["4 / 4 / 4", "Standard"], ["Absols Agendas"]);
+            await AssertPlay(db, plain, "Competitive", [], ["Alliance"], []);
+            await AssertPlay(db, custom, "Custom", [], [], ["Existing"]);
+            await AssertPlay(db, none, null, [], [], []);
+
+            Assert.Equal(["4 / 4 / 4", "Alliance", "Pax Magnifica", "Standard"],
+                await db.Variants.Select(x => x.Name).OrderBy(x => x).ToListAsync(cancel));
+            Assert.Equal(["No Support Swaps", "Public Objectives Visible"],
+                await db.HouseRules.Select(x => x.Name).OrderBy(x => x).ToListAsync(cancel));
+            Assert.Equal(1, await db.Expansions.CountAsync(x => x.Name == "Absols Agendas", cancel));
+            Assert.Equal(1, await db.Expansions.CountAsync(x => x.Name == "Existing", cancel));
+            Assert.Equal(["Competitive", "Cooperative", "Custom", "Milty", "Prebuilt"],
+                await db.DraftPlans.Select(x => x.Name).OrderBy(x => x).ToListAsync(cancel));
+        }
+    }
+
+    private static Guid AddPlay(MecatolArchivesDbContext db, params string[] variants)
+    {
+        var play = new Play { Variants = db.Variants.Where(x => variants.Contains(x.Name)).ToList() };
+        Assert.Equal(variants.Length, play.Variants.Count);
+        db.Plays.Add(play);
+        return play.Identifier;
+    }
+
+    private static async Task AssertPlay(MecatolArchivesDbContext db, Guid identifier, string? draftPlan,
+        string[] houseRules, string[] variants, string[] expansions)
+    {
+        var play = await db.Plays.Include(x => x.DraftPlan).Include(x => x.HouseRules).Include(x => x.Variants)
+            .Include(x => x.Expansions)
+            .SingleAsync(x => x.Identifier == identifier, TestContext.Current.CancellationToken);
+        Assert.Equal(draftPlan, play.DraftPlan?.Name);
+        Assert.Equal(houseRules, play.HouseRules.Select(x => x.Name).Order());
+        Assert.Equal(variants, play.Variants.Select(x => x.Name).Order());
+        Assert.Equal(expansions, play.Expansions.Select(x => x.Name).Order());
+    }
+}
