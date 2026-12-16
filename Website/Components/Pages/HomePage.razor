@@ -8,6 +8,21 @@
 
 <PageTitle>Mecatol Archives</PageTitle>
 
+<MudGrid Spacing="2" Class="mb-4">
+    <MudItem xs="12" sm="4">
+        <MudButton Href="games/history" StartIcon="@Icons.Material.Filled.History" Variant="MudBlazor.Variant.Filled" Color="Color.Primary"
+                   Size="Size.Large" FullWidth="true" Class="py-4">Games</MudButton>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudButton Href="stats/people" StartIcon="@Icons.Material.Filled.Leaderboard" Variant="MudBlazor.Variant.Filled" Color="Color.Primary"
+                   Size="Size.Large" FullWidth="true" Class="py-4">Players</MudButton>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudButton Href="stats/factions" StartIcon="@Icons.Material.Filled.Leaderboard" Variant="MudBlazor.Variant.Filled" Color="Color.Primary"
+                   Size="Size.Large" FullWidth="true" Class="py-4">Factions</MudButton>
+    </MudItem>
+</MudGrid>
+
 @if (_plays == null)
 {
     <MudProgressLinear Indeterminate="true" />
@@ -28,8 +43,7 @@ else
         </MudCardHeader>
         <MudCardContent>
             <PlayLeaderboard Play="@latest" />
-            <div class="d-flex justify-end" style="margin: 0 16px 16px; gap: 8px">
-                <MudButton Href="games/history" Color="Color.Primary">All games</MudButton>
+            <div class="d-flex justify-end" style="margin: 0 16px 16px">
                 <MudButton Href="@($"games/{latest.Identifier}")"
                            Color="Color.Primary"
                            EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
