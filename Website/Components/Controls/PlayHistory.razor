@@ -5,8 +5,14 @@
     {
         <MudExpansionPanel IsInitiallyExpanded="@ShouldInitialExpand(play)">
             <TitleContent>
-                <div class="d-flex">
-                    <MudText>@play.UtcDate.ToLocalTime().ToLongDateString()</MudText>
+                <div class="d-flex align-center">
+                    <div class="d-flex flex-wrap align-center gap-2">
+                        <MudText>@play.UtcDate.ToLocalTime().ToLongDateString()</MudText>
+                        @foreach (var problem in GetProblems(play))
+                        {
+                            <MudChip Text="@problem" Color="Color.Error" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Class="ma-0" />
+                        }
+                    </div>
                     <MudSpacer />
                     @if (!ReadOnly && EditPlayPressedAction.HasDelegate)
                     {
@@ -39,6 +45,17 @@
     private string GetGameLink(Guid playId)
     {
         return $"games/{playId}";
+    }
+
+    /// <summary>
+    /// Finds what has not been recorded, so that incomplete games stand out
+    /// </summary>
+    private static IEnumerable<string> GetProblems(Play play)
+    {
+        if (!play.Players.Any(x => x.Winner))
+            yield return "No Winner";
+        if (play.Players.Any(x => x.Faction.Identifier == Faction.UnknownIdentifier))
+            yield return "Missing Factions";
     }
 
     private bool ShouldInitialExpand(Play play)
