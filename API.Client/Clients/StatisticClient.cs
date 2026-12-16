@@ -1,4 +1,5 @@
 ﻿using Hesketh.MecatolArchives.API.Client.Auth;
+using Hesketh.MecatolArchives.API.Client.Extensions;
 using Hesketh.MecatolArchives.API.Data;
 
 namespace Hesketh.MecatolArchives.API.Client.Clients;
@@ -11,7 +12,7 @@ public sealed class StatisticClient : Client
 
     public async Task<Statistics> GetFactionStatistics(PlayFilter? filter = null)
     {
-        return await GetAsync<Statistics>("stats/factions?" + GetQuery(filter ?? new PlayFilter()));
+        return await GetAsync<Statistics>("stats/factions?" + (filter ?? new PlayFilter()).ToQuery());
     }
 
     public async Task<Statistics> GetPersonFactionStatistics(Guid personIdentifier)
@@ -21,7 +22,7 @@ public sealed class StatisticClient : Client
 
     public async Task<Statistics> GetPeopleStatistics(PlayFilter? filter = null)
     {
-        return await GetAsync<Statistics>("stats/people?" + GetQuery(filter ?? new PlayFilter()));
+        return await GetAsync<Statistics>("stats/people?" + (filter ?? new PlayFilter()).ToQuery());
     }
 
     public async Task<Statistics> GetFactionPeopleStatistics(Guid factionIdentifier)
@@ -32,14 +33,5 @@ public sealed class StatisticClient : Client
     public async Task<int[]> GetPlayerCounts()
     {
         return await GetAsync<int[]>("stats/player-counts");
-    }
-
-    private static string GetQuery(PlayFilter filter)
-    {
-        return string.Join('&', filter.PlayerCounts.Select(x => $"playerCounts={x}")
-            .Concat(filter.WithPeople.Select(x => $"withPeople={x}"))
-            .Concat(filter.WithoutPeople.Select(x => $"withoutPeople={x}"))
-            .Concat(filter.WithExpansions.Select(x => $"withExpansions={x}"))
-            .Concat(filter.WithoutExpansions.Select(x => $"withoutExpansions={x}")));
     }
 }

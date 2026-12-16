@@ -1,4 +1,5 @@
 ﻿using Hesketh.MecatolArchives.API.Client.Auth;
+using Hesketh.MecatolArchives.API.Client.Extensions;
 using Hesketh.MecatolArchives.API.Data;
 
 namespace Hesketh.MecatolArchives.API.Client.Clients
@@ -9,6 +10,11 @@ namespace Hesketh.MecatolArchives.API.Client.Clients
         
         public PlayClient(HttpClient client, IAuthHeaderProvider authHeaderProvider) : base(client, authHeaderProvider, Endpoint)
         {
+        }
+        
+        public async Task<ICollection<Play>> GetAsync(PlayFilter filter)
+        {
+            return await GetAsync<ICollection<Play>>($"{Endpoint}?{filter.ToQuery()}");
         }
         
         public async Task<ICollection<Play>> GetPersonsPlaysAsync(Guid personIdentifier)

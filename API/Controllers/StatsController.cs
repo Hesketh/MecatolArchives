@@ -1,4 +1,5 @@
 ﻿using Hesketh.MecatolArchives.API.Data;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -157,24 +158,7 @@ public sealed class StatsController : ControllerBase
 
     private IQueryable<DBM.Play> GetFinishedPlays(PlayFilter filter)
     {
-        var plays = _db.Plays.Where(x => x.Players.Any(y => y.Winner));
-
-        if (filter.PlayerCounts.Length > 0)
-            plays = plays.Where(x => filter.PlayerCounts.Contains(x.Players.Count));
-
-        foreach (var person in filter.WithPeople)
-            plays = plays.Where(x => x.Players.Any(y => y.Person.Identifier == person));
-
-        if (filter.WithoutPeople.Length > 0)
-            plays = plays.Where(x => !x.Players.Any(y => filter.WithoutPeople.Contains(y.Person.Identifier)));
-
-        foreach (var expansion in filter.WithExpansions)
-            plays = plays.Where(x => x.Expansions.Any(y => y.Identifier == expansion));
-
-        if (filter.WithoutExpansions.Length > 0)
-            plays = plays.Where(x => !x.Expansions.Any(y => filter.WithoutExpansions.Contains(y.Identifier)));
-
-        return plays;
+        return _db.Plays.Where(x => x.Players.Any(y => y.Winner)).Matching(filter);
     }
 
     private static void AddResult(Statistic stats, DBM.Play play, DBM.Player player)

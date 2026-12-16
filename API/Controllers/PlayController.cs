@@ -45,9 +45,10 @@ public sealed class PlayController : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<ICollection<Data.Play>>> Get()
+    public async Task<ActionResult<ICollection<Data.Play>>> Get([FromQuery] Data.PlayFilter filter)
     {
         var res = await _db.Set<Play>()
+            .Matching(filter)
             .OrderByDescending(x => x.UtcDate)
             .Include(x => x.Players).ThenInclude(x => x.Person)
             .Include(x => x.Players).ThenInclude(x => x.Faction)

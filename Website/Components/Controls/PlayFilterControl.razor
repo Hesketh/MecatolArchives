@@ -1,3 +1,4 @@
+@typeparam TResult
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @inject ExpansionClient ExpansionClient
@@ -37,11 +38,11 @@
     [SupplyParameterFromQuery(Name = WithoutName)] public Guid[]? Without { get; set; }
 
     /// <summary>
-    /// Loads the statistics to show. Called to begin with and whenever the filter changes.
+    /// Loads whatever the filter is for. Called to begin with and whenever the filter changes.
     /// </summary>
-    [Parameter, EditorRequired] public Func<PlayFilter, Task<Statistics>> Load { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<PlayFilter, Task<TResult>> Load { get; set; } = null!;
 
-    [Parameter, EditorRequired] public EventCallback<Statistics> Loaded { get; set; }
+    [Parameter, EditorRequired] public EventCallback<TResult> Loaded { get; set; }
 
     private int[] _playerCounts = [];
     private IEnumerable<Expansion> _expansions = [];
@@ -71,7 +72,7 @@
             WithoutExpansions = Without ?? []
         };
 
-        // This also runs when the page shows the statistics, which is not a change to the filter
+        // This also runs when the page shows the result, which is not a change to the filter
         if (_filter != null && _filter.PlayerCounts.SequenceEqual(filter.PlayerCounts)
                             && _filter.WithPeople.SequenceEqual(filter.WithPeople)
                             && _filter.WithoutPeople.SequenceEqual(filter.WithoutPeople)
@@ -80,11 +81,11 @@
             return;
 
         _filter = filter;
-        var statistics = await Load(filter);
+        var result = await Load(filter);
 
         // The filter may have been changed again while this was loading
         if (_filter == filter)
-            await Loaded.InvokeAsync(statistics);
+            await Loaded.InvokeAsync(result);
     }
 
     private bool IsFiltered => _filter != null && (_filter.PlayerCounts.Length > 0

@@ -12,7 +12,7 @@
         <MudText Typo="Typo.h4" Style="margin: 16px">Factions</MudText>
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl Load="@StatisticClient.GetFactionStatistics" Loaded="@(x => _statistics = x)" />
+        <PlayFilterControl TResult="Statistics" Load="@StatisticClient.GetFactionStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats"
                         NavigationFormat="stats/factions/{0}"
                         GetCustomNamePrefixFragment="GetFactionIcon" />

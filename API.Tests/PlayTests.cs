@@ -1,4 +1,5 @@
 using System.Net;
+using Hesketh.MecatolArchives.API.Data;
 using Xunit;
 using Post = Hesketh.MecatolArchives.API.Data.Post;
 using Put = Hesketh.MecatolArchives.API.Data.Put;
@@ -200,6 +201,37 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
 
         Assert.Empty(await Plays.GetPersonsPlaysAsync(Guid.NewGuid()));
         Assert.Empty(await Plays.GetFactionsPlaysAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task Games_can_be_filtered()
+    {
+        var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Expansion" });
+        var ada = await CreatePlayer();
+        var grace = await CreatePlayer();
+        // Games without a winner are still listed, unlike in statistics
+        var alone = await CreatePlay([ada], date: Date);
+        var together = await CreatePlay([ada, grace], expansion: expansion, date: Date.AddDays(1));
+        var other = await CreatePlay([grace], date: Date.AddDays(2));
+
+        await AssertFound([other, together, alone], new PlayFilter());
+        await AssertFound([together, alone], new PlayFilter { WithPeople = [ada.PersonIdentifier] });
+        await AssertFound([together], new PlayFilter { WithPeople = [ada.PersonIdentifier, grace.PersonIdentifier] });
+        await AssertFound([other], new PlayFilter { WithoutPeople = [ada.PersonIdentifier] });
+        await AssertFound([other, alone], new PlayFilter { PlayerCounts = [1] });
+        await AssertFound([together], new PlayFilter { WithExpansions = [expansion.Identifier] });
+        await AssertFound([other, alone], new PlayFilter { WithoutExpansions = [expansion.Identifier] });
+        await AssertFound([alone], new PlayFilter { PlayerCounts = [1], WithPeople = [ada.PersonIdentifier] });
+
+        async Task AssertFound(Play[] expected, PlayFilter filter)
+        {
+            Guid[] all = [alone.Identifier, together.Identifier, other.Identifier];
+            var found = await Plays.GetAsync(filter);
+            Assert.Equal(expected.Select(x => x.Identifier),
+                found.Select(x => x.Identifier).Where(x => all.Contains(x)));
+            // Everybody in the game is still included
+            Assert.All(found.Where(x => x.Identifier == together.Identifier), x => Assert.Equal(2, x.Players.Count));
+        }
     }
 
     [Fact]

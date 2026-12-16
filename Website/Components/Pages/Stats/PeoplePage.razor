@@ -11,7 +11,7 @@
         <MudText Typo="Typo.h4" Style="margin: 16px">People</MudText>
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl Load="@StatisticClient.GetPeopleStatistics" Loaded="@(x => _statistics = x)" />
+        <PlayFilterControl TResult="Statistics" Load="@StatisticClient.GetPeopleStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats" NavigationFormat="stats/people/{0}" />
     </MudCardContent>
 </MudCard>

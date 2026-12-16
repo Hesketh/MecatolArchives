@@ -1,7 +1,7 @@
 namespace Hesketh.MecatolArchives.API.Data;
 
 /// <summary>
-/// Chooses the games to include in statistics. Games have to match everything that is set.
+/// Chooses the games to list or include in statistics. Games have to match everything that is set.
 /// </summary>
 public class PlayFilter
 {

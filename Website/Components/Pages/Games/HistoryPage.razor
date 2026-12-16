@@ -21,7 +21,12 @@
         }
     </MudCardHeader>
     <MudCardContent>
-        <PlayHistory ReadOnly="@(!Authenticated)" Plays="@_plays"
+        <PlayFilterControl TResult="ICollection<Play>" Load="@Load" Loaded="@(x => _plays = x)" />
+        @if (_plays?.Count == 0)
+        {
+            <MudText Align="Align.Center" Class="pa-4">No games found</MudText>
+        }
+        <PlayHistory ReadOnly="@(!Authenticated)" Plays="@(_plays ?? [])"
                      EditPlayPressedAction="@EditGameButtonClicked"
                      DeletePlayPressedAction="@DeleteGameButtonClicked"/>
     </MudCardContent>
@@ -30,21 +35,18 @@
 @code
 {
     [CascadingParameter] public bool Authenticated { get; set; } = false;
-    private List<Play> _plays = new();
+    private ICollection<Play>? _plays;
+    private PlayFilter _filter = new();
 
-    protected override async Task OnParametersSetAsync()
+    private Task<ICollection<Play>> Load(PlayFilter filter)
     {
-        await Load();
-    }
-
-    private async Task Load()
-    {
-        _plays = new List<Play>(await PlayClient.GetAsync());
+        _filter = filter;
+        return PlayClient.GetAsync(filter);
     }
 
     private Task RefreshPlays()
     {
-        return Snackbar.TryAsync(Load, "Could not refresh the games");
+        return Snackbar.TryAsync(async () => _plays = await PlayClient.GetAsync(_filter), "Could not refresh the games");
     }
 
     private async Task CreateGameButtonClicked()
