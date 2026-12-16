@@ -6,19 +6,22 @@
 @inject StatisticClient StatisticClient
 @inject NavigationManager NavigationManager
 
-<div style="margin: 0 16px 16px">
-    <MudGrid Spacing="2">
-        <FilterMenu Label="Player Count" Options="@GetPlayerCountOptions()" />
-        <FilterMenu Label="Players" Hint="@WithOrWithoutHint"
-                    Options="@GetOptions(_people.Select(x => (x.Identifier, x.Name)), WithPeopleName, WithPeople, WithoutPeopleName, WithoutPeople)" />
-        <FilterMenu Label="Expansions" Hint="@WithOrWithoutHint"
-                    Options="@GetOptions(_expansions.Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
-    </MudGrid>
-    <div class="d-flex justify-end mt-2">
-        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" Disabled="@(!IsFiltered)"
-                   OnClick="@Clear">Clear filters</MudButton>
+@if (Visible)
+{
+    <div style="margin: 0 16px 16px">
+        <MudGrid Spacing="2">
+            <FilterMenu Label="Player Count" Options="@GetPlayerCountOptions()" />
+            <FilterMenu Label="Players" Hint="@WithOrWithoutHint"
+                        Options="@GetOptions(_people.Select(x => (x.Identifier, x.Name)), WithPeopleName, WithPeople, WithoutPeopleName, WithoutPeople)" />
+            <FilterMenu Label="Expansions" Hint="@WithOrWithoutHint"
+                        Options="@GetOptions(_expansions.Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
+        </MudGrid>
+        <div class="d-flex justify-end mt-2">
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" Disabled="@(!IsFiltered)"
+                       OnClick="@Clear">Clear filters</MudButton>
+        </div>
     </div>
-</div>
+}
 
 @code
 {
@@ -43,6 +46,11 @@
     [Parameter, EditorRequired] public Func<PlayFilter, Task<TResult>> Load { get; set; } = null!;
 
     [Parameter, EditorRequired] public EventCallback<TResult> Loaded { get; set; }
+
+    /// <summary>
+    /// Whether the filters are shown. They still apply while they are hidden.
+    /// </summary>
+    [Parameter] public bool Visible { get; set; }
 
     private int[] _playerCounts = [];
     private IEnumerable<Expansion> _expansions = [];
@@ -88,9 +96,9 @@
             await Loaded.InvokeAsync(result);
     }
 
-    private bool IsFiltered => _filter != null && (_filter.PlayerCounts.Length > 0
-                                                   || _filter.WithPeople.Length > 0 || _filter.WithoutPeople.Length > 0
-                                                   || _filter.WithExpansions.Length > 0 || _filter.WithoutExpansions.Length > 0);
+    public bool IsFiltered => _filter != null && (_filter.PlayerCounts.Length > 0
+                                                  || _filter.WithPeople.Length > 0 || _filter.WithoutPeople.Length > 0
+                                                  || _filter.WithExpansions.Length > 0 || _filter.WithoutExpansions.Length > 0);
 
     private void Clear()
     {

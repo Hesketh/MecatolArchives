@@ -9,9 +9,11 @@
 <MudCard>
     <MudCardHeader>
         <MudText Typo="Typo.h4" Style="margin: 16px">People</MudText>
+        <MudSpacer />
+        <FilterToggle @bind-Visible="_filtersVisible" Filtered="@(_filters?.IsFiltered == true)" />
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl TResult="Statistics" Load="@StatisticClient.GetPeopleStatistics" Loaded="@(x => _statistics = x)" />
+        <PlayFilterControl @ref="_filters" TResult="Statistics" Visible="@_filtersVisible" Load="@StatisticClient.GetPeopleStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats" NavigationFormat="stats/people/{0}" />
     </MudCardContent>
 </MudCard>
@@ -19,4 +21,6 @@
 @code
 {
     private Statistics _statistics = new();
+    private PlayFilterControl<Statistics>? _filters;
+    private bool _filtersVisible;
 }

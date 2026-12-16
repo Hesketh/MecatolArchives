@@ -1,0 +1,17 @@
+<MudIconButton Icon="@(Visible ? Icons.Material.Filled.FilterListOff : Icons.Material.Filled.FilterList)"
+               Color="@(Filtered ? Color.Primary : Color.Default)"
+               OnClick="@(() => VisibleChanged.InvokeAsync(!Visible))"
+               title="@Label" aria-label="@Label" />
+
+@code
+{
+    [Parameter, EditorRequired] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>
+    /// Highlights the button, so that it is clear when hidden filters are in use
+    /// </summary>
+    [Parameter] public bool Filtered { get; set; }
+
+    private string Label => Visible ? "Hide filters" : "Show filters";
+}

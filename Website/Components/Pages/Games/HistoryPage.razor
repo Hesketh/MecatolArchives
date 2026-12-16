@@ -15,13 +15,14 @@
     <MudCardHeader>
         <MudText Typo="Typo.h4" Style="margin: 16px">Games</MudText>
         <MudSpacer />
+        <FilterToggle @bind-Visible="_filtersVisible" Filtered="@(_filters?.IsFiltered == true)" />
         @if (Authenticated)
         {
             <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateGameButtonClicked" />
         }
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl TResult="ICollection<Play>" Load="@Load" Loaded="@(x => _plays = x)" />
+        <PlayFilterControl @ref="_filters" TResult="ICollection<Play>" Visible="@_filtersVisible" Load="@Load" Loaded="@(x => _plays = x)" />
         @if (_plays?.Count == 0)
         {
             <MudText Align="Align.Center" Class="pa-4">No games found</MudText>
@@ -37,6 +38,8 @@
     [CascadingParameter] public bool Authenticated { get; set; } = false;
     private ICollection<Play>? _plays;
     private PlayFilter _filter = new();
+    private PlayFilterControl<ICollection<Play>>? _filters;
+    private bool _filtersVisible;
 
     private Task<ICollection<Play>> Load(PlayFilter filter)
     {

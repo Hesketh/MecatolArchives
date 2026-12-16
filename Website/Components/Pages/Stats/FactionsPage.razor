@@ -10,9 +10,11 @@
 <MudCard>
     <MudCardHeader>
         <MudText Typo="Typo.h4" Style="margin: 16px">Factions</MudText>
+        <MudSpacer />
+        <FilterToggle @bind-Visible="_filtersVisible" Filtered="@(_filters?.IsFiltered == true)" />
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl TResult="Statistics" Load="@StatisticClient.GetFactionStatistics" Loaded="@(x => _statistics = x)" />
+        <PlayFilterControl @ref="_filters" TResult="Statistics" Visible="@_filtersVisible" Load="@StatisticClient.GetFactionStatistics" Loaded="@(x => _statistics = x)" />
         <StatisticTable Statistics="@_statistics.Stats"
                         NavigationFormat="stats/factions/{0}"
                         GetCustomNamePrefixFragment="GetFactionIcon" />
@@ -22,6 +24,8 @@
 @code
 {
     private Statistics _statistics = new();
+    private PlayFilterControl<Statistics>? _filters;
+    private bool _filtersVisible;
 
     private RenderFragment? GetFactionIcon(object o)
     {
