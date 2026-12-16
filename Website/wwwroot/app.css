@@ -84,6 +84,31 @@
     --bs-nav-link-hover-color: var(--mud-palette-primary-darken) !important;
 }
 
+/* Makes the button of a filter look like a drop-down, with long choices cut short */
+.filter-menu {
+    display: block;
+}
+
+.filter-menu .mud-button-root {
+    width: 100%;
+    text-transform: none;
+}
+
+.filter-menu .mud-button-label {
+    display: block;
+    padding-right: 24px;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.filter-menu .mud-button-icon-end {
+    position: absolute;
+    top: calc(50% - 10px);
+    right: 8px;
+}
+
 /* Dialogs on small screens */
 @media (max-width: 959.98px) {
     /* Keeps the close, cancel and confirm buttons in reach while the rest scrolls */

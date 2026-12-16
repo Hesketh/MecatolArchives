@@ -11,6 +11,16 @@ public class PlayFilter
     public int[] PlayerCounts { get; set; } = [];
 
     /// <summary>
+    /// All of these people played in the game, possibly along with others.
+    /// </summary>
+    public Guid[] WithPeople { get; set; } = [];
+
+    /// <summary>
+    /// None of these people played in the game
+    /// </summary>
+    public Guid[] WithoutPeople { get; set; } = [];
+
+    /// <summary>
     /// The game used all of these expansions
     /// </summary>
     public Guid[] WithExpansions { get; set; } = [];

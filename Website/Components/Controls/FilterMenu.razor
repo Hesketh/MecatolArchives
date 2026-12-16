@@ -1,0 +1,58 @@
+<MudItem xs="12" sm="4">
+    <MudText Typo="Typo.caption" Style="display: block">@Label</MudText>
+    <MudMenu Label="@Summary" Class="filter-menu" FullWidth="true" Dense="true" MaxHeight="400"
+             Variant="MudBlazor.Variant.Outlined" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+             AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+             title="@Summary" aria-label="@($"{Label}: {Summary}")">
+        @if (Hint != null)
+        {
+            <MudText Typo="Typo.caption" Class="px-4 py-2" Style="display: block">@Hint</MudText>
+        }
+        @foreach (var option in Options)
+        {
+            <MudMenuItem AutoClose="false" OnClick="@option.Change"
+                         Icon="@GetIcon(option.State)" IconColor="@GetColour(option.State)"
+                         aria-label="@($"{option.Name}: {option.State}")">@option.Name</MudMenuItem>
+        }
+    </MudMenu>
+</MudItem>
+
+@code
+{
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<Option> Options { get; set; } = [];
+    [Parameter] public string? Hint { get; set; }
+
+    private string Summary
+    {
+        get
+        {
+            var chosen = Options.Where(x => x.State == State.With).Select(x => x.Name)
+                .Concat(Options.Where(x => x.State == State.Without).Select(x => $"not {x.Name}"));
+            return string.Join(", ", chosen) is { Length: > 0 } names ? names : "Any";
+        }
+    }
+
+    private static string GetIcon(State state) => state switch
+    {
+        State.With => Icons.Material.Filled.CheckBox,
+        State.Without => Icons.Material.Filled.DisabledByDefault,
+        _ => Icons.Material.Filled.CheckBoxOutlineBlank
+    };
+
+    private static Color GetColour(State state) => state switch
+    {
+        State.With => Color.Success,
+        State.Without => Color.Error,
+        _ => Color.Default
+    };
+
+    public enum State
+    {
+        Any,
+        With,
+        Without
+    }
+
+    public sealed record Option(string Name, State State, Action Change);
+}

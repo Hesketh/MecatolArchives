@@ -145,12 +145,28 @@ public sealed class StatsController : ControllerBase
         return Ok(overall);
     }
 
+    /// <summary>
+    /// The numbers of players that there are games for, so that only those are offered as a filter
+    /// </summary>
+    [HttpGet("player-counts")]
+    public async Task<ActionResult<int[]>> GetPlayerCounts()
+    {
+        return Ok(await GetFinishedPlays(new PlayFilter())
+            .Select(x => x.Players.Count).Distinct().OrderBy(x => x).ToArrayAsync());
+    }
+
     private IQueryable<DBM.Play> GetFinishedPlays(PlayFilter filter)
     {
         var plays = _db.Plays.Where(x => x.Players.Any(y => y.Winner));
 
         if (filter.PlayerCounts.Length > 0)
             plays = plays.Where(x => filter.PlayerCounts.Contains(x.Players.Count));
+
+        foreach (var person in filter.WithPeople)
+            plays = plays.Where(x => x.Players.Any(y => y.Person.Identifier == person));
+
+        if (filter.WithoutPeople.Length > 0)
+            plays = plays.Where(x => !x.Players.Any(y => filter.WithoutPeople.Contains(y.Person.Identifier)));
 
         foreach (var expansion in filter.WithExpansions)
             plays = plays.Where(x => x.Expansions.Any(y => y.Identifier == expansion));

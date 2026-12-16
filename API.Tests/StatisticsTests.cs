@@ -63,6 +63,26 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Player_counts_are_only_listed_if_there_is_a_finished_game()
+    {
+        // Other tests share the database, so these are numbers of players that they do not use
+        await CreateGame(10, winner: true);
+        await CreateGame(9, winner: true);
+        await CreateGame(9, winner: true);
+        await CreateGame(11, winner: false);
+
+        Assert.Equal([9, 10], (await Statistics.GetPlayerCounts()).Where(x => x > 8));
+
+        async Task CreateGame(int playerCount, bool winner)
+        {
+            var players = new List<Post.Player> { await CreatePlayer(winner: winner) };
+            while (players.Count < playerCount)
+                players.Add(await CreatePlayer());
+            await CreatePlay(players.ToArray());
+        }
+    }
+
+    [Fact]
     public async Task Results_can_be_filtered_by_expansion()
     {
         var first = await Expansions.CreateAsync(new Post.Expansion { Name = "First" });
@@ -98,6 +118,60 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
         {
             Assert.Equal(plays, Find(await Statistics.GetPeopleStatistics(filter), ada.PersonIdentifier)?.Plays ?? 0);
             Assert.Equal(plays, Find(await Statistics.GetFactionStatistics(filter), ada.FactionIdentifier)!.Plays);
+        }
+    }
+
+    [Fact]
+    public async Task Results_can_be_filtered_by_the_people_in_the_game()
+    {
+        var ada = await CreatePlayer(points: 10, winner: true);
+        var grace = await CreatePlayer();
+        var joan = await CreatePlayer();
+        var hidden = await CreatePlayer(hidePerson: true);
+        await CreatePlay([ada, grace]);
+        await CreatePlay([ada, joan, hidden]);
+        await CreatePlay([ada, grace, joan]);
+        await CreatePlay([With(grace, 10, true), joan]);
+
+        await AssertPlays(adas: 3, graces: 3, joans: 3);
+        await AssertPlays(adas: 3, graces: 2, joans: 2, ada);
+        await AssertPlays(adas: 2, graces: 3, joans: 2, grace);
+        // Everybody chosen has to have been in the game
+        await AssertPlays(adas: 2, graces: 2, joans: 1, ada, grace);
+        await AssertPlays(adas: 1, graces: 1, joans: 1, joan, grace, ada);
+        // Hidden people can be chosen, although they are still not listed
+        await AssertPlays(adas: 1, graces: 0, joans: 1, hidden);
+
+        await AssertWithout(adas: 1, graces: 1, joans: 0, [], [joan]);
+        // Nobody left out can have been in the game
+        await AssertWithout(adas: 1, graces: 0, joans: 1, [], [grace]);
+        await AssertWithout(adas: 0, graces: 0, joans: 0, [], [grace, joan]);
+        await AssertWithout(adas: 2, graces: 3, joans: 2, [], [hidden]);
+        await AssertWithout(adas: 0, graces: 1, joans: 1, [grace, joan], [ada]);
+        await AssertWithout(adas: 0, graces: 0, joans: 0, [ada], [ada]);
+
+        var both = new PlayFilter { PlayerCounts = [2], WithPeople = [grace.PersonIdentifier] };
+        Assert.Equal(1, Find(await Statistics.GetPeopleStatistics(both), ada.PersonIdentifier)!.Plays);
+
+        Task AssertPlays(int adas, int graces, int joans, params Post.Player[] with)
+        {
+            return AssertWithout(adas, graces, joans, with, []);
+        }
+
+        async Task AssertWithout(int adas, int graces, int joans, Post.Player[] with, Post.Player[] without)
+        {
+            var filter = new PlayFilter
+            {
+                WithPeople = with.Select(x => x.PersonIdentifier).ToArray(),
+                WithoutPeople = without.Select(x => x.PersonIdentifier).ToArray()
+            };
+            var people = await Statistics.GetPeopleStatistics(filter);
+            var factions = await Statistics.GetFactionStatistics(filter);
+            foreach (var (player, plays) in new[] { (ada, adas), (grace, graces), (joan, joans) })
+            {
+                Assert.Equal(plays, Find(people, player.PersonIdentifier)?.Plays ?? 0);
+                Assert.Equal(plays, Find(factions, player.FactionIdentifier)!.Plays);
+            }
         }
     }
 

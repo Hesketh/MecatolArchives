@@ -1,49 +1,40 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @inject ExpansionClient ExpansionClient
+@inject PersonClient PersonClient
+@inject StatisticClient StatisticClient
 @inject NavigationManager NavigationManager
 
 <div style="margin: 0 16px 16px">
-    <div class="d-flex flex-wrap align-center">
-        <MudText Style="margin-right: 8px">Players in game</MudText>
-        @for (var i = MinPlayers; i <= MaxPlayers; i++)
-        {
-            var playerCount = i;
-            var selected = PlayerCounts?.Contains(playerCount) == true;
-            <MudChip Text="@playerCount.ToString()" Color="Color.Primary"
-                     Variant="@(selected ? MudBlazor.Variant.Filled : MudBlazor.Variant.Outlined)"
-                     aria-pressed="@(selected ? "true" : "false")"
-                     OnClick="@(() => TogglePlayerCount(playerCount))" />
-        }
+    <MudGrid Spacing="2">
+        <FilterMenu Label="Player Count" Options="@GetPlayerCountOptions()" />
+        <FilterMenu Label="Players" Hint="@WithOrWithoutHint"
+                    Options="@GetOptions(_people.Select(x => (x.Identifier, x.Name)), WithPeopleName, WithPeople, WithoutPeopleName, WithoutPeople)" />
+        <FilterMenu Label="Expansions" Hint="@WithOrWithoutHint"
+                    Options="@GetOptions(_expansions.Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
+    </MudGrid>
+    <div class="d-flex justify-end mt-2">
+        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" Disabled="@(!IsFiltered)"
+                   OnClick="@Clear">Clear filters</MudButton>
     </div>
-    <div class="d-flex flex-wrap align-center">
-        <MudText Style="margin-right: 8px">Expansions</MudText>
-        @foreach (var expansion in _expansions)
-        {
-            var with = With?.Contains(expansion.Identifier) == true;
-            var without = Without?.Contains(expansion.Identifier) == true;
-            <MudChip Text="@expansion.Name"
-                     Color="@(with ? Color.Success : without ? Color.Error : Color.Primary)"
-                     Variant="@(with || without ? MudBlazor.Variant.Filled : MudBlazor.Variant.Outlined)"
-                     Icon="@(with ? Icons.Material.Filled.Check : without ? Icons.Material.Filled.Block : null)"
-                     aria-label="@($"{expansion.Name}: {(with ? "with" : without ? "without" : "any")}")"
-                     OnClick="@(() => ChangeExpansion(expansion.Identifier, with, without))" />
-        }
-    </div>
-    <MudText Typo="Typo.caption">
-        Click an expansion once for games with it, twice for games without it, and again for any game.
-    </MudText>
 </div>
 
 @code
 {
-    private const int MinPlayers = 3;
-    private const int MaxPlayers = 8;
+    private const string WithOrWithoutHint = "Click once for games with, twice for games without";
+
+    private const string PlayerCountsName = "players";
+    private const string WithPeopleName = "withPeople";
+    private const string WithoutPeopleName = "withoutPeople";
+    private const string WithName = "with";
+    private const string WithoutName = "without";
 
     // The choices are kept in the address, so that they are still there after going back to the page
-    [SupplyParameterFromQuery(Name = "players")] public int[]? PlayerCounts { get; set; }
-    [SupplyParameterFromQuery(Name = "with")] public Guid[]? With { get; set; }
-    [SupplyParameterFromQuery(Name = "without")] public Guid[]? Without { get; set; }
+    [SupplyParameterFromQuery(Name = PlayerCountsName)] public int[]? PlayerCounts { get; set; }
+    [SupplyParameterFromQuery(Name = WithPeopleName)] public Guid[]? WithPeople { get; set; }
+    [SupplyParameterFromQuery(Name = WithoutPeopleName)] public Guid[]? WithoutPeople { get; set; }
+    [SupplyParameterFromQuery(Name = WithName)] public Guid[]? With { get; set; }
+    [SupplyParameterFromQuery(Name = WithoutName)] public Guid[]? Without { get; set; }
 
     /// <summary>
     /// Loads the statistics to show. Called to begin with and whenever the filter changes.
@@ -52,12 +43,21 @@
 
     [Parameter, EditorRequired] public EventCallback<Statistics> Loaded { get; set; }
 
+    private int[] _playerCounts = [];
     private IEnumerable<Expansion> _expansions = [];
+    private IEnumerable<Person> _people = [];
     private PlayFilter? _filter;
 
     protected override async Task OnInitializedAsync()
     {
-        _expansions = await ExpansionClient.GetAsync();
+        var playerCounts = StatisticClient.GetPlayerCounts();
+        var expansions = ExpansionClient.GetAsync();
+        var people = PersonClient.GetAsync();
+        await Task.WhenAll(playerCounts, expansions, people);
+
+        _playerCounts = await playerCounts;
+        _expansions = await expansions;
+        _people = (await people).Where(x => !x.HideFromStatistics).ToList();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -65,12 +65,16 @@
         var filter = new PlayFilter
         {
             PlayerCounts = PlayerCounts ?? [],
+            WithPeople = WithPeople ?? [],
+            WithoutPeople = WithoutPeople ?? [],
             WithExpansions = With ?? [],
             WithoutExpansions = Without ?? []
         };
 
         // This also runs when the page shows the statistics, which is not a change to the filter
         if (_filter != null && _filter.PlayerCounts.SequenceEqual(filter.PlayerCounts)
+                            && _filter.WithPeople.SequenceEqual(filter.WithPeople)
+                            && _filter.WithoutPeople.SequenceEqual(filter.WithoutPeople)
                             && _filter.WithExpansions.SequenceEqual(filter.WithExpansions)
                             && _filter.WithoutExpansions.SequenceEqual(filter.WithoutExpansions))
             return;
@@ -83,27 +87,56 @@
             await Loaded.InvokeAsync(statistics);
     }
 
-    private void TogglePlayerCount(int playerCount)
-    {
-        var current = PlayerCounts ?? [];
-        var playerCounts = current.Contains(playerCount)
-            ? current.Where(x => x != playerCount)
-            : current.Append(playerCount).Order();
+    private bool IsFiltered => _filter != null && (_filter.PlayerCounts.Length > 0
+                                                   || _filter.WithPeople.Length > 0 || _filter.WithoutPeople.Length > 0
+                                                   || _filter.WithExpansions.Length > 0 || _filter.WithoutExpansions.Length > 0);
 
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
-            new Dictionary<string, object?> { ["players"] = playerCounts.ToArray() }));
+    private void Clear()
+    {
+        NavigateTo((PlayerCountsName, null), (WithPeopleName, null), (WithoutPeopleName, null), (WithName, null),
+            (WithoutName, null));
     }
 
-    private void ChangeExpansion(Guid expansion, bool with, bool without)
+    private void NavigateTo(params (string Name, object? Value)[] parameters)
     {
-        var others = (With ?? []).Where(x => x != expansion);
-        var otherExclusions = (Without ?? []).Where(x => x != expansion);
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
+            parameters.ToDictionary(x => x.Name, x => x.Value)));
+    }
 
-        // Any, then with, then without
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+    private List<FilterMenu.Option> GetPlayerCountOptions()
+    {
+        var current = PlayerCounts ?? [];
+
+        // Any already chosen are always listed, so that they can be cleared
+        return _playerCounts.Union(current).Order().Select(playerCount =>
         {
-            ["with"] = (with || without ? others : others.Append(expansion)).ToArray(),
-            ["without"] = (with ? otherExclusions.Append(expansion) : otherExclusions).ToArray()
-        }));
+            var selected = current.Contains(playerCount);
+            var changed = selected ? current.Where(x => x != playerCount) : current.Append(playerCount).Order();
+            return new FilterMenu.Option(playerCount.ToString(), selected ? FilterMenu.State.With : FilterMenu.State.Any,
+                () => NavigateTo((PlayerCountsName, changed.ToArray())));
+        }).ToList();
+    }
+
+    private List<FilterMenu.Option> GetOptions(IEnumerable<(Guid Identifier, string Name)> items, string withName,
+        Guid[]? allWith, string withoutName, Guid[]? allWithout)
+    {
+        return items.Select(item =>
+        {
+            var others = (allWith ?? []).Where(x => x != item.Identifier);
+            var otherExclusions = (allWithout ?? []).Where(x => x != item.Identifier);
+
+            // Any, then with, then without
+            if (allWith?.Contains(item.Identifier) == true)
+                return GetOption(FilterMenu.State.With, others, otherExclusions.Append(item.Identifier));
+            if (allWithout?.Contains(item.Identifier) == true)
+                return GetOption(FilterMenu.State.Without, others, otherExclusions);
+            return GetOption(FilterMenu.State.Any, others.Append(item.Identifier), otherExclusions);
+
+            FilterMenu.Option GetOption(FilterMenu.State state, IEnumerable<Guid> with, IEnumerable<Guid> without)
+            {
+                return new FilterMenu.Option(item.Name, state,
+                    () => NavigateTo((withName, with.ToArray()), (withoutName, without.ToArray())));
+            }
+        }).ToList();
     }
 }

@@ -29,9 +29,16 @@ public sealed class StatisticClient : Client
         return await GetAsync<Statistics>($"stats/people/faction={factionIdentifier}");
     }
 
+    public async Task<int[]> GetPlayerCounts()
+    {
+        return await GetAsync<int[]>("stats/player-counts");
+    }
+
     private static string GetQuery(PlayFilter filter)
     {
         return string.Join('&', filter.PlayerCounts.Select(x => $"playerCounts={x}")
+            .Concat(filter.WithPeople.Select(x => $"withPeople={x}"))
+            .Concat(filter.WithoutPeople.Select(x => $"withoutPeople={x}"))
             .Concat(filter.WithExpansions.Select(x => $"withExpansions={x}"))
             .Concat(filter.WithoutExpansions.Select(x => $"withoutExpansions={x}")));
     }
