@@ -6,7 +6,7 @@
     <HeaderContent>
         <MudTh>Player</MudTh>
         <MudTh>Faction</MudTh>
-        <MudTh Style="text-align:end;">Victory Points</MudTh>
+        <MudTh Style="text-align:end;">@ResultLabel</MudTh>
         @if (DraftOrderVisible)
         {
             <MudTh Style="text-align:end;">Draft Order</MudTh>
@@ -31,7 +31,7 @@
                             Color="Color.Primary">@context.Faction.Name</MudNavLink>
             </div>
         </MudTd>
-        <MudTd DataLabel="Victory Points" Style="text-align:end;">
+        <MudTd DataLabel="@ResultLabel" Style="text-align:end;">
             @if (context.Eliminated)
             {
                 <MudIcon Icon="@MaterialDesignIcons.Normal.Skull" Color="Color.Default" Size="Size.Small" Style="vertical-align:text-bottom" />
@@ -42,7 +42,10 @@
                 {
                     <MudIcon Icon="@MaterialDesignIcons.Normal.Crown" Size="Size.Small" Style="vertical-align:text-bottom; color: gold" />
                 }
-                @context.Points
+                @if (PointsVisible)
+                {
+                    @context.Points
+                }
             }
         </MudTd>
         @if (DraftOrderVisible)
@@ -59,6 +62,11 @@
 
     // A draft order of zero means that it was not recorded
     private bool DraftOrderVisible => ShowDraftOrder && Play.Players.Any(x => x.DraftOrder > 0);
+
+    // Legacy games only recorded who won, so everybody has zero points
+    private bool PointsVisible => Play.Players.Any(x => x.Points > 0) || !Play.Players.Any(x => x.Winner);
+
+    private string ResultLabel => PointsVisible ? "Victory Points" : "Result";
 
     private string GetFactionLink(Guid factionId)
     {
