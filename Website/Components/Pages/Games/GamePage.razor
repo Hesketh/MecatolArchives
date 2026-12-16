@@ -1,0 +1,97 @@
+@page "/games/{PlayIdentifier:guid}"
+@using System.Net
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@inject PlayClient PlayClient
+
+<PageTitle>@_title</PageTitle>
+
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning">This game could not be found, it may have been deleted</MudAlert>
+}
+else if (_play == null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudCard Style="margin-bottom: 16px">
+        <MudCardHeader>
+            <MudText Typo="Typo.h4" Style="margin: 16px">@_title</MudText>
+        </MudCardHeader>
+        <MudCardContent>
+            <PlayLeaderboard Play="@_play" ShowDraftOrder="true" />
+        </MudCardContent>
+    </MudCard>
+
+    <MudCard Style="margin-bottom: 16px">
+        <MudCardHeader>
+            <MudText Typo="Typo.h4" Style="margin: 16px">Details</MudText>
+        </MudCardHeader>
+        <MudCardContent>
+            <MudGrid Style="padding: 0 16px 16px">
+                <MudItem xs="6">
+                    <MudText Typo="Typo.subtitle2">Point Goal</MudText>
+                    <MudText>@_play.PointGoal</MudText>
+                </MudItem>
+                <MudItem xs="6">
+                    <MudText Typo="Typo.subtitle2">Rules Version</MudText>
+                    <MudText>@_play.RulesVersion.ToString("0.0##")</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.subtitle2">Expansions</MudText>
+                    @NameList(_play.Expansions.Select(x => x.Name))
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.subtitle2">Variants</MudText>
+                    @NameList(_play.Variants.Select(x => x.Name))
+                </MudItem>
+                @if (!string.IsNullOrWhiteSpace(_play.Map))
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.subtitle2">Map String</MudText>
+                        <MudText Style="overflow-wrap: anywhere">@_play.Map</MudText>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudCardContent>
+    </MudCard>
+}
+
+@code
+{
+    [Parameter] public Guid PlayIdentifier { get; set; }
+
+    private Play? _play;
+    private bool _notFound;
+    private string _title = "Game";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _play = await PlayClient.GetAsync(PlayIdentifier);
+            _title = _play.UtcDate.ToLocalTime().ToLongDateString();
+            _notFound = false;
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            _notFound = true;
+        }
+    }
+
+    private static RenderFragment NameList(IEnumerable<string> names)
+    {
+        var ordered = names.Order().ToList();
+        return ordered.Count == 0
+            ? @<MudText>None</MudText>
+            : @<div>
+                @foreach (var name in ordered)
+                {
+                    <MudText>@name</MudText>
+                }
+            </div>;
+    }
+}

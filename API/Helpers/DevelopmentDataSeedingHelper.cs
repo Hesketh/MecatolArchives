@@ -10,6 +10,7 @@ public static class DevelopmentDataSeedingHelper
     private const int MaxPoints = 10;
     private const int MinPoints = 0;
     private const int MaxDaysDifferenceInDate = 1000;
+    private const int TilesInMap = 36;
 
     private const uint DataFieldsToGenerate = 10;
 
@@ -34,7 +35,7 @@ public static class DevelopmentDataSeedingHelper
                 UtcDate = GetRandomUtcDate(),
                 PointGoal = 10,
                 RulesVersion = 2.0,
-                Map = null,
+                Map = GetRandomMap(),
                 Expansions = GetRandomExpansions(db),
                 Variants = GetRandomVariants(db),
             };
@@ -85,6 +86,16 @@ public static class DevelopmentDataSeedingHelper
 
         var winner = res.OrderByDescending(x => x.Points).First();
         winner.Winner = !GetRandomBool(10);
+
+        // Not every game has its draft order recorded
+        if (GetRandomBool(2))
+        {
+            var draftOrder = 1u;
+            foreach (var player in res.OrderBy(_ => Random.Next()).ToList())
+            {
+                player.DraftOrder = draftOrder++;
+            }
+        }
         
         return res;
     }
@@ -114,6 +125,14 @@ public static class DevelopmentDataSeedingHelper
         }
         return res;
     }
+
+    private static string? GetRandomMap()
+    {
+        return GetRandomBool(2)
+            ? string.Join(' ', Enumerable.Range(0, TilesInMap).Select(_ => Random.Next(19, 81)))
+            : null;
+    }
+
     private static DateTime GetRandomUtcDate()
     {
         var modifier = Random.Next(-MaxDaysDifferenceInDate, MaxDaysDifferenceInDate);

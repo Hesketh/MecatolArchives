@@ -1,7 +1,4 @@
-@using Bromix.MudBlazor.MaterialDesignIcons
-@using Hesketh.MecatolArchives.API.Client.Auth
 @using Hesketh.MecatolArchives.API.Data
-@using Hesketh.MecatolArchives.Website.Helpers
 
 <MudExpansionPanels MultiExpansion="true" DisableGutters="true" Elevation="0">
     @foreach (var play in Plays)
@@ -21,47 +18,12 @@
                 </div>
             </TitleContent>
             <ChildContent>
-                <MudTable Items="@play.Players" Hover="true" Breakpoint="Breakpoint.None" Elevation="0" Style="margin: 16px">
-                    <HeaderContent>
-                        <MudTh>Player</MudTh>
-                        <MudTh>Faction</MudTh>
-                        <MudTh Style="text-align:end;">Victory Points</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Player">
-                            <div class="d-flex align-center">
-                                <MudAvatar Size="Size.Small" Style="@ColourStyleHelper.GetBackgroundStyle(context.Colour.Hex)">@context.Person.Initials</MudAvatar>
-                                <MudNavLink Style="display: inline-block; text-align: center;"
-                                            Href="@GetPersonLink(context.Person.Identifier)"
-                                            Color="Color.Primary">@context.Person.Name</MudNavLink>
-                            </div>
-                        </MudTd>
-                        <MudTd DataLabel="Faction">
-                            <div class="d-flex align-center">
-                                <MudImage Height="32" Width="32"
-                                          Src="@FactionIconHelper.GetFactionIcon(context.Faction.Identifier)"
-                                          Style="display: inline-block;" />
-                                <MudNavLink Style="display: inline-block; text-align: center;"
-                                            Href="@GetFactionLink(context.Faction.Identifier)"
-                                            Color="Color.Primary">@context.Faction.Name</MudNavLink>
-                            </div>
-                        </MudTd>
-                        <MudTd DataLabel="Victory Points" Style="text-align:end;">
-                            @if (context.Eliminated)
-                            {
-                                <MudIcon Icon="@MaterialDesignIcons.Normal.Skull" Color="Color.Default" Size="Size.Small" Style="vertical-align:text-bottom" />
-                            }
-                            else
-                            {
-                                @if (context.Winner)
-                                {
-                                    <MudIcon Icon="@MaterialDesignIcons.Normal.Crown" Size="Size.Small" Style="vertical-align:text-bottom; color: gold" />
-                                }
-                                @context.Points
-                            }
-                        </MudTd>
-                    </RowTemplate>
-                </MudTable>
+                <PlayLeaderboard Play="@play" />
+                <div class="d-flex justify-end" style="margin: 0 16px 16px">
+                    <MudButton Href="@GetGameLink(play.Identifier)"
+                               Color="Color.Primary"
+                               EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
+                </div>
             </ChildContent>
         </MudExpansionPanel>
     }
@@ -74,16 +36,11 @@
     [Parameter] public EventCallback<Play> EditPlayPressedAction { get; set; }
     [Parameter] public EventCallback<Play> DeletePlayPressedAction { get; set; }
     
-    private string GetFactionLink(Guid factionId)
+    private string GetGameLink(Guid playId)
     {
-        return $"stats/factions/{factionId}";
+        return $"games/{playId}";
     }
 
-    private string GetPersonLink(Guid personId)
-    {
-        return $"stats/people/{personId}";
-    }
-    
     private bool ShouldInitialExpand(Play play)
     {
         return Plays.FirstOrDefault() == play;
