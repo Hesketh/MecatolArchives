@@ -168,8 +168,14 @@ public sealed class StatsController : ControllerBase
         if (player.Winner)
             stats.Wins += 1;
 
-        // Eliminated players finish without any points. Games saved without a point goal can't have a percentage.
-        if (!player.Eliminated && play.PointGoal > 0)
+        // Legacy games have no victory points recorded, so they don't count towards the point percentage
+        if (play.PointGoal == 0 || play.Players.All(x => x.Points == 0))
+            return;
+
+        stats.ScoredPlays += 1;
+
+        // Eliminated players finish without any points
+        if (!player.Eliminated)
             stats.PointPercentSum += (double)player.Points / play.PointGoal;
     }
 }

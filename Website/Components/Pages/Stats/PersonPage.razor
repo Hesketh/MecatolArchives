@@ -151,13 +151,16 @@
         {
             var player = play.Players.First(x => x.Person.Identifier == PersonIdentifier);
 
-            // Add data to the line chart
-            var points = player.Eliminated ? 0 : player.Points;
-            victoryPointsPerc.Insert(0, play.PointGoal > 0 ? (double)points / play.PointGoal * 100.0 : 0);
+            // Add data to the line chart, except for legacy games which have no victory points recorded
+            if (play.PointGoal > 0 && play.Players.Any(x => x.Points > 0))
+            {
+                var points = player.Eliminated ? 0 : player.Points;
+                victoryPointsPerc.Insert(0, (double)points / play.PointGoal * 100.0);
 
-            avgVpPerc.Insert(0,_statistics.Overall.PointPercentage);
+                avgVpPerc.Insert(0,_statistics.Overall.PointPercentage);
 
-            playerStatsLabels.Insert(0,play.UtcDate.ToString("dd-MMM-yy"));
+                playerStatsLabels.Insert(0,play.UtcDate.ToString("dd-MMM-yy"));
+            }
 
             // Calculate the longest winning streak
             if (player.Winner)

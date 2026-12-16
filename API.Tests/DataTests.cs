@@ -115,6 +115,7 @@ public sealed class DataTests(SqliteApiFactory factory) : ApiTest(factory)
         var person = play.Players.Single().Person.Identifier;
         var statistics = (await Statistics.GetPeopleStatistics()).Stats.Single(x => x.LinkedIdentifier == person);
         Assert.Equal(1, statistics.Wins);
+        Assert.Equal(0, statistics.ScoredPlays);
         Assert.Equal(0, statistics.PointPercentage);
     }
 

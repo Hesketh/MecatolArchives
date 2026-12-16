@@ -141,6 +141,33 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Games_without_points_only_count_towards_wins()
+    {
+        var ada = await CreatePlayer();
+        var grace = await CreatePlayer();
+        await CreatePlay([With(ada, 10, true), With(grace, 0, false)]);
+        await CreatePlay([With(ada, 0, true), With(grace, 0, false)]);
+        await CreatePlay([With(ada, 6, false), With(grace, 10, true)]);
+
+        Statistics[] all =
+        [
+            await Statistics.GetPeopleStatistics(),
+            await Statistics.GetFactionPeopleStatistics(ada.FactionIdentifier),
+            await Statistics.GetFactionStatistics(),
+            await Statistics.GetPersonFactionStatistics(ada.PersonIdentifier)
+        ];
+        AssertStatistic(all[0], ada.PersonIdentifier, plays: 3, wins: 2, points: 80);
+        AssertStatistic(all[1], ada.PersonIdentifier, plays: 3, wins: 2, points: 80);
+        AssertStatistic(all[2], ada.FactionIdentifier, plays: 3, wins: 2, points: 80);
+        AssertStatistic(all[3], ada.FactionIdentifier, plays: 3, wins: 2, points: 80);
+        Assert.Equal(80, all[1].Overall.PointPercentage, 6);
+        Assert.Equal(80, all[3].Overall.PointPercentage, 6);
+
+        // Zero points still counts when somebody else scored
+        AssertStatistic(all[0], grace.PersonIdentifier, plays: 3, wins: 1, points: 50);
+    }
+
+    [Fact]
     public async Task Games_without_a_winner_are_not_counted()
     {
         var player = await CreatePlayer(points: 9);

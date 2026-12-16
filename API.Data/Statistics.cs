@@ -18,6 +18,7 @@ public class Statistics
     {
         Overall.Plays += statistic.Plays;
         Overall.Wins += statistic.Wins;
+        Overall.ScoredPlays += statistic.ScoredPlays;
         Overall.PointPercentSum += statistic.PointPercentSum;
     }
 }

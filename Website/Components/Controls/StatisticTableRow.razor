@@ -22,7 +22,7 @@
     <MudTd Style="text-align:center;" DataLabel="Wins">@Context.Wins</MudTd>
     <MudTd Style="text-align:center;" DataLabel="Losses">@Context.Losses</MudTd>
     <MudTd Style="text-align:center;" DataLabel="Win %">@(Context.WinPercentage.ToString("0.0"))%</MudTd>
-    <MudTd Style="text-align:center;" DataLabel="VP %">@(Context.PointPercentage.ToString("0.0"))%</MudTd>
+    <MudTd Style="text-align:center;" DataLabel="VP %">@(Context.ScoredPlays > 0 ? $"{Context.PointPercentage:0.0}%" : "-")</MudTd>
 }
 
 @code 
