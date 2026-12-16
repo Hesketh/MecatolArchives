@@ -18,7 +18,7 @@
 
 <EditForm Model="@_play"
           OnValidSubmit="Submit">
-    <MudDialog Style="max-height: 100vh; max-width: 100vw; overflow-y: auto;">
+    <MudDialog Class="edit-play-dialog" Style="max-width: 100vw; overflow-y: auto;">
         <TitleContent>
             <MudText Typo="Typo.h4">
                 Play
@@ -32,19 +32,19 @@
             else
             {
                 <MudGrid>
-                    <MudItem xs="4">
+                    <MudItem xs="12" sm="4">
                         <MudDatePicker @bind-Date="_play.UtcDate" Label="Date" />
                     </MudItem>
 
-                    <MudItem xs="4">
+                    <MudItem xs="6" sm="4">
                         <MudNumericField @bind-Value="_play.RulesVersion" Label="Rules Version" />
                     </MudItem>
 
-                    <MudItem xs="4">
+                    <MudItem xs="6" sm="4">
                         <MudNumericField T="uint" @bind-Value="_play.PointGoal" Min="1" Label="Point Goal" />
                     </MudItem>
 
-                    <MudItem xs="6">
+                    <MudItem xs="12" sm="6">
                         <MudSelect MultiSelection="true" T="Variant" Label="Variants" SelectAll="true" @bind-SelectedValues="_play.Variants" ToStringFunc="ToStringFunc">
                             @foreach (var variant in Variants)
                             {
@@ -53,7 +53,7 @@
                         </MudSelect>
                     </MudItem>
 
-                    <MudItem xs="6">
+                    <MudItem xs="12" sm="6">
                         <MudSelect MultiSelection="true" T="Expansion" Label="Expansions" SelectAll="true" @bind-SelectedValues="_play.Expansions" ToStringFunc="ToStringFunc">
                             @foreach (var expansion in Expansions)
                             {
@@ -68,6 +68,7 @@
 
                     <MudItem xs="12">
                         <MudTable T="PlayerModel"
+                                  Class="edit-play-players"
                                   Items="_play.Players"
                                   Breakpoint="Breakpoint.None"
                                   Hover="true"
@@ -75,7 +76,7 @@
                             <ToolBarContent>
                                 <MudText Typo="Typo.h6">Players</MudText>
                                 <MudSpacer />
-                                <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNewPlayer" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="CreateNewPlayer" aria-label="Add player" />
                             </ToolBarContent>
                             <HeaderContent>
                                 <MudTh>Player</MudTh>
@@ -124,13 +125,13 @@
                                     <MudCheckBox T="bool" @bind-Value="playerContext.Eliminated" Label="Eliminated" />
                                 </MudTd>
                                 <MudTd>
-                                    <MudNumericField T="uint" @bind-Value="playerContext.Points" />
+                                    <MudNumericField T="uint" @bind-Value="playerContext.Points" Label="Points" />
                                 </MudTd>
                                 <MudTd>
                                     <MudCheckBox T="bool" @bind-Value="playerContext.Winner" Label="Winner" />
                                 </MudTd>
                                 <MudTd>
-                                    <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayer(playerContext))" />
+                                    <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeletePlayer(playerContext))" aria-label="Remove player" />
                                 </MudTd>
                             </RowTemplate>
                         </MudTable>

@@ -83,3 +83,95 @@
     --bs-nav-link-color: var(--mud-palette-primary) !important;
     --bs-nav-link-hover-color: var(--mud-palette-primary-darken) !important;
 }
+
+/* Dialogs on small screens */
+@media (max-width: 959.98px) {
+    /* Keeps the close, cancel and confirm buttons in reach while the rest scrolls */
+    .edit-play-dialog .mud-dialog-title,
+    .edit-play-dialog .mud-dialog-actions {
+        position: sticky;
+        z-index: 2;
+        background-color: var(--mud-palette-surface);
+    }
+
+    .edit-play-dialog .mud-dialog-title {
+        top: 0;
+        padding: 8px 16px;
+    }
+
+    .edit-play-dialog .mud-dialog-actions {
+        bottom: 0;
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+
+    .edit-play-dialog .mud-dialog-content {
+        padding: 8px 16px;
+    }
+
+    /* Each player is a card, as the columns of the table do not fit */
+    .edit-play-players .mud-table-toolbar {
+        padding: 0;
+    }
+
+    .edit-play-players .mud-table-head {
+        display: none;
+    }
+
+    .edit-play-players .mud-table-root,
+    .edit-play-players .mud-table-body {
+        display: block;
+    }
+
+    .edit-play-players .mud-table-body .mud-table-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-areas:
+            "person faction colour delete"
+            "points draft   winner eliminated";
+        gap: 8px 16px;
+        align-items: end;
+        margin-bottom: 16px;
+        padding: 8px 16px;
+        border: 1px solid var(--mud-palette-table-lines);
+        border-radius: var(--mud-default-borderradius);
+    }
+
+    .edit-play-players .mud-table-body .mud-table-cell {
+        display: block;
+        padding: 0;
+        border: none;
+    }
+
+    .edit-play-players .mud-table-cell:nth-child(1) { grid-area: person; }
+    .edit-play-players .mud-table-cell:nth-child(2) { grid-area: colour; }
+    .edit-play-players .mud-table-cell:nth-child(3) { grid-area: faction; }
+    .edit-play-players .mud-table-cell:nth-child(4) { grid-area: draft; }
+    .edit-play-players .mud-table-cell:nth-child(5) { grid-area: eliminated; }
+    .edit-play-players .mud-table-cell:nth-child(6) { grid-area: points; }
+    .edit-play-players .mud-table-cell:nth-child(7) { grid-area: winner; }
+
+    .edit-play-players .mud-table-cell:nth-child(8) {
+        grid-area: delete;
+        justify-self: end;
+    }
+
+    .edit-play-players .mud-table-cell:nth-child(8) .mud-icon-button {
+        padding: 12px;
+    }
+}
+
+@media (max-width: 599.98px) {
+    /* Confirmations and edit forms otherwise either touch the edges or are as narrow as their content */
+    .mud-dialog:not(.mud-dialog-fullscreen) {
+        width: calc(100% - 32px);
+    }
+
+    .edit-play-players .mud-table-body .mud-table-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            "person  delete"
+            "faction colour"
+            "points  draft"
+            "winner  eliminated";
+    }
+}
