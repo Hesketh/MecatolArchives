@@ -14,6 +14,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Colour> Colours { get; set; } = null!;
     public DbSet<Expansion> Expansions { get; set; } = null!;
     public DbSet<Faction> Factions { get; set; } = null!;
+    public DbSet<FactionIcon> FactionIcons { get; set; } = null!;
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
@@ -22,6 +23,15 @@ public sealed class MecatolArchivesDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<FactionIcon>(icon =>
+        {
+            icon.HasKey(x => x.FactionIdentifier);
+            icon.HasOne(x => x.Faction).WithOne()
+                .HasForeignKey<FactionIcon>(x => x.FactionIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            icon.Property(x => x.ContentType).HasMaxLength(50);
+        });
 
         SeedExpansions(modelBuilder);
         SeedColours(modelBuilder);

@@ -13,6 +13,7 @@
              ReadOnly="@(!Authenticated)"
              EditMode="DataGridEditMode.Form"
              CommittedItemChanges="CommitItemChanges"
+             StartedEditingItem="@(_ => _newIcon = null)"
              EditTrigger="DataGridEditTrigger.Manual"
              @ref="_dataGrid">
     <ColGroup>
@@ -40,7 +41,7 @@
         <TemplateColumn Required="false" IsEditable="false" Sortable="false">
             <CellTemplate>
                 <div class="d-flex align-center">
-                    <MudImage Src="@FactionIconHelper.GetFactionIcon(context.Item.Name)" Width="24"/>
+                    <MudImage Src="@GetIcon(context.Item)" Width="24"/>
                     <MudText Style="display: inline-block; text-align: center; margin-left: 8px">
                         @context.Item.Name
                     </MudText>
@@ -48,6 +49,11 @@
             </CellTemplate>
             <EditTemplate>
                 <MudTextField T="string" @bind-Value="@context.Item.Name"></MudTextField>
+                <div class="d-flex align-center mt-4">
+                    <MudImage Src="@(_newIcon?.Preview ?? GetIcon(context.Item))" Width="48" Height="48"/>
+                    <MudButton HtmlTag="label" for="faction-icon" Class="ml-4" Variant="MudBlazor.Variant.Outlined">Choose icon</MudButton>
+                    <InputFile id="faction-icon" accept="image/png,image/webp,image/jpeg" style="display: none" OnChange="ChooseIcon"/>
+                </div>
             </EditTemplate>
         </TemplateColumn>
         <TemplateColumn Title="Hide" Sortable="false">
@@ -72,6 +78,15 @@
 {
     private MudDataGrid<Faction> _dataGrid = null!;
     private List<Faction> _factions = new();
+
+    private const int MaxIconBytes = 1024 * 1024;
+
+    // Chosen in the edit form, but only uploaded when the faction is saved
+    private NewIcon? _newIcon;
+
+    // Added to the address of the icons, as they are otherwise not loaded again until the page is
+    private int _iconVersion;
+
     [CascadingParameter] public bool Authenticated { get; set; } = false;
     
     protected override async Task OnParametersSetAsync()
@@ -87,6 +102,36 @@
     private Task Refresh()
     {
         return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private string GetIcon(Faction faction)
+    {
+        return faction.Identifier == Guid.Empty
+            ? FactionIconHelper.GetFactionIcon(null)
+            : $"{FactionIconHelper.GetFactionIcon(faction.Identifier)}?v={_iconVersion}";
+    }
+
+    private async Task ChooseIcon(InputFileChangeEventArgs args)
+    {
+        if (args.File.Size > MaxIconBytes)
+        {
+            Snackbar.Add("The icon must be smaller than 1 MB", Severity.Error);
+            return;
+        }
+
+        try
+        {
+            // Read now because the file can't be read once the form has closed
+            await using var stream = args.File.OpenReadStream(MaxIconBytes);
+            using var content = new MemoryStream();
+            await stream.CopyToAsync(content);
+            _newIcon = new NewIcon(content.ToArray(),
+                $"data:{args.File.ContentType};base64,{Convert.ToBase64String(content.ToArray())}");
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Could not read the icon", Severity.Error);
+        }
     }
 
     private async Task Delete(Faction faction)
@@ -107,7 +152,11 @@
 
     private async Task CommitItemChanges(Faction faction)
     {
-        await Snackbar.TryAsync(async () =>
+        var newIcon = _newIcon;
+        _newIcon = null;
+
+        var identifier = faction.Identifier;
+        var saved = await Snackbar.TryAsync(async () =>
         {
             if (faction.Identifier != Guid.Empty)
             {
@@ -115,16 +164,26 @@
             }
             else
             {
-                await FactionClient.CreateAsync(new API.Data.Post.Faction
+                var created = await FactionClient.CreateAsync(new API.Data.Post.Faction
                 {
                     Name = faction.Name,
                     Link = faction.Link,
                     HideFromStatistics = faction.HideFromStatistics
                 });
+                identifier = created.Identifier;
             }
         }, $"Could not save {faction.Name}");
+
+        if (saved && newIcon != null)
+        {
+            await Snackbar.TryAsync(() => FactionClient.UpdateIconAsync(identifier, newIcon.Content),
+                $"{faction.Name} was saved, but its icon could not be");
+            _iconVersion++;
+        }
 
         // Also undoes the changes shown in the list when they could not be saved
         await Refresh();
     }
+
+    private sealed record NewIcon(byte[] Content, string Preview);
 }

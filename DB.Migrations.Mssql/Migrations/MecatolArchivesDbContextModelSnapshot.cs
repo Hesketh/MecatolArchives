@@ -350,6 +350,25 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionIcon", b =>
+                {
+                    b.Property<Guid>("FactionIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("FactionIdentifier");
+
+                    b.ToTable("FactionIcons");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Person", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -509,6 +528,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("PlaysIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionIcon", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", "Faction")
+                        .WithOne()
+                        .HasForeignKey("Hesketh.MecatolArchives.DB.Models.FactionIcon", "FactionIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Faction");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Person", b =>

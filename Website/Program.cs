@@ -1,6 +1,7 @@
 using Hesketh.MecatolArchives.API.Client.Extensions;
 using Hesketh.MecatolArchives.Website.Auth;
 using Hesketh.MecatolArchives.Website.Components;
+using Hesketh.MecatolArchives.Website.Helpers;
 using Hesketh.MecatolArchives.Website.Services;
 using MudBlazor.Services;
 
@@ -35,6 +36,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapAuthenticationEndpoints();
+app.MapFactionIcons();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

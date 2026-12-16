@@ -4,7 +4,9 @@ using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Faction = Hesketh.MecatolArchives.DB.Models.Faction;
+using FactionIcon = Hesketh.MecatolArchives.DB.Models.FactionIcon;
 
 namespace Hesketh.MecatolArchives.API.Controllers;
 
@@ -13,6 +15,8 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 [Authorize(Policy = AuthPolicies.Admin)]
 public sealed class FactionController : ControllerBase
 {
+    private const int MaxIconBytes = 1024 * 1024;
+
     private readonly MecatolArchivesDbContext _db;
     private readonly CrudControllerHelper<Faction, Data.Faction, Data.Faction, Data.Post.Faction> _crud;
 
@@ -47,6 +51,44 @@ public sealed class FactionController : ControllerBase
     public async Task<ActionResult<Data.Faction>> Put(Data.Faction model)
     {
         return await _crud.PutAsync(model);
+    }
+
+    [HttpGet("{identifier}/icon")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetIcon(Guid identifier)
+    {
+        var icon = await _db.FactionIcons.AsNoTracking().FirstOrDefaultAsync(x => x.FactionIdentifier == identifier);
+        if (icon == null) return NotFound();
+
+        return File(icon.Content, icon.ContentType);
+    }
+
+    [HttpPut("{identifier}/icon")]
+    public async Task<IActionResult> PutIcon(Guid identifier, IFormFile file)
+    {
+        if (file.Length > MaxIconBytes) return BadRequest("The icon must be smaller than 1 MB");
+
+        using var stream = new MemoryStream();
+        await file.CopyToAsync(stream);
+        var content = stream.ToArray();
+
+        var contentType = ImageTypeHelper.GetContentType(content);
+        if (contentType == null) return BadRequest("The icon must be a PNG, WebP or JPEG image");
+
+        if (!await _db.Factions.AnyAsync(x => x.Identifier == identifier)) return NotFound();
+
+        var icon = await _db.FactionIcons.FirstOrDefaultAsync(x => x.FactionIdentifier == identifier);
+        if (icon == null)
+        {
+            icon = new FactionIcon { FactionIdentifier = identifier };
+            _db.FactionIcons.Add(icon);
+        }
+
+        icon.Content = content;
+        icon.ContentType = contentType;
+        await _db.SaveChangesAsync();
+
+        return Ok();
     }
 
     [HttpDelete("{identifier}")]

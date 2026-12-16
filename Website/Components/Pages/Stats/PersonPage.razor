@@ -123,7 +123,7 @@
     {
         if (o is Statistic statistic)
         {
-            return @<MudImage Width="32" Height="32" Src="@FactionIconHelper.GetFactionIcon(statistic.Name)" Style="display: inline-block;" />;
+            return @<MudImage Width="32" Height="32" Src="@FactionIconHelper.GetFactionIcon(statistic.LinkedIdentifier)" Style="display: inline-block;" />;
         }
         return null;
     }
