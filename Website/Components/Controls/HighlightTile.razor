@@ -1,0 +1,31 @@
+<MudItem xs="12" sm="6" md="4">
+    <MudPaper Outlined="true" Class="pa-4" Style="height: 100%">
+        <MudText Typo="Typo.subtitle2">@Label</MudText>
+        <div class="d-flex flex-wrap align-center" style="gap: 4px 24px; margin: 4px 0">
+            @foreach (var holder in Holders)
+            {
+                <div class="d-flex align-center" style="gap: 8px">
+                    @if (holder.Image != null)
+                    {
+                        <MudImage Src="@holder.Image" Width="32" Height="32" Alt="" />
+                    }
+                    <MudLink Href="@holder.Href" Typo="Typo.h6">@holder.Name</MudLink>
+                </div>
+            }
+        </div>
+        <MudText Typo="Typo.body2">@Detail</MudText>
+    </MudPaper>
+</MudItem>
+
+@code
+{
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+    [Parameter, EditorRequired] public string Detail { get; set; } = null!;
+
+    /// <summary>
+    /// Everybody, or every faction, that holds this record. There is more than one when it is tied.
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Holder> Holders { get; set; } = [];
+
+    public sealed record Holder(string Name, string Href, string? Image = null);
+}

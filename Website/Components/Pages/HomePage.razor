@@ -1,12 +1,146 @@
-﻿@page "/"
-@inject NavigationManager NavigationManager
+@page "/"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PlayClient PlayClient
+@inject StatisticClient StatisticClient
+
+<PageTitle>Mecatol Archives</PageTitle>
+
+@if (_plays == null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_plays.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">No games have been recorded yet</MudAlert>
+}
+else
+{
+    var latest = _plays[0];
+    <MudCard Style="margin-bottom: 16px">
+        <MudCardHeader>
+            <div style="margin: 16px 16px 0">
+                <MudText Typo="Typo.h4">Latest Game</MudText>
+                <MudText>@latest.UtcDate.ToLocalTime().ToLongDateString()</MudText>
+            </div>
+        </MudCardHeader>
+        <MudCardContent>
+            <PlayLeaderboard Play="@latest" />
+            <div class="d-flex justify-end" style="margin: 0 16px 16px; gap: 8px">
+                <MudButton Href="games/history" Color="Color.Primary">All games</MudButton>
+                <MudButton Href="@($"games/{latest.Identifier}")"
+                           Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
+            </div>
+        </MudCardContent>
+    </MudCard>
+
+    <MudCard Style="margin-bottom: 16px">
+        <MudCardHeader>
+            <div style="margin: 16px 16px 0">
+                <MudText Typo="Typo.h4">Highlights</MudText>
+                <MudText>From @Count(_plays.Count, "game")</MudText>
+            </div>
+        </MudCardHeader>
+        <MudCardContent>
+            <MudGrid Style="padding: 0 16px 16px">
+                @foreach (var highlight in _highlights)
+                {
+                    <HighlightTile Label="@highlight.Label" Detail="@highlight.Detail" Holders="@highlight.Holders" />
+                }
+            </MudGrid>
+        </MudCardContent>
+    </MudCard>
+}
 
 @code
 {
-    protected override void OnAfterRender(bool firstRender)
+    // Stops a single good game from being the best average
+    private const int MinPlays = 5;
+
+    private List<Play>? _plays; // Newest first
+    private readonly List<Highlight> _highlights = [];
+
+    protected override async Task OnInitializedAsync()
     {
-        // The homepage is just a placeholder until we actually have something to display on it
-        // i.e. most recent games, current champion, stuff like that.
-        NavigationManager.NavigateTo("games/history");
+        var plays = PlayClient.GetAsync();
+        var people = StatisticClient.GetPeopleStatistics();
+        var factions = StatisticClient.GetFactionStatistics();
+        await Task.WhenAll(plays, people, factions);
+
+        _plays = (await plays).ToList();
+        var peopleStats = (await people).Stats;
+        var factionStats = (await factions).Stats;
+
+        AddHighlight($"Highest Player Win % ({MinPlays}+ games)", peopleStats.Where(x => x.Plays >= MinPlays),
+            x => Math.Round(x.WinPercentage, 1), percentage => $"{percentage:0.0}% of games won", GetPerson);
+        AddHighlight($"Highest Player VP % ({MinPlays}+ games)", peopleStats.Where(HasEnoughScores), GetPointPercentage,
+            percentage => $"{percentage:0.0}% of the point goal on average", GetPerson);
+        // A single win is not a streak
+        AddHighlight("Longest Win Streak", GetLongestStreaks(_plays).Where(x => x.Wins > 1), x => x.Wins,
+            wins => $"{wins} wins in a row", x => GetPerson(x.Person.Name, x.Person.Identifier));
+
+        AddHighlight("Most Played Faction", factionStats, x => x.Plays, games => Count(games, "game"), GetFaction);
+        AddHighlight($"Highest Faction VP % ({MinPlays}+ games)", factionStats.Where(HasEnoughScores), GetPointPercentage,
+            percentage => $"{percentage:0.0}% of the point goal on average", GetFaction);
+        AddHighlight("Still Waiting for a Win", factionStats.Where(x => x.Wins == 0), x => x.Plays,
+            games => $"{Count(games, "game")} without a win", GetFaction);
     }
+
+    /// <summary>
+    /// Adds whichever have the highest value, including all that are tied, or nothing if there are no values above zero
+    /// </summary>
+    private void AddHighlight<TItem, TValue>(string label, IEnumerable<TItem> items, Func<TItem, TValue> getValue,
+        Func<TValue, string> describe, Func<TItem, HighlightTile.Holder> getHolder)
+        where TValue : struct, System.Numerics.INumber<TValue>
+    {
+        var best = items.GroupBy(getValue).Where(x => x.Key > TValue.Zero).MaxBy(x => x.Key);
+        if (best == null)
+            return;
+
+        var holders = best.Select(getHolder).OrderBy(x => x.Name).ToList();
+        _highlights.Add(new Highlight(label, describe(best.Key) + (holders.Count > 1 ? " each" : ""), holders));
+    }
+
+    private static bool HasEnoughScores(Statistic statistic) => statistic.ScoredPlays >= MinPlays;
+
+    // Rounded to what is shown, so that percentages that look the same are tied
+    private static double GetPointPercentage(Statistic statistic) => Math.Round(statistic.PointPercentage, 1);
+
+    /// <summary>
+    /// Finds the most games that each person won in a row, ignoring games that they were not in
+    /// </summary>
+    private static IEnumerable<(Person Person, int Wins)> GetLongestStreaks(IEnumerable<Play> plays)
+    {
+        return plays.OrderBy(x => x.UtcDate).SelectMany(x => x.Players)
+            .Where(x => !x.Person.HideFromStatistics)
+            .GroupBy(x => x.Person.Identifier)
+            .Select(results =>
+            {
+                var longest = 0;
+                var current = 0;
+                foreach (var player in results)
+                {
+                    current = player.Winner ? current + 1 : 0;
+                    longest = Math.Max(longest, current);
+                }
+
+                return (results.First().Person, longest);
+            });
+    }
+
+    private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
+    private static HighlightTile.Holder GetPerson(Statistic statistic) =>
+        GetPerson(statistic.Name, statistic.LinkedIdentifier);
+
+    private static HighlightTile.Holder GetPerson(string name, Guid? identifier) =>
+        new(name, $"stats/people/{identifier}");
+
+    private static HighlightTile.Holder GetFaction(Statistic statistic) => new(statistic.Name,
+        $"stats/factions/{statistic.LinkedIdentifier}", FactionIconHelper.GetFactionIcon(statistic.LinkedIdentifier));
+
+    private sealed record Highlight(string Label, string Detail, IReadOnlyList<HighlightTile.Holder> Holders);
 }
