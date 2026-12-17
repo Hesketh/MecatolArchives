@@ -41,6 +41,17 @@ public sealed class MecatolArchivesDbContext : DbContext
         SeedVariants(modelBuilder);
         SeedHouseRules(modelBuilder);
         SeedDraftPlans(modelBuilder);
+        SeedPeople(modelBuilder);
+    }
+
+    private void SeedPeople(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Person>().HasData(new Person
+        {
+            Identifier = Guid.Parse("6ba265b8-9db8-435d-8605-de260d417355"),
+            Name = UnknownName,
+            HideFromStatistics = true
+        });
     }
 
     private void SeedVariants(ModelBuilder modelBuilder)

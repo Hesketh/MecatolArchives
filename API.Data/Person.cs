@@ -4,6 +4,11 @@ namespace Hesketh.MecatolArchives.API.Data;
 
 public sealed class Person : IEntity
 {
+    /// <summary>
+    /// The built-in person for when it is not known who played
+    /// </summary>
+    public static readonly Guid UnknownIdentifier = Guid.Parse("6ba265b8-9db8-435d-8605-de260d417355");
+
     public string Name { get; set; } = null!;
     public Colour? DefaultColour { get; set; } = null;
     public Guid Identifier { get; set; }

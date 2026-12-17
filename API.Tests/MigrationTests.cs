@@ -74,6 +74,53 @@ public sealed class MigrationTests
         }
     }
 
+    [Fact]
+    public async Task Unknown_people_added_by_hand_are_replaced_by_the_built_in_one()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("SplitVariants", cancel);
+
+            var unknown = new Person { Name = MecatolArchivesDbContext.UnknownName };
+            var known = new Person { Name = "Ada" };
+            var faction = await db.Factions.FirstAsync(cancel);
+            var colour = await db.Colours.FirstAsync(cancel);
+            db.Plays.Add(new Play
+            {
+                Players = new[] { unknown, unknown, known }.Select((person, index) => new Player
+                    { Person = person, Faction = faction, Colour = colour, Points = (uint)index }).ToList()
+            });
+            await db.SaveChangesAsync(cancel);
+        }
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.Database.MigrateAsync(cancel);
+            await AssertUnknown(builtIn: true);
+
+            // No results are lost by going back, or by then updating again
+            await db.GetService<IMigrator>().MigrateAsync("SplitVariants", cancel);
+            await AssertUnknown(builtIn: false);
+            await db.Database.MigrateAsync(cancel);
+            await AssertUnknown(builtIn: true);
+        }
+
+        async Task AssertUnknown(bool builtIn)
+        {
+            await using var db = new MecatolArchivesDbContext(options);
+            var unknown = await db.People.SingleAsync(x => x.Name == MecatolArchivesDbContext.UnknownName, cancel);
+            Assert.Equal(builtIn, unknown.Identifier == API.Data.Person.UnknownIdentifier);
+            Assert.Equal(["Ada", "_Unknown_", "_Unknown_"],
+                await db.Players.OrderByDescending(x => x.Points).Select(x => x.Person.Name).ToListAsync(cancel));
+        }
+    }
+
     private static Guid AddPlay(MecatolArchivesDbContext db, params string[] variants)
     {
         var play = new Play { Variants = db.Variants.Where(x => variants.Contains(x.Name)).ToList() };

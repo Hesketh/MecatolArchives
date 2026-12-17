@@ -1,4 +1,5 @@
 using System.Net;
+using Hesketh.MecatolArchives.API.Data;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,10 @@ public sealed class StartupTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.NotEmpty(await Colours.GetAsync());
         Assert.NotEmpty(await Expansions.GetAsync());
         Assert.NotEmpty(await Variants.GetAsync());
-        Assert.Empty(await People.GetAsync());
+        var unknown = Assert.Single(await People.GetAsync());
+        Assert.Equal(Person.UnknownIdentifier, unknown.Identifier);
+        Assert.True(unknown.HideFromStatistics);
+        Assert.Contains(await Factions.GetAsync(), x => x.Identifier == Faction.UnknownIdentifier);
         Assert.Empty(await Plays.GetAsync());
     }
 

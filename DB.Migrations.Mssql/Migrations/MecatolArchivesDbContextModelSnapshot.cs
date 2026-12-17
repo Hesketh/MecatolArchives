@@ -449,6 +449,14 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasIndex("DefaultColourIdentifier");
 
                     b.ToTable("People");
+
+                    b.HasData(
+                        new
+                        {
+                            Identifier = new Guid("6ba265b8-9db8-435d-8605-de260d417355"),
+                            HideFromStatistics = true,
+                            Name = "_Unknown_"
+                        });
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>
