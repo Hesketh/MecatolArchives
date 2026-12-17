@@ -33,23 +33,27 @@ else if (_plays.Count == 0)
 }
 else
 {
-    var latest = _plays[0];
-    <MudCard Style="margin-bottom: 16px">
-        <MudCardHeader>
-            <div style="margin: 16px 16px 0">
-                <MudText Typo="Typo.h4">Latest Game</MudText>
-                <MudText>@latest.UtcDate.ToLocalTime().ToLongDateString()</MudText>
-            </div>
-        </MudCardHeader>
-        <MudCardContent>
-            <PlayLeaderboard Play="@latest" />
-            <div class="d-flex justify-end" style="margin: 0 16px 16px">
-                <MudButton Href="@($"games/{latest.Identifier}")"
-                           Color="Color.Primary"
-                           EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
-            </div>
-        </MudCardContent>
-    </MudCard>
+    // Games can be added before they are played
+    var latest = _plays.FirstOrDefault(x => x.UtcDate.ToLocalTime().Date <= DateTime.Today);
+    if (latest != null)
+    {
+        <MudCard Style="margin-bottom: 16px">
+            <MudCardHeader>
+                <div style="margin: 16px 16px 0">
+                    <MudText Typo="Typo.h4">Latest Game</MudText>
+                    <MudText>@latest.UtcDate.ToLocalTime().ToLongDateString()</MudText>
+                </div>
+            </MudCardHeader>
+            <MudCardContent>
+                <PlayLeaderboard Play="@latest" />
+                <div class="d-flex justify-end" style="margin: 0 16px 16px">
+                    <MudButton Href="@($"games/{latest.Identifier}")"
+                               Color="Color.Primary"
+                               EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
+                </div>
+            </MudCardContent>
+        </MudCard>
+    }
 
     <MudCard Style="margin-bottom: 16px">
         <MudCardHeader>

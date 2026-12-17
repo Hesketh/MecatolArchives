@@ -186,6 +186,67 @@
 }
 
 @media (max-width: 599.98px) {
+    /* What is missing from a game goes below its date */
+    .play-problems {
+        width: 100%;
+    }
+
+    /* Fits every column on the screen, so that tables do not have to be scrolled sideways */
+    .compact-table .mud-table-cell {
+        padding: 8px 3px;
+        font-size: 0.8125rem;
+        overflow-wrap: break-word;
+    }
+
+    .compact-table .mud-table-cell .mud-image {
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+    }
+
+    .compact-table .mud-nav-item {
+        min-width: 0;
+    }
+
+    .compact-table .mud-nav-link {
+        padding: 8px 6px;
+        line-height: 1.3;
+        text-align: start;
+        white-space: normal;
+    }
+
+    .compact-table .mud-nav-link .mud-nav-link-text {
+        margin: 0;
+    }
+
+    /* The sort arrow is below the heading, and only takes up space on the sorted column */
+    .compact-table .mud-table-sort-label {
+        flex-direction: column;
+    }
+
+    .compact-table .mud-table-sort-label-icon:not(.mud-direction-asc, .mud-direction-desc) {
+        display: none;
+    }
+
+    /* Uses some of the space around it */
+    .mud-card-content > .compact-table {
+        margin: 0 -8px;
+    }
+
+    /* Rows are stacked, but would still leave space for the last column */
+    .mud-data-grid colgroup {
+        display: none;
+    }
+
+    /* Links have no spaces to wrap at */
+    .mud-data-grid .mud-table-cell {
+        overflow-wrap: anywhere;
+    }
+
+    .mud-data-grid .mud-table-cell::before {
+        flex-shrink: 0;
+    }
+
     /* Confirmations and edit forms otherwise either touch the edges or are as narrow as their content */
     .mud-dialog:not(.mud-dialog-fullscreen) {
         width: calc(100% - 32px);
@@ -198,5 +259,16 @@
             "faction colour"
             "points  draft"
             "winner  eliminated";
+    }
+}
+
+@media (max-width: 359.98px) {
+    .compact-table .mud-nav-link {
+        overflow-wrap: anywhere;
+    }
+
+    /* Losses can be worked out from the games played and won */
+    .statistic-table .mud-table-cell:nth-child(4) {
+        display: none;
     }
 }

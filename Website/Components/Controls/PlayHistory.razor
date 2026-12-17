@@ -8,9 +8,14 @@
                 <div class="d-flex align-center">
                     <div class="d-flex flex-wrap align-center gap-2">
                         <MudText>@play.UtcDate.ToLocalTime().ToLongDateString()</MudText>
-                        @foreach (var problem in GetProblems(play))
+                        @if (GetProblems(play).ToList() is { Count: > 0 } problems)
                         {
-                            <MudChip Text="@problem" Color="Color.Error" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Class="ma-0" />
+                            <div class="play-problems d-flex flex-wrap gap-2">
+                                @foreach (var problem in problems)
+                                {
+                                    <MudChip Text="@problem" Color="Color.Error" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Class="ma-0" />
+                                }
+                            </div>
                         }
                     </div>
                     <MudSpacer />
@@ -54,6 +59,8 @@
     {
         if (!play.Players.Any(x => x.Winner))
             yield return "No Winner";
+        if (play.Players.Any(x => x.Person.Identifier == Person.UnknownIdentifier))
+            yield return "Missing Players";
         if (play.Players.Any(x => x.Faction.Identifier == Faction.UnknownIdentifier))
             yield return "Missing Factions";
     }
