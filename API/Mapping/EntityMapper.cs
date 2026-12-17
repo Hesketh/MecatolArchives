@@ -158,7 +158,8 @@ public static class EntityMapper
         Map = entity.Map,
         Players = entity.Players
             .Select(x => x.ToTransfer())
-            .OrderBy(x => x.Eliminated)
+            .OrderByDescending(x => x.Winner)
+            .ThenBy(x => x.Eliminated)
             .ThenByDescending(x => x.Points)
             .ToList(),
         Expansions = entity.Expansions.Select(x => x.ToTransfer()).ToList(),

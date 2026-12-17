@@ -58,15 +58,28 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
-    public async Task Players_are_ordered_by_points_with_eliminated_players_last()
+    public async Task Players_are_ordered_by_winner_then_points_with_eliminated_players_last()
     {
         var play = await CreatePlay([
             await CreatePlayer(points: 9, eliminated: true),
             await CreatePlayer(points: 4),
-            await CreatePlayer(points: 10, winner: true)
+            await CreatePlayer(points: 10),
+            await CreatePlayer(points: 8, winner: true)
         ]);
 
-        Assert.Equal([10u, 4u, 9u], (await Plays.GetAsync(play.Identifier)).Players.Select(x => x.Points));
+        Assert.Equal([8u, 10u, 4u, 9u], (await Plays.GetAsync(play.Identifier)).Players.Select(x => x.Points));
+    }
+
+    [Fact]
+    public async Task The_winner_is_first_when_no_points_were_recorded()
+    {
+        var play = await CreatePlay([
+            await CreatePlayer(),
+            await CreatePlayer(),
+            await CreatePlayer(winner: true)
+        ]);
+
+        Assert.Equal([true, false, false], (await Plays.GetAsync(play.Identifier)).Players.Select(x => x.Winner));
     }
 
     [Fact]
