@@ -11,9 +11,9 @@
                         @if (GetProblems(play).ToList() is { Count: > 0 } problems)
                         {
                             <div class="play-problems d-flex flex-wrap gap-2">
-                                @foreach (var problem in problems)
+                                @foreach (var (problem, colour) in problems)
                                 {
-                                    <MudChip Text="@problem" Color="Color.Error" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Class="ma-0" />
+                                    <MudChip Text="@problem" Color="@colour" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Class="ma-0" />
                                 }
                             </div>
                         }
@@ -55,14 +55,14 @@
     /// <summary>
     /// Finds what has not been recorded, so that incomplete games stand out
     /// </summary>
-    private static IEnumerable<string> GetProblems(Play play)
+    private static IEnumerable<(string Problem, Color Colour)> GetProblems(Play play)
     {
         if (!play.Players.Any(x => x.Winner))
-            yield return "No Winner";
+            yield return ("No Winner", Color.Error);
         if (play.Players.Any(x => x.Person.Identifier == Person.UnknownIdentifier))
-            yield return "Missing Players";
+            yield return ("Missing Players", Color.Warning);
         if (play.Players.Any(x => x.Faction.Identifier == Faction.UnknownIdentifier))
-            yield return "Missing Factions";
+            yield return ("Missing Factions", Color.Warning);
     }
 
     private bool ShouldInitialExpand(Play play)
