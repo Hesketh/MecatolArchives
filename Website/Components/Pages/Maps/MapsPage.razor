@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject MapClient MapClient
 @inject ExpansionClient ExpansionClient
+@inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 
 <PageTitle>Maps</PageTitle>
@@ -20,11 +21,29 @@
     {
         <MudText>No maps have been saved yet.</MudText>
     }
+    else if (_maps != null)
+    {
+        <MudGrid Spacing="2" Class="mb-2">
+            <FilterMenu Label="Player Count" Options="@GetPlayerCountOptions()"/>
+            <FilterMenu Label="Expansions" Hint="Click once for maps with, twice for maps without" Options="@GetExpansionOptions()"/>
+        </MudGrid>
+        <div class="d-flex align-center justify-space-between mb-2">
+            <MudText Typo="Typo.caption">Showing @Shown.Count of @_maps.Count</MudText>
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" Disabled="@(!IsFiltered)" OnClick="Clear">
+                Clear filters
+            </MudButton>
+        </div>
+    }
+
+    @if (_maps is { Count: > 0 } && Shown.Count == 0)
+    {
+        <MudText>No saved maps match these filters.</MudText>
+    }
 
     <MudGrid>
-        @foreach (var map in _maps ?? [])
+        @foreach (var map in Shown)
         {
-            <MudItem xs="12" sm="6" md="4">
+            <MudItem @key="map.Identifier" xs="12" sm="6" md="4">
                 <MudPaper Class="pa-3" Outlined="true" Style="height: 100%">
                     <MudLink Href="@($"maps/{map.Identifier}")" Typo="Typo.h6">@map.Name</MudLink>
                     <MudText Typo="Typo.caption" Class="d-block">@map.PlayerCount players · @NameExpansions(map)</MudText>
@@ -38,6 +57,11 @@
 
 @code
 {
+    // The choices are kept in the address, so that they are still there after going back to the page
+    [SupplyParameterFromQuery(Name = "players")] public int[]? PlayerCounts { get; set; }
+    [SupplyParameterFromQuery(Name = "with")] public Guid[]? With { get; set; }
+    [SupplyParameterFromQuery(Name = "without")] public Guid[]? Without { get; set; }
+
     private List<Map>? _maps;
     private List<Expansion> _expansions = [];
 
@@ -48,6 +72,69 @@
             _expansions = (await ExpansionClient.GetAsync()).ToList();
             _maps = (await MapClient.GetAsync()).ToList();
         }, "Could not load the maps");
+    }
+
+    private bool IsFiltered => PlayerCounts?.Length > 0 || With?.Length > 0 || Without?.Length > 0;
+
+    /// <summary>
+    /// Matches in the same way as the filter of games: any of the player counts, all of the expansions that are
+    /// wanted and none of those that are not
+    /// </summary>
+    private List<Map> Shown => (_maps ?? [])
+        .Where(x => PlayerCounts is not { Length: > 0 } || PlayerCounts.Contains(x.PlayerCount))
+        .Where(x => (With ?? []).All(x.ExpansionIdentifiers.Contains))
+        .Where(x => !(Without ?? []).Any(x.ExpansionIdentifiers.Contains))
+        .ToList();
+
+    private List<FilterMenu.Option> GetPlayerCountOptions()
+    {
+        var current = PlayerCounts ?? [];
+
+        // Any already chosen are always listed, so that they can be cleared
+        return (_maps ?? []).Select(x => x.PlayerCount).Union(current).Order().Select(count =>
+        {
+            var selected = current.Contains(count);
+            var changed = selected ? current.Where(x => x != count) : current.Append(count);
+            return new FilterMenu.Option(count.ToString(), selected ? FilterMenu.State.With : FilterMenu.State.Any,
+                () => Filter(("players", changed.ToArray())));
+        }).ToList();
+    }
+
+    private List<FilterMenu.Option> GetExpansionOptions()
+    {
+        var with = With ?? [];
+        var without = Without ?? [];
+
+        // Any hidden ones already chosen are still listed, so that they can be cleared
+        return _expansions
+            .Where(x => !x.Hidden || with.Contains(x.Identifier) || without.Contains(x.Identifier))
+            .Select(expansion =>
+            {
+                var id = expansion.Identifier;
+                var otherWith = with.Where(x => x != id);
+                var otherWithout = without.Where(x => x != id);
+
+                // Any, then with, then without
+                var (state, nextWith, nextWithout) = with.Contains(id)
+                    ? (FilterMenu.State.With, otherWith, otherWithout.Append(id))
+                    : without.Contains(id)
+                        ? (FilterMenu.State.Without, otherWith, otherWithout)
+                        : (FilterMenu.State.Any, otherWith.Append(id), otherWithout);
+
+                return new FilterMenu.Option(expansion.Name, state,
+                    () => Filter(("with", nextWith.ToArray()), ("without", nextWithout.ToArray())));
+            }).ToList();
+    }
+
+    private void Clear()
+    {
+        Filter(("players", null), ("with", null), ("without", null));
+    }
+
+    private void Filter(params (string Name, object? Value)[] parameters)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
+            parameters.ToDictionary(x => x.Name, x => x.Value)));
     }
 
     private string NameExpansions(Map map)
