@@ -52,6 +52,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("ExpansionGalacticEvent");
                 });
 
+            modelBuilder.Entity("ExpansionMap", b =>
+                {
+                    b.Property<Guid>("ExpansionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MapsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ExpansionsIdentifier", "MapsIdentifier");
+
+                    b.HasIndex("MapsIdentifier");
+
+                    b.ToTable("ExpansionMap");
+                });
+
             modelBuilder.Entity("ExpansionPlay", b =>
                 {
                     b.Property<Guid>("ExpansionsIdentifier")
@@ -526,6 +541,34 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Map", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("PlayerCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tiles")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Identifier");
+
+                    b.ToTable("Maps");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Person", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -813,6 +856,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.GalacticEvent", null)
                         .WithMany()
                         .HasForeignKey("GalacticEventsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ExpansionMap", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
+                        .WithMany()
+                        .HasForeignKey("ExpansionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Map", null)
+                        .WithMany()
+                        .HasForeignKey("MapsIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

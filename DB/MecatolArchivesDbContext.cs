@@ -18,6 +18,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<FactionIcon> FactionIcons { get; set; } = null!;
     public DbSet<GalacticEvent> GalacticEvents { get; set; } = null!;
     public DbSet<HouseRule> HouseRules { get; set; } = null!;
+    public DbSet<Map> Maps { get; set; } = null!;
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
     public DbSet<PlayImage> PlayImages { get; set; } = null!;
@@ -64,6 +65,14 @@ public sealed class MecatolArchivesDbContext : DbContext
 
         // Wanted wherever an event is, including as part of a game
         modelBuilder.Entity<GalacticEvent>().Navigation(x => x.Expansions).AutoInclude();
+
+        modelBuilder.Entity<Map>(map =>
+        {
+            map.Property(x => x.Name).HasMaxLength(100);
+            map.Property(x => x.Description).HasMaxLength(2000);
+            map.Property(x => x.Tiles).HasMaxLength(1000);
+            map.Navigation(x => x.Expansions).AutoInclude();
+        });
 
         modelBuilder.Entity<PlayImage>(image =>
         {

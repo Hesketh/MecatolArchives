@@ -61,6 +61,7 @@ public sealed class TileController : ControllerBase
 
         tile.Expansions = expansions;
         await _db.SaveChangesAsync();
+        await MapExpansions.RefreshAsync(_db);
 
         return Ok();
     }
@@ -200,6 +201,7 @@ public sealed class TileController : ControllerBase
 
         _db.Tiles.Remove(tile);
         await _db.SaveChangesAsync();
+        await MapExpansions.RefreshAsync(_db);
 
         return Ok();
     }

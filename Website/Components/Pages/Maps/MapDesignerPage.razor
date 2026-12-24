@@ -1,0 +1,492 @@
+@page "/maps/new"
+@page "/maps/{Identifier:guid}"
+@using System.Globalization
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject MapClient MapClient
+@inject TileClient TileClient
+@inject ExpansionClient ExpansionClient
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<PageTitle>@(Identifier == null ? "New map" : _name)</PageTitle>
+
+<MudPaper Class="pa-4">
+    <div class="d-flex align-center mb-2">
+        <MudText Typo="Typo.h6">MAP DESIGNER</MudText>
+        <MudSpacer/>
+        <MudButton Href="maps">All maps</MudButton>
+    </div>
+
+    <div class="d-flex flex-wrap align-center gap-4 mb-2">
+        <MudSelect T="Guid" MultiSelection="true" Label="Expansions" SelectedValues="_selected"
+                   SelectedValuesChanged="SelectExpansions" ToStringFunc="NameExpansion" Style="min-width: 280px">
+            @foreach (var expansion in _expansions.Where(x => !x.Hidden || _selected.Contains(x.Identifier)))
+            {
+                <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="int" Label="Players" Value="_layout.PlayerCount" ValueChanged="SelectPlayers" Style="max-width: 120px">
+            @foreach (var count in Enumerable.Range(MapLayout.MinPlayers, MapLayout.MaxPlayers - MapLayout.MinPlayers + 1))
+            {
+                <MudSelectItem T="int" Value="count">@count</MudSelectItem>
+            }
+        </MudSelect>
+        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino"
+                   Disabled="_randomising" OnClick="Randomise">Randomise</MudButton>
+        <MudButton OnClick="Clear" Disabled="@(_tiles.Count == 0)">Clear</MudButton>
+    </div>
+
+    @if (_randomising)
+    {
+        <MudProgressLinear Indeterminate="true"/>
+    }
+
+    @if (_unrecorded > 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+            Randomise leaves out @_unrecorded @(_unrecorded == 1 ? "tile that has" : "tiles that have") nothing recorded under Data &gt; Tiles.
+        </MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <div class="map-board" style="@_boardStyle" role="group" aria-label="Map being designed">
+                @foreach (var slot in _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused))
+                {
+                    var number = slot.Kind == MapSlotKind.Open ? _tiles.GetValueOrDefault(slot.Index) : slot.Number;
+                    var open = slot.Kind == MapSlotKind.Open;
+
+                    <div @key="slot.Index"
+                         class="@SlotClass(slot, number)" style="@SlotStyle(slot)" title="@SlotTitle(slot, number)"
+                         draggable="@(open && number != null ? "true" : "false")"
+                         @ondragstart="@(() => StartDrag(number, slot.Index))"
+                         @ondragover:preventDefault="open"
+                         @ondrop="@(() => Drop(slot))"
+                         @onclick="@(() => Click(slot))">
+                        @if (number != null && _images.Contains(number))
+                        {
+                            <img src="@TileImageHelper.GetTileImage(number)" alt="Tile @number" draggable="false"
+                                 style="@($"transform: rotate({slot.Rotation * 60}deg)")"/>
+                        }
+                        else
+                        {
+                            <div class="map-board-empty">
+                                <span>@(slot.Kind == MapSlotKind.Home ? $"P{HomeNumber(slot)}" : number)</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <MudText Typo="Typo.caption" Class="d-block mt-2">
+                Drag tiles onto the map, between places on it, or back to the list to take them off. You can also click a tile and then where it should go.
+            </MudText>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudText Typo="Typo.subtitle2">TILES (@_palette.Count)</MudText>
+            @if (_picked is { From: { } from })
+            {
+                <MudButton Size="Size.Small" Variant="MudBlazor.Variant.Outlined" OnClick="@(() => Remove(from))">
+                    Take tile @_picked.Number off the map
+                </MudButton>
+            }
+            <div class="map-palette" @ondragover:preventDefault="true" @ondrop="DropOnPalette">
+                @foreach (var number in _palette)
+                {
+                    <button type="button" @key="number" draggable="true" title="@Describe(number)" aria-label="@($"Tile {number}")"
+                            class="@(_picked?.Number == number ? "map-palette-tile map-picked" : "map-palette-tile")"
+                            @ondragstart="@(() => StartDrag(number, null))"
+                            @onclick="@(() => Pick(number))">
+                        <img src="@TileImageHelper.GetTileImage(number)" alt="" loading="lazy" decoding="async" draggable="false"/>
+                        <span>@number</span>
+                    </button>
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4">SLICES</MudText>
+    <MudText Typo="Typo.caption">
+        What is within two moves of each home, with systems that are as close to several homes shared between them.
+        Optimal values count each planet only for the higher of its resources and influence.
+    </MudText>
+    <MudSimpleTable Dense="true" Style="overflow-x: auto">
+        <thead>
+        <tr>
+            <th>Player</th><th>Resources (optimal)</th><th>Influence (optimal)</th><th>Planets</th>
+            <th>Tech</th><th>Legendary</th><th>Anomalies</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var (slice, index) in _slices.Select((x, i) => (x, i)))
+        {
+            <tr>
+                <td>P@(index + 1)</td>
+                <td>@Format(slice.Resources) (@Format(slice.OptimalResources))</td>
+                <td>@Format(slice.Influence) (@Format(slice.OptimalInfluence))</td>
+                <td>@Format(slice.Planets)</td>
+                <td>@Format(slice.TechSpecialties)</td>
+                <td>@Format(slice.Legendary)</td>
+                <td>@Format(slice.Anomalies)</td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+
+    <MudDivider Class="my-4"/>
+
+    <MudTextField @bind-Value="_name" Label="Name" MaxLength="@Map.MaxNameLength" ReadOnly="!Authenticated"/>
+    <MudTextField @bind-Value="_description" Label="Description" Lines="3" MaxLength="@Map.MaxDescriptionLength" ReadOnly="!Authenticated"/>
+    <MudTextField T="string" Value="@MapText" Label="Map string, which can be given to a game" ReadOnly="true" Lines="2"/>
+
+    @if (Identifier != null)
+    {
+        <MudText Typo="Typo.body2" Class="mt-2">Needs: @RequiredText (as last saved)</MudText>
+    }
+
+    @if (Authenticated)
+    {
+        <div class="d-flex gap-4 mt-3">
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="Save">Save</MudButton>
+            @if (Identifier != null)
+            {
+                <MudButton Color="Color.Error" OnClick="Delete">Delete</MudButton>
+            }
+        </div>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mt-2">Only admins can save maps.</MudText>
+    }
+</MudPaper>
+
+@code
+{
+    private sealed record Picked(string Number, int? From);
+
+    [Parameter] public Guid? Identifier { get; set; }
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    private List<Expansion> _expansions = [];
+    private HashSet<string> _images = [];
+    private IReadOnlyDictionary<string, ICollection<Guid>> _tileExpansions = new Dictionary<string, ICollection<Guid>>();
+    private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
+
+    private IReadOnlyCollection<Guid> _selected = [];
+    private MapLayout _layout = MapLayout.For(6);
+    private readonly Dictionary<int, string> _tiles = [];
+    private Picked? _picked;
+    private Picked? _dragged;
+
+    private Map? _saved;
+    private string _name = string.Empty;
+    private string? _description;
+    private bool _randomising;
+    private bool _saving;
+    private bool _loaded;
+    private Guid? _shown;
+
+    // Worked out whenever the map or the choice of tiles changes
+    private List<string> _palette = [];
+    private IReadOnlyList<SliceValue> _slices = [];
+    private int _unrecorded;
+    private string _boardStyle = string.Empty;
+    private double _left, _top, _width, _height;
+
+    private string MapText => _tiles.Count == 0 ? string.Empty : _layout.ToMapString(_tiles);
+
+    private string RequiredText => _saved == null || _saved.ExpansionIdentifiers.Count == 0
+        ? "the base game"
+        : string.Join(", ", _expansions.Where(x => _saved.ExpansionIdentifiers.Contains(x.Identifier)).Select(x => x.Name));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Also called when the admin check finishes, which must not undo what has been designed
+        if (_loaded && _shown == Identifier) return;
+        _loaded = true;
+        _shown = Identifier;
+
+        _saved = null;
+        _name = string.Empty;
+        _description = null;
+        _selected = [];
+        _tiles.Clear();
+        _picked = null;
+        Refresh();
+
+        await Snackbar.TryAsync(async () =>
+        {
+            _expansions = (await ExpansionClient.GetAsync()).ToList();
+            _images = (await TileClient.GetAsync()).ToHashSet();
+            _tileExpansions = await TileClient.GetExpansionsAsync();
+            _details = await TileClient.GetDetailsAsync();
+
+            if (Identifier is not { } identifier) return;
+
+            _saved = await MapClient.GetAsync(identifier);
+            _name = _saved.Name;
+            _description = _saved.Description;
+            _selected = _saved.ExpansionIdentifiers.ToList();
+            _layout = MapLayout.For(_saved.PlayerCount);
+            foreach (var (index, number) in _layout.ReadTiles(_saved.Tiles))
+                _tiles[index] = number;
+        }, "Could not load the map");
+
+        Refresh();
+    }
+
+    private string NameExpansion(Guid identifier)
+    {
+        return _expansions.FirstOrDefault(x => x.Identifier == identifier)?.Name ?? string.Empty;
+    }
+
+    private bool IsAvailable(string number)
+    {
+        return _tileExpansions.GetValueOrDefault(number) is not { Count: > 0 } expansions
+               || expansions.Any(_selected.Contains);
+    }
+
+    private void Refresh()
+    {
+        var placed = _tiles.Values.ToHashSet();
+        var choices = _images
+            .Where(x => IsAvailable(x) && MapGenerator.CanBePlaced(x, _details.GetValueOrDefault(x)))
+            .ToList();
+        _unrecorded = choices.Count(x => !_details.ContainsKey(x));
+        _palette = choices.Where(x => !placed.Contains(x))
+            .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
+            .ThenBy(x => x, StringComparer.Ordinal)
+            .ToList();
+
+        var systems = _tiles.Where(x => _details.ContainsKey(x.Value))
+            .ToDictionary(x => x.Key, x => SliceValue.Of(_details[x.Value]));
+        _slices = new MapBalance(_layout).Slices(systems);
+
+        var shown = _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused).ToList();
+        _left = shown.Min(x => GetCorner(x).X);
+        _top = shown.Min(x => GetCorner(x).Y);
+        _width = shown.Max(x => GetCorner(x).X) - _left + TileImage.Width;
+        _height = shown.Max(x => GetCorner(x).Y) - _top + TileImage.Height;
+        _boardStyle = string.Create(CultureInfo.InvariantCulture, $"aspect-ratio: {_width} / {_height}");
+    }
+
+    private void SelectExpansions(IEnumerable<Guid> identifiers)
+    {
+        _selected = identifiers.ToList();
+
+        // Tiles from expansions no longer chosen come off the map
+        var removed = _tiles.Where(x => !IsAvailable(x.Value)).Select(x => x.Key).ToList();
+        foreach (var index in removed)
+            _tiles.Remove(index);
+        if (removed.Count > 0)
+            Snackbar.Add($"Took off {removed.Count} {(removed.Count == 1 ? "tile" : "tiles")} from expansions no longer chosen", Severity.Info);
+
+        _picked = null;
+        Refresh();
+    }
+
+    private void SelectPlayers(int count)
+    {
+        _layout = MapLayout.For(count);
+
+        // Keeps the tiles that still have somewhere to be
+        var gone = _tiles.Keys.Where(x => x >= _layout.Slots.Count || _layout.Slots[x].Kind != MapSlotKind.Open).ToList();
+        foreach (var index in gone)
+            _tiles.Remove(index);
+
+        _picked = null;
+        Refresh();
+    }
+
+    private async Task Randomise()
+    {
+        var available = _details.Where(x => _images.Contains(x.Key) && IsAvailable(x.Key))
+            .ToDictionary(x => x.Key, x => x.Value);
+        var layout = _layout;
+
+        _randomising = true;
+        _picked = null;
+        try
+        {
+            var map = await Task.Run(() => MapGenerator.Generate(layout, available, Random.Shared));
+            // The number of players may have changed in the meantime
+            if (layout != _layout) return;
+
+            _tiles.Clear();
+            foreach (var (index, number) in map)
+                _tiles[index] = number;
+            Refresh();
+        }
+        catch (InvalidOperationException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+        finally
+        {
+            _randomising = false;
+        }
+    }
+
+    private void Clear()
+    {
+        _tiles.Clear();
+        _picked = null;
+        Refresh();
+    }
+
+    private void StartDrag(string? number, int? from)
+    {
+        _dragged = number == null ? null : new Picked(number, from);
+        _picked = null;
+    }
+
+    private void Drop(MapSlot slot)
+    {
+        if (_dragged != null)
+            Place(_dragged, slot);
+        _dragged = null;
+    }
+
+    private void DropOnPalette()
+    {
+        if (_dragged?.From is { } from)
+            Remove(from);
+        _dragged = null;
+    }
+
+    private void Pick(string number)
+    {
+        _picked = _picked?.Number == number ? null : new Picked(number, null);
+    }
+
+    private void Click(MapSlot slot)
+    {
+        if (slot.Kind != MapSlotKind.Open) return;
+
+        if (_picked == null)
+            _picked = _tiles.TryGetValue(slot.Index, out var number) ? new Picked(number, slot.Index) : null;
+        else
+        {
+            Place(_picked, slot);
+            _picked = null;
+        }
+    }
+
+    /// <summary>
+    /// Puts a tile somewhere. A tile already there changes places with it if it came from the map,
+    /// and otherwise goes back to the list.
+    /// </summary>
+    private void Place(Picked tile, MapSlot slot)
+    {
+        if (slot.Kind != MapSlotKind.Open || tile.From == slot.Index) return;
+
+        if (tile.From is { } from)
+        {
+            if (_tiles.TryGetValue(slot.Index, out var there))
+                _tiles[from] = there;
+            else
+                _tiles.Remove(from);
+        }
+
+        _tiles[slot.Index] = tile.Number;
+        Refresh();
+    }
+
+    private void Remove(int index)
+    {
+        _tiles.Remove(index);
+        _picked = null;
+        Refresh();
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_name) || _tiles.Count == 0)
+        {
+            Snackbar.Add("A map needs a name and at least one tile", Severity.Error);
+            return;
+        }
+
+        _saving = true;
+        await Snackbar.TryAsync(async () =>
+        {
+            if (_saved == null)
+            {
+                _saved = await MapClient.CreateAsync(new API.Data.Post.Map
+                {
+                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText
+                });
+                // Already showing it, so there is nothing to load
+                _shown = _saved.Identifier;
+                NavigationManager.NavigateTo($"maps/{_saved.Identifier}");
+            }
+            else
+            {
+                _saved = await MapClient.UpdateAsync(new Map
+                {
+                    Identifier = _saved.Identifier,
+                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText
+                });
+            }
+
+            Snackbar.Add("Saved", Severity.Success);
+        }, "Could not save the map");
+        _saving = false;
+    }
+
+    private async Task Delete()
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {_saved?.Name}?", "Yes", "No");
+        if (delete != true || _saved == null)
+            return;
+
+        if (await Snackbar.TryAsync(() => MapClient.DeleteAsync(_saved.Identifier), "Could not delete the map"))
+            NavigationManager.NavigateTo("maps");
+    }
+
+    private static (double X, double Y) GetCorner(MapSlot slot)
+    {
+        return (slot.R * 0.75 * TileImage.Width, -(slot.Q + slot.R / 2.0) * TileImage.Height);
+    }
+
+    private string SlotStyle(MapSlot slot)
+    {
+        var (x, y) = GetCorner(slot);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"left: {(x - _left) / _width * 100:F4}%; top: {(y - _top) / _height * 100:F4}%; width: {TileImage.Width / _width * 100:F4}%; height: {TileImage.Height / _height * 100:F4}%");
+    }
+
+    private string SlotClass(MapSlot slot, string? number)
+    {
+        var picked = _picked?.From == slot.Index ? " map-picked" : null;
+        var home = slot.Kind == MapSlotKind.Home ? " map-board-home" : null;
+        var open = slot.Kind == MapSlotKind.Open ? " map-board-open" : null;
+        return $"map-board-slot{open}{home}{picked}";
+    }
+
+    private int HomeNumber(MapSlot slot)
+    {
+        return _layout.Slots.Count(x => x.Kind == MapSlotKind.Home && x.Index <= slot.Index);
+    }
+
+    private string SlotTitle(MapSlot slot, string? number)
+    {
+        if (slot.Kind == MapSlotKind.Home) return $"Home of player {HomeNumber(slot)}";
+        return number == null ? "Empty" : Describe(number);
+    }
+
+    private string Describe(string number)
+    {
+        return _details.GetValueOrDefault(number) is { } details
+            ? $"Tile {number}: {TileDetailsHelper.Summarise(details)}"
+            : $"Tile {number}";
+    }
+
+    private static string Format(double value)
+    {
+        return value.ToString("0.##", CultureInfo.CurrentCulture);
+    }
+}

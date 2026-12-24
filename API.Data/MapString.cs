@@ -83,7 +83,7 @@ public static partial class MapString
     /// <summary>
     /// The centre, then each ring around it, clockwise from the top
     /// </summary>
-    private static IEnumerable<(int Q, int R)> Positions()
+    internal static IEnumerable<(int Q, int R)> Positions()
     {
         yield return (0, 0);
 

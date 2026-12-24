@@ -111,6 +111,36 @@ public static class EntityMapper
     }
     #endregion
 
+    #region Map
+    public static DTM.Map ToTransfer(this DBM.Map entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name,
+        Description = entity.Description,
+        PlayerCount = entity.PlayerCount,
+        Tiles = entity.Tiles,
+        ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList()
+    };
+
+    /// <remarks>The expansions must be worked out and set by the caller</remarks>
+    public static DBM.Map ToEntity(this DTPost.Map model) => new()
+    {
+        Name = model.Name,
+        Description = model.Description,
+        PlayerCount = model.PlayerCount,
+        Tiles = model.Tiles
+    };
+
+    /// <remarks>The expansions must be worked out and set by the caller</remarks>
+    public static void ApplyTo(this DTM.Map model, DBM.Map entity)
+    {
+        entity.Name = model.Name;
+        entity.Description = model.Description;
+        entity.PlayerCount = model.PlayerCount;
+        entity.Tiles = model.Tiles;
+    }
+    #endregion
+
     #region DraftPlan
     public static DTM.DraftPlan ToTransfer(this DBM.DraftPlan entity) => new()
     {
