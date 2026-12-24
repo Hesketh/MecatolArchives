@@ -323,10 +323,10 @@
                || expansions.Any(_selected.Contains);
     }
 
-    // Those with tiles, including hidden ones, as their home systems may be wanted on a map. Any already chosen are
-    // also listed, so that they can be taken off.
+    // Only those with tiles, other than any already chosen so that they can be taken off
     private IEnumerable<Expansion> ListedExpansions => _expansions.Where(x =>
-        _selected.Contains(x.Identifier) || _tileExpansions.Values.Any(y => y.Contains(x.Identifier)));
+        _selected.Contains(x.Identifier)
+        || !x.Hidden && _tileExpansions.Values.Any(y => y.Contains(x.Identifier)));
 
     /// <returns>Whether a tile goes in a home position</returns>
     private bool IsHome(string number)
