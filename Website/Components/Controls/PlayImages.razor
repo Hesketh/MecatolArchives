@@ -13,8 +13,6 @@
         <InputFile id="play-images" accept="image/png,image/webp,image/jpeg" multiple style="display: none" OnChange="Upload"/>
     </MudCardHeader>
     <MudCardContent>
-        <MudText Typo="Typo.body2" Class="px-4 pb-2">Only admins can see these.</MudText>
-
         @if (_uploading)
         {
             <MudProgressLinear Indeterminate="true"/>
