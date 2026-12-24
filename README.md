@@ -19,4 +19,8 @@ The API needs to know which database to use. The database is created and kept up
 
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 
+Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) or Tabletop Simulator, are drawn on the page of a game. The pictures of the tiles are also kept in the database and none come with the site. Admins add them under Data > Tiles, as PNG or WebP images of up to 1 MB, at least 364 pixels wide and 1.05 to 1.17 times as wide as they are high, named after their tile number.
+
+Each faction can be given the tile of its home system under Data > Factions. Where that tile is on the map of a game, the player of the faction is shown on it.
+
 Logging in uses Microsoft Entra ID. See [docs/authentication.md](docs/authentication.md) for how to set up the app registrations, run the site locally and configure other environments.

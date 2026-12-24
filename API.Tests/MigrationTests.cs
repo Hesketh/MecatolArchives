@@ -89,7 +89,9 @@ public sealed class MigrationTests
 
             var unknown = new Person { Name = MecatolArchivesDbContext.UnknownName };
             var known = new Person { Name = "Ada" };
-            var faction = await db.Factions.FirstAsync(cancel);
+            // Only the identifier is read, as later columns are not there yet
+            var faction = new Faction { Identifier = await db.Factions.Select(x => x.Identifier).FirstAsync(cancel) };
+            db.Attach(faction);
             var colour = await db.Colours.FirstAsync(cancel);
             db.Plays.Add(new Play
             {

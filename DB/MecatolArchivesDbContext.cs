@@ -20,6 +20,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
+    public DbSet<Tile> Tiles { get; set; } = null!;
     public DbSet<Variant> Variants { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -33,6 +34,15 @@ public sealed class MecatolArchivesDbContext : DbContext
                 .HasForeignKey<FactionIcon>(x => x.FactionIdentifier)
                 .OnDelete(DeleteBehavior.Cascade);
             icon.Property(x => x.ContentType).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<Faction>().Property(x => x.HomeTile).HasMaxLength(32);
+
+        modelBuilder.Entity<Tile>(tile =>
+        {
+            tile.HasKey(x => x.Number);
+            tile.Property(x => x.Number).HasMaxLength(32);
+            tile.Property(x => x.ContentType).HasMaxLength(50);
         });
 
         SeedExpansions(modelBuilder);

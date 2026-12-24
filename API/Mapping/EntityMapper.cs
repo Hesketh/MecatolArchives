@@ -1,3 +1,5 @@
+using TileNumber = Hesketh.MecatolArchives.API.Data.TileNumber;
+
 namespace Hesketh.MecatolArchives.API.Mapping;
 
 /// <summary>
@@ -106,6 +108,7 @@ public static class EntityMapper
         Identifier = entity.Identifier,
         Name = entity.Name,
         Link = entity.Link,
+        HomeTile = entity.HomeTile,
         HideFromStatistics = entity.HideFromStatistics
     };
 
@@ -113,6 +116,7 @@ public static class EntityMapper
     {
         Name = model.Name,
         Link = model.Link,
+        HomeTile = TileNumber.Normalise(model.HomeTile),
         HideFromStatistics = model.HideFromStatistics
     };
 
@@ -120,6 +124,7 @@ public static class EntityMapper
     {
         entity.Name = model.Name;
         entity.Link = model.Link;
+        entity.HomeTile = TileNumber.Normalise(model.HomeTile);
         entity.HideFromStatistics = model.HideFromStatistics;
     }
     #endregion

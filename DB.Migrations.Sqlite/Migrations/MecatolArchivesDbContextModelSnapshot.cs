@@ -200,6 +200,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<bool>("HideFromStatistics")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("HomeTile")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Link")
                         .HasColumnType("TEXT");
 
@@ -523,6 +527,26 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.HasIndex("PlayIdentifier");
 
                     b.ToTable("Players");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Tile", b =>
+                {
+                    b.Property<string>("Number")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Number");
+
+                    b.ToTable("Tiles");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Variant", b =>

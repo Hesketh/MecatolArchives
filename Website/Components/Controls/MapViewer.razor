@@ -1,0 +1,110 @@
+@using System.Globalization
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject TileClient TileClient
+
+@if (_invalid)
+{
+    <MudText Color="Color.Warning">Invalid map string</MudText>
+}
+else if (_tiles.Count > 0)
+{
+    <div class="map-viewer" style="@_mapStyle" role="group" aria-label="Map of the game">
+        @foreach (var tile in _tiles)
+        {
+            <div class="map-tile" style="@GetStyle(tile)" title="@GetTitle(tile)">
+                @if (tile.Number != null && _images.Contains(tile.Number))
+                {
+                    <img src="@TileImageHelper.GetTileImage(tile.Number)" alt=""
+                         style="@($"transform: rotate({tile.Rotation * 60}deg)")"/>
+                }
+                else
+                {
+                    <div class="map-tile-placeholder @(tile.Number == null ? "map-tile-home" : null)">
+                        <span>@(tile.Number ?? "Home")</span>
+                    </div>
+                }
+
+                @if (GetResidents(tile) is { Count: > 0 } residents)
+                {
+                    <div class="map-tile-players">
+                        @foreach (var player in residents)
+                        {
+                            <div title="@($"{player.Person.Name}, {player.Faction.Name}")">
+                                <MudAvatar Class="map-avatar" Style="@ColourStyleHelper.GetBackgroundStyle(player.Colour.Hex)">@player.Person.Initials</MudAvatar>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_missing.Count > 0)
+    {
+        <MudText Typo="Typo.caption">There are no images for these tiles: @string.Join(", ", _missing)</MudText>
+    }
+}
+
+@code
+{
+    [Parameter] public string? Map { get; set; }
+
+    /// <summary>
+    /// Shown on the home systems of their factions
+    /// </summary>
+    [Parameter] public IEnumerable<Player> Players { get; set; } = [];
+
+    private IReadOnlyList<MapTile> _tiles = [];
+    private bool _invalid;
+    private HashSet<string> _images = [];
+    private List<string> _missing = [];
+    private string _mapStyle = string.Empty;
+
+    // The edges of the map, in the pixels of a tile
+    private double _left, _top, _width, _height;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var tiles = MapString.Parse(Map);
+        _invalid = tiles == null;
+        _tiles = tiles ?? [];
+        if (_tiles.Count == 0) return;
+
+        _images = (await TileClient.GetAsync()).ToHashSet();
+        _missing = _tiles.Select(x => x.Number).OfType<string>().Where(x => !_images.Contains(x)).Distinct().ToList();
+
+        _left = _tiles.Min(x => GetCorner(x).X);
+        _top = _tiles.Min(x => GetCorner(x).Y);
+        _width = _tiles.Max(x => GetCorner(x).X) - _left + TileImage.Width;
+        _height = _tiles.Max(x => GetCorner(x).Y) - _top + TileImage.Height;
+        _mapStyle = string.Create(CultureInfo.InvariantCulture, $"aspect-ratio: {_width} / {_height}");
+    }
+
+    /// <summary>
+    /// Where the top left of a tile goes, as the hexagons have flat tops and so are in columns
+    /// </summary>
+    private static (double X, double Y) GetCorner(MapTile tile)
+    {
+        return (tile.R * 0.75 * TileImage.Width, -(tile.Q + tile.R / 2.0) * TileImage.Height);
+    }
+
+    private string GetStyle(MapTile tile)
+    {
+        var (x, y) = GetCorner(tile);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"left: {(x - _left) / _width:P4}; top: {(y - _top) / _height:P4}; width: {TileImage.Width / _width:P4}; height: {TileImage.Height / _height:P4}")
+            .Replace(" %", "%");
+    }
+
+    private List<Player> GetResidents(MapTile tile)
+    {
+        return tile.Number == null ? [] : Players.Where(x => x.Faction.HomeTile == tile.Number).ToList();
+    }
+
+    private static string GetTitle(MapTile tile)
+    {
+        return tile.Number == null ? "Home system" : $"Tile {tile.Number}";
+    }
+}

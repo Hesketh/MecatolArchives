@@ -4,6 +4,7 @@
 @using Hesketh.MecatolArchives.API.Client.Auth
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject FactionClient FactionClient
+@inject TileClient TileClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -21,6 +22,7 @@
         {
             <col style="width: 50px;"/>
         }
+        <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
@@ -65,6 +67,31 @@
             </EditTemplate>
         </TemplateColumn>
         <PropertyColumn Property="x => x.Link" Required="false"/>
+        <TemplateColumn Title="Home Tile" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.HomeTile is { } number)
+                {
+                    <div class="d-flex align-center">
+                        @if (_tiles.Contains(number))
+                        {
+                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" class="mr-2"/>
+                        }
+                        <MudText>@number</MudText>
+                    </div>
+                }
+            </CellTemplate>
+            <EditTemplate>
+                <MudAutocomplete T="string" @bind-Value="@context.Item.HomeTile" Label="Home tile" SearchFunc="SearchTiles"
+                                 Clearable="true" MaxItems="50" HelperText="Type a tile number">
+                    <ItemTemplate Context="number">
+                        <div class="d-flex align-center">
+                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" class="mr-2"/>
+                            <MudText>@number</MudText>
+                        </div>
+                    </ItemTemplate>
+                </MudAutocomplete>
+            </EditTemplate>
+        </TemplateColumn>
         <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
             <CellTemplate>
                 <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
@@ -78,6 +105,7 @@
 {
     private MudDataGrid<Faction> _dataGrid = null!;
     private List<Faction> _factions = new();
+    private List<string> _tiles = [];
 
     private const int MaxIconBytes = 1024 * 1024;
 
@@ -97,6 +125,17 @@
     private async Task Load()
     {
         _factions = new List<Faction>(await FactionClient.GetAsync());
+        _tiles = (await TileClient.GetAsync())
+            .OrderBy(x => int.TryParse(x, out var value) ? value : int.MaxValue)
+            .ThenBy(x => x, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private Task<IEnumerable<string>> SearchTiles(string? value)
+    {
+        return Task.FromResult(string.IsNullOrEmpty(value)
+            ? _tiles.AsEnumerable()
+            : _tiles.Where(x => x.StartsWith(value, StringComparison.OrdinalIgnoreCase)));
     }
 
     private Task Refresh()
@@ -168,6 +207,7 @@
                 {
                     Name = faction.Name,
                     Link = faction.Link,
+                    HomeTile = faction.HomeTile,
                     HideFromStatistics = faction.HideFromStatistics
                 });
                 identifier = created.Identifier;

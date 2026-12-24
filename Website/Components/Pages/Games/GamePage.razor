@@ -3,7 +3,11 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
+@using Hesketh.MecatolArchives.Website.Helpers
 @inject PlayClient PlayClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>@_title</PageTitle>
 
@@ -20,6 +24,11 @@ else
     <MudCard Style="margin-bottom: 16px">
         <MudCardHeader>
             <MudText Typo="Typo.h4" Style="margin: 16px">@_title</MudText>
+            <MudSpacer />
+            @if (Authenticated)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="Edit game" OnClick="EditGameButtonClicked" />
+            }
         </MudCardHeader>
         <MudCardContent>
             <PlayLeaderboard Play="@_play" ShowDraftOrder="true" />
@@ -59,6 +68,8 @@ else
                 @if (!string.IsNullOrWhiteSpace(_play.Map))
                 {
                     <MudItem xs="12">
+                        <MudText Typo="Typo.subtitle2">Map</MudText>
+                        <MapViewer Map="@_play.Map" Players="@_play.Players" />
                         <MudText Typo="Typo.subtitle2">Map String</MudText>
                         <MudText Style="overflow-wrap: anywhere">@_play.Map</MudText>
                     </MudItem>
@@ -72,11 +83,31 @@ else
 {
     [Parameter] public Guid PlayIdentifier { get; set; }
 
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
     private Play? _play;
     private bool _notFound;
     private string _title = "Game";
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync()
+    {
+        return Load();
+    }
+
+    private async Task EditGameButtonClicked()
+    {
+        var parameters = new DialogParameters<EditPlayDialog> { { x => x.ExistingPlay, _play } };
+        var res = await DialogService.ShowAsync<EditPlayDialog>("Edit Play", parameters, new DialogOptions
+        {
+            FullScreen = true,
+            CloseButton = true,
+        });
+        await res.Result;
+
+        await Snackbar.TryAsync(Load, "Could not refresh the game");
+    }
+
+    private async Task Load()
     {
         try
         {

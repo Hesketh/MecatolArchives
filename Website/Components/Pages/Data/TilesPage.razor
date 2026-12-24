@@ -1,0 +1,132 @@
+@page "/data/tiles"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject TileClient TileClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Tiles</PageTitle>
+
+<MudPaper Class="pa-4">
+    <div class="d-flex align-center">
+        <MudText Typo="Typo.h6">TILES</MudText>
+        <MudSpacer/>
+        @if (Authenticated)
+        {
+            <MudButton HtmlTag="label" for="tile-images" Variant="MudBlazor.Variant.Outlined" Disabled="_uploading">Upload tiles</MudButton>
+            <InputFile id="tile-images" accept="image/png,image/webp" multiple style="display: none" OnChange="Upload"/>
+        }
+    </div>
+    <MudText Typo="Typo.body2" Class="my-2">
+        Each image is a flat topped hexagon, ideally @(TileImage.Width) by @(TileImage.Height) pixels or larger, and named after its tile number, such as 18.png,
+        83A.webp or ST_18.webp. Uploading a tile again replaces it.
+    </MudText>
+
+    @if (_uploading)
+    {
+        <MudProgressLinear Indeterminate="true"/>
+    }
+
+    <div class="d-flex flex-wrap">
+        @foreach (var number in _numbers)
+        {
+            <div class="d-flex flex-column align-center ma-2">
+                <img src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy"/>
+                <div class="d-flex align-center">
+                    <MudText>@number</MudText>
+                    @if (Authenticated)
+                    {
+                        <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete tile {number}")" OnClick="@(() => Delete(number))"/>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</MudPaper>
+
+@code
+{
+    private const int MaxImageBytes = 1024 * 1024;
+    private const int MaxFiles = 500;
+
+    private List<string> _numbers = [];
+    private bool _uploading;
+
+    // Added to the address of the images, as they are otherwise not loaded again until the page is
+    private int _version;
+
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        // Numbered tiles in order of their number, followed by any with other names
+        _numbers = (await TileClient.GetAsync())
+            .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
+            .ThenBy(x => x, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private async Task Upload(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount > MaxFiles)
+        {
+            Snackbar.Add($"No more than {MaxFiles} tiles can be uploaded at once", Severity.Error);
+            return;
+        }
+
+        _uploading = true;
+        var uploaded = 0;
+        var failed = new List<string>();
+        foreach (var file in args.GetMultipleFiles(MaxFiles))
+        {
+            var number = Path.GetFileNameWithoutExtension(file.Name);
+            if (number.StartsWith("ST_", StringComparison.OrdinalIgnoreCase))
+                number = number[3..];
+
+            try
+            {
+                if (TileNumber.Normalise(number) == null || file.Size > MaxImageBytes)
+                {
+                    failed.Add(file.Name);
+                    continue;
+                }
+
+                await using var stream = file.OpenReadStream(MaxImageBytes);
+                using var content = new MemoryStream();
+                await stream.CopyToAsync(content);
+                await TileClient.UpdateImageAsync(number, content.ToArray());
+                uploaded++;
+            }
+            catch (Exception exception) when (exception is ApiException or HttpRequestException or IOException)
+            {
+                failed.Add(file.Name);
+            }
+        }
+
+        _uploading = false;
+        _version++;
+
+        if (uploaded > 0)
+            Snackbar.Add($"Uploaded {uploaded} {(uploaded == 1 ? "tile" : "tiles")}", Severity.Success);
+        if (failed.Count > 0)
+            Snackbar.Add($"Could not upload {string.Join(", ", failed)}", Severity.Error);
+
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(string number)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete tile {number}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => TileClient.DeleteImageAsync(number), $"Could not delete tile {number}");
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+}

@@ -272,3 +272,53 @@
         display: none;
     }
 }
+
+.map-viewer {
+    position: relative;
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    container-type: inline-size;
+}
+
+.map-tile {
+    position: absolute;
+}
+
+.map-tile img, .map-tile-placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.map-tile-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5cqw;
+    background: var(--mud-palette-lines-inputs);
+    clip-path: polygon(25% 1%, 75% 1%, 99% 50%, 75% 99%, 25% 99%, 1% 50%);
+}
+
+.map-tile-home {
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+}
+
+.map-tile-players {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5cqw;
+}
+
+.map-tile-players .map-avatar {
+    width: 7cqw;
+    height: 7cqw;
+    font-size: 2.8cqw;
+    border: 2px solid white;
+    box-shadow: 0 0 6px black;
+    text-shadow: 0 0 3px black;
+}
