@@ -17,7 +17,7 @@ public sealed class GalacticEventTests(SqliteApiFactory factory) : ApiTest(facto
     {
         var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Expansion" });
         var galacticEvent = await Events.CreateAsync(new Post.GalacticEvent
-            { Name = "Event", ExpansionIdentifier = expansion.Identifier });
+            { Name = "Event", ExpansionIdentifiers = [expansion.Identifier] });
         return (expansion, galacticEvent);
     }
 
@@ -30,12 +30,26 @@ public sealed class GalacticEventTests(SqliteApiFactory factory) : ApiTest(facto
         Assert.Null(created.Description);
         created.Name = "Changed";
         created.Description = "What it does";
-        created.ExpansionIdentifier = other.Identifier;
+        created.ExpansionIdentifiers = [other.Identifier];
         await Events.UpdateAsync(created);
         Assert.Equivalent(created, await Events.GetAsync(created.Identifier), strict: true);
 
         await Events.DeleteAsync(created.Identifier);
         await AssertFails(HttpStatusCode.NotFound, null, () => Events.GetAsync(created.Identifier));
+    }
+
+    [Fact]
+    public async Task An_event_can_come_with_more_than_one_expansion()
+    {
+        var (expansion, created) = await CreateEvent();
+        var other = await Expansions.CreateAsync(new Post.Expansion { Name = "Other" });
+
+        created.ExpansionIdentifiers = [expansion.Identifier, other.Identifier];
+        await Events.UpdateAsync(created);
+        Assert.Equivalent(created, await Events.GetAsync(created.Identifier), strict: true);
+
+        await AssertFails(HttpStatusCode.Conflict, "It has galactic events",
+            () => Expansions.DeleteAsync(other.Identifier));
     }
 
     [Fact]

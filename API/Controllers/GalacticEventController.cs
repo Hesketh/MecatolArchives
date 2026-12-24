@@ -6,6 +6,7 @@ using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Expansion = Hesketh.MecatolArchives.DB.Models.Expansion;
 
 namespace Hesketh.MecatolArchives.API.Controllers;
 
@@ -41,19 +42,31 @@ public sealed class GalacticEventController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Data.GalacticEvent>> Post(Data.Post.GalacticEvent model)
     {
-        if (!await ExpansionExists(model.ExpansionIdentifier))
-            return NotFound("Expansion could not be located");
+        var expansions = await FindExpansions(model.ExpansionIdentifiers);
+        if (expansions == null) return NotFound("Expansion could not be located");
 
-        return await _crud.PostAsync(model);
+        var entity = model.ToEntity();
+        entity.Expansions = expansions;
+        _db.GalacticEvents.Add(entity);
+        await _db.SaveChangesAsync();
+
+        return Ok(entity.ToTransfer());
     }
 
     [HttpPut]
     public async Task<ActionResult<Data.GalacticEvent>> Put(Data.GalacticEvent model)
     {
-        if (!await ExpansionExists(model.ExpansionIdentifier))
-            return NotFound("Expansion could not be located");
+        var entity = await _db.GalacticEvents.FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
+        if (entity == null) return NotFound();
 
-        return await _crud.PutAsync(model);
+        var expansions = await FindExpansions(model.ExpansionIdentifiers);
+        if (expansions == null) return NotFound("Expansion could not be located");
+
+        model.ApplyTo(entity);
+        entity.Expansions = expansions;
+        await _db.SaveChangesAsync();
+
+        return Ok(entity.ToTransfer());
     }
 
     [HttpDelete("{identifier}")]
@@ -63,8 +76,11 @@ public sealed class GalacticEventController : ControllerBase
             play => play.GalacticEvents.Any(x => x.Identifier == identifier));
     }
 
-    private Task<bool> ExpansionExists(Guid identifier)
+    /// <returns>Null if there are none, or any of them do not exist</returns>
+    private async Task<List<Expansion>?> FindExpansions(ICollection<Guid> identifiers)
     {
-        return _db.Expansions.AnyAsync(x => x.Identifier == identifier);
+        var wanted = identifiers.Distinct().ToList();
+        var found = await _db.Expansions.Where(x => wanted.Contains(x.Identifier)).ToListAsync();
+        return wanted.Count > 0 && found.Count == wanted.Count ? found : null;
     }
 }

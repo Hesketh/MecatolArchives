@@ -397,7 +397,7 @@
 
     private bool IsInPlay(GalacticEvent galacticEvent)
     {
-        return _play.Expansions.Any(x => x.Identifier == galacticEvent.ExpansionIdentifier);
+        return _play.Expansions.Any(x => galacticEvent.ExpansionIdentifiers.Contains(x.Identifier));
     }
 
     /// <returns>Each tile on the map that is in none of the chosen expansions, with those that it is in</returns>

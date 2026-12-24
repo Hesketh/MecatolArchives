@@ -11,9 +11,9 @@ public sealed class GalacticEvent : IEntity
     public string? Description { get; set; }
 
     /// <summary>
-    /// The expansion that the event comes with
+    /// The expansions that the event comes with, of which there is at least one
     /// </summary>
-    public Guid ExpansionIdentifier { get; set; }
+    public ICollection<Guid> ExpansionIdentifiers { get; set; } = [];
 
     public Guid Identifier { get; set; }
 }

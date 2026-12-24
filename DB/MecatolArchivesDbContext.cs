@@ -62,10 +62,8 @@ public sealed class MecatolArchivesDbContext : DbContext
 
         modelBuilder.Entity<GalacticEvent>().Property(x => x.Description).HasMaxLength(2000);
 
-        // An expansion can't be deleted out from under its events
-        modelBuilder.Entity<GalacticEvent>().HasOne(x => x.Expansion).WithMany(x => x.GalacticEvents)
-            .HasForeignKey(x => x.ExpansionIdentifier)
-            .OnDelete(DeleteBehavior.Restrict);
+        // Wanted wherever an event is, including as part of a game
+        modelBuilder.Entity<GalacticEvent>().Navigation(x => x.Expansions).AutoInclude();
 
         modelBuilder.Entity<PlayImage>(image =>
         {

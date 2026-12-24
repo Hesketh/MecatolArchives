@@ -123,6 +123,45 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Galactic_events_keep_their_expansion()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("GalacticEventDescription", cancel);
+
+            var expansion = await AddExpansion(db, "Existing");
+            await db.SaveChangesAsync(cancel);
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO GalacticEvents (Identifier, Name, ExpansionIdentifier) VALUES ({Guid.NewGuid()}, 'Event', {expansion.Identifier})",
+                cancel);
+        }
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.Database.MigrateAsync(cancel);
+            await AssertLinked();
+
+            // The expansion is kept by going back, and by then updating again
+            await db.GetService<IMigrator>().MigrateAsync("GalacticEventDescription", cancel);
+            await db.Database.MigrateAsync(cancel);
+            await AssertLinked();
+        }
+
+        async Task AssertLinked()
+        {
+            await using var db = new MecatolArchivesDbContext(options);
+            var galacticEvent = await db.GalacticEvents.SingleAsync(cancel);
+            Assert.Equal("Existing", Assert.Single(galacticEvent.Expansions).Name);
+        }
+    }
+
+    [Fact]
     public async Task Factions_from_expansions_are_linked_to_them()
     {
         var cancel = TestContext.Current.CancellationToken;

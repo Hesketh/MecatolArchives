@@ -93,21 +93,21 @@ public static class EntityMapper
         Identifier = entity.Identifier,
         Name = entity.Name,
         Description = entity.Description,
-        ExpansionIdentifier = entity.ExpansionIdentifier
+        ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList()
     };
 
+    /// <remarks>The expansions must be looked up and set by the caller</remarks>
     public static DBM.GalacticEvent ToEntity(this DTPost.GalacticEvent model) => new()
     {
         Name = model.Name,
-        Description = model.Description,
-        ExpansionIdentifier = model.ExpansionIdentifier
+        Description = model.Description
     };
 
+    /// <remarks>The expansions must be looked up and set by the caller</remarks>
     public static void ApplyTo(this DTM.GalacticEvent model, DBM.GalacticEvent entity)
     {
         entity.Name = model.Name;
         entity.Description = model.Description;
-        entity.ExpansionIdentifier = model.ExpansionIdentifier;
     }
     #endregion
 

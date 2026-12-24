@@ -12,8 +12,7 @@ public class GalacticEvent : IEntity, INamed
     public string Name { get; set; } = null!;
     public string? Description { get; set; }
 
-    public Guid ExpansionIdentifier { get; set; }
-    public virtual Expansion Expansion { get; set; } = null!;
+    public virtual ICollection<Expansion> Expansions { get; set; } = null!;
 
     public virtual ICollection<Play> Plays { get; set; } = null!;
 }

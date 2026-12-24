@@ -42,13 +42,16 @@
                 <MudTextField T="string?" @bind-Value="context.Item.Description" Label="Description" Lines="4" MaxLength="2000" Counter="2000"/>
             </EditTemplate>
         </TemplateColumn>
-        <TemplateColumn Title="Expansion" Sortable="false">
+        <TemplateColumn Title="Expansions" Sortable="false">
             <CellTemplate>
-                @NameExpansion(context.Item.ExpansionIdentifier)
+                @NameExpansions(context.Item.ExpansionIdentifiers)
             </CellTemplate>
             <EditTemplate>
-                <MudSelect T="Guid" Label="Expansion" @bind-Value="context.Item.ExpansionIdentifier" ToStringFunc="NameExpansion">
-                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || x.Identifier == context.Item.ExpansionIdentifier))
+                <MudSelect T="Guid" MultiSelection="true" Label="Expansions"
+                           SelectedValues="context.Item.ExpansionIdentifiers"
+                           SelectedValuesChanged="@(values => context.Item.ExpansionIdentifiers = values.ToList())"
+                           ToStringFunc="NameExpansion">
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || context.Item.ExpansionIdentifiers.Contains(x.Identifier)))
                     {
                         <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
                     }
@@ -83,9 +86,14 @@
         _events = (await GalacticEventClient.GetAsync()).ToList();
     }
 
+    private string NameExpansions(ICollection<Guid> identifiers)
+    {
+        return string.Join(", ", _expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name));
+    }
+
     private string NameExpansion(Guid identifier)
     {
-        return _expansions.FirstOrDefault(x => x.Identifier == identifier)?.Name ?? string.Empty;
+        return NameExpansions([identifier]);
     }
 
     private Task Refresh()
@@ -111,7 +119,7 @@
 
     private async Task CommitItemChanges(GalacticEvent galacticEvent)
     {
-        if (galacticEvent.ExpansionIdentifier == Guid.Empty)
+        if (galacticEvent.ExpansionIdentifiers.Count == 0)
         {
             Snackbar.Add("A galactic event needs an expansion", Severity.Error);
             await Refresh();
@@ -130,7 +138,7 @@
                 {
                     Name = galacticEvent.Name,
                     Description = galacticEvent.Description,
-                    ExpansionIdentifier = galacticEvent.ExpansionIdentifier
+                    ExpansionIdentifiers = galacticEvent.ExpansionIdentifiers
                 });
             }
         }, $"Could not save {galacticEvent.Name}");
