@@ -12,4 +12,6 @@ public class Expansion : IEntity, INamed
     public string Name { get; set; } = null!;
     
     public virtual ICollection<Play> Plays { get; set; } = null!;
+    public virtual ICollection<Faction> Factions { get; set; } = null!;
+    public virtual ICollection<Tile> Tiles { get; set; } = null!;
 }

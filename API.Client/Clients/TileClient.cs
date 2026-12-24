@@ -16,6 +16,20 @@ public sealed class TileClient : Client
         return await GetAllAsync<string>("tiles");
     }
 
+    /// <returns>The expansions of each tile that is not from the base game, by tile number</returns>
+    public async Task<IReadOnlyDictionary<string, ICollection<Guid>>> GetExpansionsAsync()
+    {
+        return await GetAsync<Dictionary<string, ICollection<Guid>>>("tiles/expansions");
+    }
+
+    /// <summary>
+    /// Replaces the expansions that a tile comes with
+    /// </summary>
+    public Task UpdateExpansionsAsync(string number, ICollection<Guid> identifiers)
+    {
+        return PutAsync($"tiles/{Uri.EscapeDataString(number)}/expansions", identifiers);
+    }
+
     /// <returns>Null if there is no image for the tile</returns>
     public async Task<TileImage?> GetImageAsync(string number, CancellationToken cancellationToken = default)
     {

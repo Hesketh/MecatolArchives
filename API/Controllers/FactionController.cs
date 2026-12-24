@@ -5,6 +5,7 @@ using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Expansion = Hesketh.MecatolArchives.DB.Models.Expansion;
 using Faction = Hesketh.MecatolArchives.DB.Models.Faction;
 using FactionIcon = Hesketh.MecatolArchives.DB.Models.FactionIcon;
 
@@ -44,13 +45,31 @@ public sealed class FactionController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Data.Faction>> Post(Data.Post.Faction model)
     {
-        return await _crud.PostAsync(model);
+        var expansions = await FindExpansions(model.ExpansionIdentifiers);
+        if (expansions == null) return NotFound("Expansions could not be located");
+
+        var entity = model.ToEntity();
+        entity.Expansions = expansions;
+        _db.Factions.Add(entity);
+        await _db.SaveChangesAsync();
+
+        return Ok(entity.ToTransfer());
     }
 
     [HttpPut]
     public async Task<ActionResult<Data.Faction>> Put(Data.Faction model)
     {
-        return await _crud.PutAsync(model);
+        var entity = await _db.Factions.FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
+        if (entity == null) return NotFound();
+
+        var expansions = await FindExpansions(model.ExpansionIdentifiers);
+        if (expansions == null) return NotFound("Expansions could not be located");
+
+        model.ApplyTo(entity);
+        entity.Expansions = expansions;
+        await _db.SaveChangesAsync();
+
+        return Ok(entity.ToTransfer());
     }
 
     [HttpGet("{identifier}/icon")]
@@ -96,5 +115,13 @@ public sealed class FactionController : ControllerBase
     {
         return await _crud.DeleteAsync(identifier,
             play => play.Players.Any(x => x.Faction.Identifier == identifier));
+    }
+
+    /// <returns>Null if any of them do not exist</returns>
+    private async Task<List<Expansion>?> FindExpansions(ICollection<Guid> identifiers)
+    {
+        var wanted = identifiers.Distinct().ToList();
+        var found = await _db.Expansions.Where(x => wanted.Contains(x.Identifier)).ToListAsync();
+        return found.Count == wanted.Count ? found : null;
     }
 }

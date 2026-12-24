@@ -63,6 +63,16 @@ public abstract class Client
         return content;
     }
 
+    protected async Task PutAsync<TPut>(string endpoint, TPut content)
+    {
+        using var requestMessage = new HttpRequestMessage(HttpMethod.Put, endpoint);
+        requestMessage.Headers.Authorization = await AuthHeaderProvider.GetHeaderAsync();
+        requestMessage.Content = JsonContent.Create(content);
+
+        using var response = await HttpClient.SendAsync(requestMessage);
+        await EnsureSuccessAsync(response);
+    }
+
     protected async Task DeleteAsync(string endpoint)
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Delete, endpoint);

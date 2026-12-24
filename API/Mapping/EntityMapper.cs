@@ -109,9 +109,11 @@ public static class EntityMapper
         Name = entity.Name,
         Link = entity.Link,
         HomeTile = entity.HomeTile,
-        HideFromStatistics = entity.HideFromStatistics
+        HideFromStatistics = entity.HideFromStatistics,
+        ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList()
     };
 
+    /// <remarks>The expansions must be looked up and set by the caller</remarks>
     public static DBM.Faction ToEntity(this DTPost.Faction model) => new()
     {
         Name = model.Name,
@@ -120,6 +122,7 @@ public static class EntityMapper
         HideFromStatistics = model.HideFromStatistics
     };
 
+    /// <remarks>The expansions must be looked up and set by the caller</remarks>
     public static void ApplyTo(this DTM.Faction model, DBM.Faction entity)
     {
         entity.Name = model.Name;

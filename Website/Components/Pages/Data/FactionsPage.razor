@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject FactionClient FactionClient
 @inject TileClient TileClient
+@inject ExpansionClient ExpansionClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -22,6 +23,7 @@
         {
             <col style="width: 50px;"/>
         }
+        <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
@@ -56,6 +58,22 @@
                     <MudButton HtmlTag="label" for="faction-icon" Class="ml-4" Variant="MudBlazor.Variant.Outlined">Choose icon</MudButton>
                     <InputFile id="faction-icon" accept="image/png,image/webp,image/jpeg" style="display: none" OnChange="ChooseIcon"/>
                 </div>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Expansions" Sortable="false">
+            <CellTemplate>
+                @NameExpansions(context.Item.ExpansionIdentifiers)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="Guid" MultiSelection="true" Label="Expansions" HelperText="Leave empty for the base game"
+                           SelectedValues="context.Item.ExpansionIdentifiers"
+                           SelectedValuesChanged="@(values => context.Item.ExpansionIdentifiers = values.ToList())"
+                           MultiSelectionTextFunc="@(_ => NameExpansions(context.Item.ExpansionIdentifiers))">
+                    @foreach (var expansion in _expansions)
+                    {
+                        <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
             </EditTemplate>
         </TemplateColumn>
         <TemplateColumn Title="Hide" Sortable="false">
@@ -106,6 +124,7 @@
     private MudDataGrid<Faction> _dataGrid = null!;
     private List<Faction> _factions = new();
     private List<string> _tiles = [];
+    private List<Expansion> _expansions = [];
 
     private const int MaxIconBytes = 1024 * 1024;
 
@@ -124,11 +143,17 @@
 
     private async Task Load()
     {
+        _expansions = (await ExpansionClient.GetAsync()).ToList();
         _factions = new List<Faction>(await FactionClient.GetAsync());
         _tiles = (await TileClient.GetAsync())
             .OrderBy(x => int.TryParse(x, out var value) ? value : int.MaxValue)
             .ThenBy(x => x, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private string NameExpansions(ICollection<Guid> identifiers)
+    {
+        return string.Join(", ", _expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name));
     }
 
     private Task<IEnumerable<string>> SearchTiles(string? value)
@@ -208,7 +233,8 @@
                     Name = faction.Name,
                     Link = faction.Link,
                     HomeTile = faction.HomeTile,
-                    HideFromStatistics = faction.HideFromStatistics
+                    HideFromStatistics = faction.HideFromStatistics,
+                    ExpansionIdentifiers = faction.ExpansionIdentifiers
                 });
                 identifier = created.Identifier;
             }

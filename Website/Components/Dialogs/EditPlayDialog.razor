@@ -1,4 +1,5 @@
 ﻿@using Hesketh.MecatolArchives.API.Client.Clients
+@using MapString = Hesketh.MecatolArchives.API.Data.MapString
 @using Hesketh.MecatolArchives.API.Data.Post
 @using Hesketh.MecatolArchives.Website.Helpers
 @using Variant = Hesketh.MecatolArchives.API.Data.Variant
@@ -17,6 +18,7 @@
 @inject FactionClient FactionClient
 @inject PersonClient PersonClient
 @inject ExpansionClient ExpansionClient
+@inject TileClient TileClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -86,6 +88,12 @@
 
                     <MudItem xs="12">
                         <MudTextField T="string?" @bind-Value="_play.Map" Label="Map String" />
+                        @if (TilesNeedingExpansions() is { Count: > 0 } needed)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                                The map has tiles from expansions that are not chosen: @string.Join(", ", needed)
+                            </MudAlert>
+                        }
                     </MudItem>
 
                     <MudItem xs="12">
@@ -128,8 +136,10 @@
                                     </MudSelect>
                                 </MudTd>
                                 <MudTd>
-                                    <MudSelect T="Faction" Label="Faction" @bind-Value="playerContext.Faction" ToStringFunc="ToStringFunc">
-                                        @foreach (var faction in Factions)
+                                    <MudSelect T="Faction" Label="Faction" @bind-Value="playerContext.Faction" ToStringFunc="ToStringFunc"
+                                               HelperText="@(IsInPlay(playerContext.Faction) ? null : "Needs another expansion")">
+                                        @* The one already chosen stays listed, so that changing the expansions does not lose it *@
+                                        @foreach (var faction in Factions.Where(x => IsInPlay(x) || x.Identifier == playerContext.Faction?.Identifier))
                                         {
                                             <MudSelectItem T="Faction" Value="@faction">
                                                 <div class="d-flex align-center">
@@ -185,6 +195,7 @@
     private ICollection<Person> People { get; set; } = new List<Person>();
     private ICollection<Faction> Factions { get; set; } = new List<Faction>();
     private ICollection<Colour> Colours { get; set; } = new List<Colour>();
+    private IReadOnlyDictionary<string, ICollection<Guid>> TileExpansions { get; set; } = new Dictionary<string, ICollection<Guid>>();
 
     private void SetPlayModelFromTransfer(Play play)
     {
@@ -232,7 +243,8 @@
         var factions = FactionClient.GetAsync();
         var people = PersonClient.GetAsync();
         var colours = ColourClient.GetAsync();
-        await Task.WhenAll(variants, houseRules, draftPlans, expansions, factions, people, colours);
+        var tileExpansions = TileClient.GetExpansionsAsync();
+        await Task.WhenAll(variants, houseRules, draftPlans, expansions, factions, people, colours, tileExpansions);
 
         Variants = new List<Variant>(await variants);
         HouseRules = new List<HouseRule>(await houseRules);
@@ -241,6 +253,7 @@
         Factions = new List<Faction>(await factions);
         People = new List<Person>(await people);
         Colours = new List<Colour>(await colours);
+        TileExpansions = await tileExpansions;
 
         // Only done once, as the parameters are set again whenever another dialog opens
         if (ExistingPlay != null)
@@ -341,7 +354,7 @@
     {
         var newPlayer = new PlayerModel
         {
-            Faction = Factions.FirstOrDefault(),
+            Faction = Factions.FirstOrDefault(IsInPlay),
             Person = People.FirstOrDefault(x => _play.Players.All(y => x.Identifier != y.Person?.Identifier))
         };
         if (newPlayer.Colour == null)
@@ -350,6 +363,30 @@
         }
         _play.Players.Add(newPlayer);
         StateHasChanged();
+    }
+
+    /// <returns>Whether the faction is from the base game or one of the chosen expansions</returns>
+    private bool IsInPlay(Faction? faction)
+    {
+        return faction == null || faction.ExpansionIdentifiers.Count == 0
+                               || _play.Expansions.Any(x => faction.ExpansionIdentifiers.Contains(x.Identifier));
+    }
+
+    /// <returns>Each tile on the map that is in none of the chosen expansions, with those that it is in</returns>
+    private List<string> TilesNeedingExpansions()
+    {
+        var needed = new List<string>();
+        foreach (var number in (MapString.Parse(_play.Map) ?? []).Select(x => x.Number).OfType<string>().Distinct())
+        {
+            if (!TileExpansions.TryGetValue(number, out var identifiers)
+                || _play.Expansions.Any(x => identifiers.Contains(x.Identifier)))
+                continue;
+
+            var names = Expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name);
+            needed.Add($"{number} ({string.Join(" or ", names)})");
+        }
+
+        return needed;
     }
 
     private string ToStringFunc(Variant? arg)

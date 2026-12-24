@@ -17,6 +17,8 @@ The API needs to know which database to use. The database is created and kept up
 | `DatabaseMode` | `DatabaseMode` | `sqlite`, `mssql` or `memory` (nothing is kept after a restart) |
 | `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` | The connection string, not needed for `memory` |
 
+Factions and tiles can each be part of any number of expansions, set by admins under Data > Factions and Data > Tiles. Those with none are from the base game. When adding a game, the factions offered are those of the base game and of the expansions chosen for it. A faction with more than one expansion, such as the Council Keleres, is offered when any of them is chosen. A warning is shown if the map has tiles from expansions that are not chosen.
+
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 
 Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) or Tabletop Simulator, are drawn on the page of a game. The pictures of the tiles are also kept in the database and none come with the site. Admins add them under Data > Tiles, as PNG or WebP images of up to 1 MB, at least 364 pixels wide and 1.05 to 1.17 times as wide as they are high, named after their tile number.

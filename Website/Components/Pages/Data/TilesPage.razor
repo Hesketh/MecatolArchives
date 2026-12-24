@@ -3,6 +3,7 @@
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject TileClient TileClient
+@inject ExpansionClient ExpansionClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -23,6 +24,29 @@
         83A.webp or ST_18.webp. Uploading a tile again replaces it.
     </MudText>
 
+    @if (Authenticated && _numbers.Count > 0)
+    {
+        <MudText Typo="Typo.body2" Class="my-2">
+            To say which expansions tiles come with, tick them, choose the expansions and save. Tiles from the base game have none.
+        </MudText>
+        @if (_selected.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-center gap-4 mb-2">
+                <MudSelect T="Guid" MultiSelection="true" Label="Expansions" @bind-SelectedValues="_chosen"
+                           MultiSelectionTextFunc="@(_ => NameExpansions(_chosen.ToList()))" Style="min-width: 260px">
+                    @foreach (var expansion in _expansions)
+                    {
+                        <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveExpansions">
+                    Save for @_selected.Count @(_selected.Count == 1 ? "tile" : "tiles")
+                </MudButton>
+                <MudButton OnClick="ClearSelection">Cancel</MudButton>
+            </div>
+        }
+    }
+
     @if (_uploading)
     {
         <MudProgressLinear Indeterminate="true"/>
@@ -31,15 +55,21 @@
     <div class="d-flex flex-wrap">
         @foreach (var number in _numbers)
         {
-            <div class="d-flex flex-column align-center ma-2">
+            <div class="d-flex flex-column align-center ma-2" style="width: 130px">
                 <img src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy"/>
                 <div class="d-flex align-center">
+                    @if (Authenticated)
+                    {
+                        <MudCheckBox T="bool" Value="_selected.Contains(number)" ValueChanged="@(value => Select(number, value))"
+                                     Dense="true" aria-label="@($"Select tile {number}")"/>
+                    }
                     <MudText>@number</MudText>
                     @if (Authenticated)
                     {
                         <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete tile {number}")" OnClick="@(() => Delete(number))"/>
                     }
                 </div>
+                <MudText Typo="Typo.caption" Align="Align.Center">@NameExpansions(ExpansionsOf(number))</MudText>
             </div>
         }
     </div>
@@ -52,6 +82,11 @@
 
     private List<string> _numbers = [];
     private bool _uploading;
+    private bool _saving;
+    private List<Expansion> _expansions = [];
+    private IReadOnlyDictionary<string, ICollection<Guid>> _tileExpansions = new Dictionary<string, ICollection<Guid>>();
+    private readonly HashSet<string> _selected = [];
+    private IEnumerable<Guid> _chosen = [];
 
     // Added to the address of the images, as they are otherwise not loaded again until the page is
     private int _version;
@@ -65,11 +100,62 @@
 
     private async Task Load()
     {
+        _expansions = (await ExpansionClient.GetAsync()).ToList();
+        _tileExpansions = await TileClient.GetExpansionsAsync();
         // Numbered tiles in order of their number, followed by any with other names
         _numbers = (await TileClient.GetAsync())
             .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
             .ThenBy(x => x, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private ICollection<Guid> ExpansionsOf(string number)
+    {
+        return _tileExpansions.GetValueOrDefault(number) ?? [];
+    }
+
+    private string NameExpansions(ICollection<Guid> identifiers)
+    {
+        return string.Join(", ", _expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name));
+    }
+
+    private void Select(string number, bool selected)
+    {
+        if (!selected)
+        {
+            _selected.Remove(number);
+            return;
+        }
+
+        // Starts with what the first tile ticked already has, so that it can be added to
+        if (_selected.Count == 0)
+            _chosen = ExpansionsOf(number).ToList();
+        _selected.Add(number);
+    }
+
+    private void ClearSelection()
+    {
+        _selected.Clear();
+        _chosen = [];
+    }
+
+    private async Task SaveExpansions()
+    {
+        _saving = true;
+        var chosen = _chosen.ToList();
+        var saved = await Snackbar.TryAsync(async () =>
+        {
+            foreach (var number in _selected.ToList())
+            {
+                await TileClient.UpdateExpansionsAsync(number, chosen);
+                _selected.Remove(number);
+            }
+        }, "Could not save the expansions of every tile");
+        _saving = false;
+
+        if (saved)
+            ClearSelection();
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
     }
 
     private async Task Upload(InputFileChangeEventArgs args)
@@ -127,6 +213,7 @@
             return;
 
         await Snackbar.TryAsync(() => TileClient.DeleteImageAsync(number), $"Could not delete tile {number}");
+        _selected.Remove(number);
         await Snackbar.TryAsync(Load, "Could not refresh the list");
     }
 }

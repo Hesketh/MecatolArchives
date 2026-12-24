@@ -31,6 +31,39 @@ public sealed class TileController : ControllerBase
         return await _db.Tiles.Select(x => x.Number).ToListAsync();
     }
 
+    /// <returns>The expansions of each tile that is not from the base game, by tile number</returns>
+    [HttpGet("expansions")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Dictionary<string, ICollection<Guid>>>> GetExpansions()
+    {
+        var tiles = await _db.Tiles
+            .Where(x => x.Expansions.Any())
+            .Select(x => new { x.Number, Expansions = x.Expansions.Select(y => y.Identifier).ToList() })
+            .ToListAsync();
+
+        return tiles.ToDictionary(x => x.Number, x => (ICollection<Guid>)x.Expansions);
+    }
+
+    /// <summary>
+    /// Replaces the expansions that a tile comes with
+    /// </summary>
+    [HttpPut("{number}/expansions")]
+    public async Task<IActionResult> PutExpansions(string number, ICollection<Guid> identifiers)
+    {
+        var normalised = TileNumber.Normalise(number);
+        var tile = await _db.Tiles.Include(x => x.Expansions).FirstOrDefaultAsync(x => x.Number == normalised);
+        if (tile == null) return NotFound();
+
+        var wanted = identifiers.Distinct().ToList();
+        var expansions = await _db.Expansions.Where(x => wanted.Contains(x.Identifier)).ToListAsync();
+        if (expansions.Count != wanted.Count) return NotFound("Expansions could not be located");
+
+        tile.Expansions = expansions;
+        await _db.SaveChangesAsync();
+
+        return Ok();
+    }
+
     [HttpGet("{number}/image")]
     [AllowAnonymous]
     public async Task<IActionResult> GetImage(string number)

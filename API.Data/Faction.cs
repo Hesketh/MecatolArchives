@@ -18,5 +18,11 @@ public sealed class Faction : IEntity
     /// The number of the tile with the home system on it
     /// </summary>
     public string? HomeTile { get; set; } = null;
+
+    /// <summary>
+    /// The expansions that add the faction, having any one of which is enough to play it.
+    /// Factions from the base game have none.
+    /// </summary>
+    public ICollection<Guid> ExpansionIdentifiers { get; set; } = [];
     public Guid Identifier { get; set; }
 }

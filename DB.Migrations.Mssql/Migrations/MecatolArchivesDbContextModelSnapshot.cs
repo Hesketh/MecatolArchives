@@ -22,6 +22,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ExpansionFaction", b =>
+                {
+                    b.Property<Guid>("ExpansionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FactionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ExpansionsIdentifier", "FactionsIdentifier");
+
+                    b.HasIndex("FactionsIdentifier");
+
+                    b.ToTable("ExpansionFaction");
+                });
+
             modelBuilder.Entity("ExpansionPlay", b =>
                 {
                     b.Property<Guid>("ExpansionsIdentifier")
@@ -35,6 +50,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasIndex("PlaysIdentifier");
 
                     b.ToTable("ExpansionPlay");
+                });
+
+            modelBuilder.Entity("ExpansionTile", b =>
+                {
+                    b.Property<Guid>("ExpansionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TilesNumber")
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("ExpansionsIdentifier", "TilesNumber");
+
+                    b.HasIndex("TilesNumber");
+
+                    b.ToTable("ExpansionTile");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Colour", b =>
@@ -193,6 +223,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         {
                             Identifier = new Guid("0e886b80-9ef3-48c0-bfc5-8107ee183c1b"),
                             Name = "Omega Initiative II"
+                        },
+                        new
+                        {
+                            Identifier = new Guid("a7d3f0b2-4c19-4e6a-9b58-1f2e8c6d5a40"),
+                            Name = "Thunder's Edge"
                         });
                 });
 
@@ -644,6 +679,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("PlayVariant");
                 });
 
+            modelBuilder.Entity("ExpansionFaction", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
+                        .WithMany()
+                        .HasForeignKey("ExpansionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", null)
+                        .WithMany()
+                        .HasForeignKey("FactionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ExpansionPlay", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
@@ -655,6 +705,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", null)
                         .WithMany()
                         .HasForeignKey("PlaysIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ExpansionTile", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
+                        .WithMany()
+                        .HasForeignKey("ExpansionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Tile", null)
+                        .WithMany()
+                        .HasForeignKey("TilesNumber")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -123,6 +123,59 @@ public sealed class MigrationTests
         }
     }
 
+    [Fact]
+    public async Task Factions_from_expansions_are_linked_to_them()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+
+        Guid game;
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("PlayImages", cancel);
+
+            // One faction was deleted, and the new expansion had already been added by hand
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM Factions WHERE Name = 'The Nomad'", cancel);
+            var added = new Expansion { Name = "Thunders Edge" };
+            var play = new Play { Expansions = [added] };
+            db.Plays.Add(play);
+            await db.SaveChangesAsync(cancel);
+            game = play.Identifier;
+        }
+
+        await using (var db = new MecatolArchivesDbContext(options))
+        {
+            await db.Database.MigrateAsync(cancel);
+            await AssertLinked();
+
+            // The game keeps its expansion by going back, and by then updating again
+            await db.GetService<IMigrator>().MigrateAsync("PlayImages", cancel);
+            await db.Database.MigrateAsync(cancel);
+            await AssertLinked();
+        }
+
+        async Task AssertLinked()
+        {
+            await using var db = new MecatolArchivesDbContext(options);
+            var factions = await db.Factions.ToListAsync(cancel);
+            Assert.Equal(["Codex III: Vigil", "Thunder's Edge"],
+                Names("The Council Keleres (The Mentak Coalition)"));
+            Assert.Equal(["Prophecy of Kings"], Names("The Argent Flight"));
+            Assert.Empty(Names("The Arborec"));
+            Assert.Equal(9 + 3, factions.Sum(x => x.Expansions.Count));
+
+            var play = await db.Plays.Include(x => x.Expansions).SingleAsync(x => x.Identifier == game, cancel);
+            Assert.Equal("Thunder's Edge", Assert.Single(play.Expansions).Name);
+            Assert.Equal(1, await db.Expansions.CountAsync(x => x.Name.StartsWith("Thunder"), cancel));
+
+            IEnumerable<string> Names(string faction) =>
+                factions.Single(x => x.Name == faction).Expansions.Select(x => x.Name).Order();
+        }
+    }
+
     private static Guid AddPlay(MecatolArchivesDbContext db, params string[] variants)
     {
         var play = new Play { Variants = db.Variants.Where(x => variants.Contains(x.Name)).ToList() };

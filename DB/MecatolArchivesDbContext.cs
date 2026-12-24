@@ -38,6 +38,8 @@ public sealed class MecatolArchivesDbContext : DbContext
         });
 
         modelBuilder.Entity<Faction>().Property(x => x.HomeTile).HasMaxLength(32);
+        // Wanted wherever a faction is, including as part of a game
+        modelBuilder.Entity<Faction>().Navigation(x => x.Expansions).AutoInclude();
 
         modelBuilder.Entity<Tile>(tile =>
         {
@@ -147,6 +149,10 @@ public sealed class MecatolArchivesDbContext : DbContext
         {
             Identifier = Guid.Parse("0e886b80-9ef3-48c0-bfc5-8107ee183c1b"),
             Name = "Omega Initiative II"
+        }, new Expansion
+        {
+            Identifier = Guid.Parse("a7d3f0b2-4c19-4e6a-9b58-1f2e8c6d5a40"),
+            Name = "Thunder's Edge"
         });
     }
 
