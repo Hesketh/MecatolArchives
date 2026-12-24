@@ -61,7 +61,7 @@
 
                     <MudItem xs="12" sm="6">
                         <MudSelect MultiSelection="true" T="Expansion" Label="Expansions" SelectAll="true" @bind-SelectedValues="_play.Expansions" ToStringFunc="ToStringFunc">
-                            @foreach (var expansion in Expansions)
+                            @foreach (var expansion in ListedExpansions)
                             {
                                 <MudSelectItem T="Expansion" Value="@expansion">@expansion.Name</MudSelectItem>
                             }
@@ -192,6 +192,10 @@
     private ICollection<HouseRule> HouseRules { get; set; } = new List<HouseRule>();
     private ICollection<DraftPlan> DraftPlans { get; set; } = new List<DraftPlan>();
     private ICollection<Expansion> Expansions { get; set; } = new List<Expansion>();
+    // A game being edited keeps any hidden expansions that it already has
+    private IEnumerable<Expansion> ListedExpansions => Expansions.Where(x =>
+        !x.Hidden || ExistingPlay?.Expansions.Any(y => y.Identifier == x.Identifier) == true);
+
     private ICollection<Person> People { get; set; } = new List<Person>();
     private ICollection<Faction> Factions { get; set; } = new List<Faction>();
     private ICollection<Colour> Colours { get; set; } = new List<Colour>();

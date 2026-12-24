@@ -34,7 +34,7 @@
             <div class="d-flex flex-wrap align-center gap-4 mb-2">
                 <MudSelect T="Guid" MultiSelection="true" Label="Expansions" @bind-SelectedValues="_chosen"
                            ToStringFunc="NameExpansion" Style="min-width: 260px">
-                    @foreach (var expansion in _expansions)
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || _chosen.Contains(x.Identifier)))
                     {
                         <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
                     }

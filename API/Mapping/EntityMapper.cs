@@ -34,17 +34,20 @@ public static class EntityMapper
     public static DTM.Expansion ToTransfer(this DBM.Expansion entity) => new()
     {
         Identifier = entity.Identifier,
-        Name = entity.Name
+        Name = entity.Name,
+        Hidden = entity.Hidden
     };
 
     public static DBM.Expansion ToEntity(this DTPost.Expansion model) => new()
     {
-        Name = model.Name
+        Name = model.Name,
+        Hidden = model.Hidden
     };
 
     public static void ApplyTo(this DTM.Expansion model, DBM.Expansion entity)
     {
         entity.Name = model.Name;
+        entity.Hidden = model.Hidden;
     }
     #endregion
 

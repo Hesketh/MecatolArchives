@@ -69,7 +69,7 @@
                            SelectedValues="context.Item.ExpansionIdentifiers"
                            SelectedValuesChanged="@(values => context.Item.ExpansionIdentifiers = values.ToList())"
                            ToStringFunc="NameExpansion">
-                    @foreach (var expansion in _expansions)
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || context.Item.ExpansionIdentifiers.Contains(x.Identifier)))
                     {
                         <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
                     }

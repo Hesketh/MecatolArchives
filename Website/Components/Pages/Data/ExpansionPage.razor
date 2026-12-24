@@ -17,6 +17,7 @@
              @ref="_dataGrid">
     <ColGroup>
         <col style="width: auto"/>
+        <col style="width: 100px"/>
         @if (!_dataGrid.ReadOnly)
         {
             <col style="width: 100px"/>
@@ -32,6 +33,14 @@
     </ToolBarContent>
     <Columns>
         <PropertyColumn Property="x => x.Name"/>
+        <TemplateColumn Title="Hide" Sortable="false">
+            <CellTemplate>
+                <MudCheckBox T="bool" @bind-Value="context.Item.Hidden" ReadOnly="true" DisableRipple="true"/>
+            </CellTemplate>
+            <EditTemplate>
+                <MudCheckBox T="bool" @bind-Value="context.Item.Hidden" ReadOnly="false" Label="Hide"/>
+            </EditTemplate>
+        </TemplateColumn>
         <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
             <CellTemplate>
                 <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
@@ -90,7 +99,8 @@
             {
                 await ExpansionClient.CreateAsync(new API.Data.Post.Expansion
                 {
-                    Name = expansion.Name
+                    Name = expansion.Name,
+                    Hidden = expansion.Hidden
                 });
             }
         }, $"Could not save {expansion.Name}");

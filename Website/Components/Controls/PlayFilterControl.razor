@@ -17,7 +17,7 @@
             <FilterMenu Label="Factions" Hint="@WithOrWithoutHint"
                         Options="@GetOptions(_factions.Select(x => (x.Identifier, x.Name)), WithFactionsName, WithFactions, WithoutFactionsName, WithoutFactions)" />
             <FilterMenu Label="Expansions" Hint="@WithOrWithoutHint"
-                        Options="@GetOptions(_expansions.Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
+                        Options="@GetOptions(GetListedExpansions().Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
         </MudGrid>
         <div class="d-flex justify-end mt-2">
             <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" Disabled="@(!IsFiltered)"
@@ -125,6 +125,13 @@
     {
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
             parameters.ToDictionary(x => x.Name, x => x.Value)));
+    }
+
+    // Any hidden ones already chosen are still listed, so that they can be cleared
+    private IEnumerable<Expansion> GetListedExpansions()
+    {
+        return _expansions.Where(x => !x.Hidden || With?.Contains(x.Identifier) == true
+                                                || Without?.Contains(x.Identifier) == true);
     }
 
     private List<FilterMenu.Option> GetPlayerCountOptions()

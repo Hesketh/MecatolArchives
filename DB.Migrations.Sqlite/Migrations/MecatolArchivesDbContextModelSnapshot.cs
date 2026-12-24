@@ -180,6 +180,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -192,36 +195,43 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         new
                         {
                             Identifier = new Guid("fb08d4e6-5ac1-4cbf-8eb9-166f6c5e41f0"),
+                            Hidden = false,
                             Name = "Prophecy of Kings"
                         },
                         new
                         {
                             Identifier = new Guid("21fbcaf7-ae17-4db7-851a-dc65eb3ba60f"),
+                            Hidden = false,
                             Name = "Codex I: Ordinian"
                         },
                         new
                         {
                             Identifier = new Guid("9420502f-4ef0-4887-add4-3d8a4941016a"),
+                            Hidden = false,
                             Name = "Codex II: Affinity"
                         },
                         new
                         {
                             Identifier = new Guid("1eb732ba-74ac-4993-943e-cd6f3650d310"),
+                            Hidden = false,
                             Name = "Codex III: Vigil"
                         },
                         new
                         {
                             Identifier = new Guid("2b7c9cd6-a7d8-40f1-843d-8f10c7c45fb3"),
+                            Hidden = false,
                             Name = "Omega Initiative I"
                         },
                         new
                         {
                             Identifier = new Guid("0e886b80-9ef3-48c0-bfc5-8107ee183c1b"),
+                            Hidden = false,
                             Name = "Omega Initiative II"
                         },
                         new
                         {
                             Identifier = new Guid("a7d3f0b2-4c19-4e6a-9b58-1f2e8c6d5a40"),
+                            Hidden = false,
                             Name = "Thunder's Edge"
                         });
                 });

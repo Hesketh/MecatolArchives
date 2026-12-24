@@ -31,6 +31,17 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Expansions_can_be_hidden()
+    {
+        var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Old", Hidden = true });
+        Assert.True((await Expansions.GetAsync(expansion.Identifier)).Hidden);
+
+        expansion.Hidden = false;
+        await Expansions.UpdateAsync(expansion);
+        Assert.False((await Expansions.GetAsync(expansion.Identifier)).Hidden);
+    }
+
+    [Fact]
     public Task Variants_can_be_managed()
     {
         return CheckCrud(Variants, x => x.Name,

@@ -40,8 +40,7 @@ public sealed class MigrationTests
                          "HR - Public Objectives Visible"
                      })
                 db.Variants.Add(new Variant { Name = name });
-            var existing = new Expansion { Name = "Existing" };
-            db.Expansions.Add(existing);
+            var existing = await AddExpansion(db, "Existing");
             await db.SaveChangesAsync(cancel);
 
             full = AddPlay(db, "Build - Milty", "Draft - Milty", "HB - Absols Agendas", "HR - No Support Swaps",
@@ -139,7 +138,7 @@ public sealed class MigrationTests
 
             // One faction was deleted, and the new expansion had already been added by hand
             await db.Database.ExecuteSqlRawAsync("DELETE FROM Factions WHERE Name = 'The Nomad'", cancel);
-            var added = new Expansion { Name = "Thunders Edge" };
+            var added = await AddExpansion(db, "Thunders Edge");
             var play = new Play { Expansions = [added] };
             db.Plays.Add(play);
             await db.SaveChangesAsync(cancel);
@@ -174,6 +173,19 @@ public sealed class MigrationTests
             IEnumerable<string> Names(string faction) =>
                 factions.Single(x => x.Name == faction).Expansions.Select(x => x.Name).Order();
         }
+    }
+
+    /// <summary>
+    /// Adds an expansion with SQL, as later columns are not there yet
+    /// </summary>
+    private static async Task<Expansion> AddExpansion(MecatolArchivesDbContext db, string name)
+    {
+        var expansion = new Expansion { Identifier = Guid.NewGuid(), Name = name };
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO Expansions (Identifier, Name) VALUES ({expansion.Identifier}, {name})",
+            TestContext.Current.CancellationToken);
+        db.Attach(expansion);
+        return expansion;
     }
 
     private static Guid AddPlay(MecatolArchivesDbContext db, params string[] variants)

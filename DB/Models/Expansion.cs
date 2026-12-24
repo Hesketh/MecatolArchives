@@ -10,6 +10,11 @@ public class Expansion : IEntity, INamed
     public Guid Identifier { get; set; }
 
     public string Name { get; set; } = null!;
+
+    /// <summary>
+    /// Leaves the expansion out of dropdowns, other than where it has already been chosen
+    /// </summary>
+    public bool Hidden { get; set; } = false;
     
     public virtual ICollection<Play> Plays { get; set; } = null!;
     public virtual ICollection<Faction> Factions { get; set; } = null!;
