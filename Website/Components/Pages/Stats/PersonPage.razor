@@ -155,7 +155,7 @@
             if (play.PointGoal > 0 && play.Players.Any(x => x.Points > 0))
             {
                 var points = player.Eliminated ? 0 : player.Points;
-                victoryPointsPerc.Insert(0, (double)points / play.PointGoal * 100.0);
+                victoryPointsPerc.Insert(0, Statistic.PointFraction(points, play.PointGoal) * 100.0);
 
                 avgVpPerc.Insert(0,_statistics.Overall.PointPercentage);
 

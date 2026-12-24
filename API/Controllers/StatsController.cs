@@ -176,6 +176,6 @@ public sealed class StatsController : ControllerBase
 
         // Eliminated players finish without any points
         if (!player.Eliminated)
-            stats.PointPercentSum += (double)player.Points / play.PointGoal;
+            stats.PointPercentSum += Statistic.PointFraction(player.Points, play.PointGoal);
     }
 }

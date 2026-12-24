@@ -266,6 +266,28 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Points_past_the_goal_count_as_reaching_it()
+    {
+        var ada = await CreatePlayer();
+        var grace = await CreatePlayer();
+        var play = await CreatePlay([With(ada, 11, true), With(grace, 5, false)]);
+        await CreatePlay([With(ada, 5, false), With(grace, 10, true)]);
+
+        // Each game is capped before averaging, so the extra point does not make up for the other game
+        var people = await Statistics.GetPeopleStatistics();
+        AssertStatistic(people, ada.PersonIdentifier, plays: 2, wins: 1, points: 75);
+        AssertStatistic(await Statistics.GetFactionStatistics(), ada.FactionIdentifier, plays: 2, wins: 1,
+            points: 75);
+        AssertStatistic(await Statistics.GetPersonFactionStatistics(ada.PersonIdentifier), ada.FactionIdentifier,
+            plays: 2, wins: 1, points: 75);
+        AssertStatistic(await Statistics.GetFactionPeopleStatistics(ada.FactionIdentifier), ada.PersonIdentifier,
+            plays: 2, wins: 1, points: 75);
+
+        // The points that were scored are still recorded
+        Assert.Contains((await Plays.GetAsync(play.Identifier)).Players, x => x.Points == 11);
+    }
+
+    [Fact]
     public async Task Games_without_a_winner_are_not_counted()
     {
         var player = await CreatePlayer(points: 9);

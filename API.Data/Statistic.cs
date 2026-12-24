@@ -20,6 +20,13 @@ public class Statistic
     public double PointPercentSum { get; set; }
     public double PointPercentage => ScoredPlays > 0 ? PointPercentSum / ScoredPlays * 100 : 0;
 
+    /// <summary>
+    /// The share of the point goal that was earned in one game, in the range 0...1. Points can go past the goal, but
+    /// that counts the same as reaching it.
+    /// </summary>
+    public static double PointFraction(uint points, uint pointGoal) =>
+        pointGoal > 0 ? (double)Math.Min(points, pointGoal) / pointGoal : 0;
+
     public Statistic(string name, Guid? linkedIdentifier)
     {
         Name = name;
