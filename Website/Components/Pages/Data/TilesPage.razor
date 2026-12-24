@@ -1,6 +1,7 @@
 @page "/data/tiles"
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject TileClient TileClient
 @inject ExpansionClient ExpansionClient
@@ -26,6 +27,9 @@
 
     @if (Authenticated && _numbers.Count > 0)
     {
+        <MudText Typo="Typo.body2" Class="my-2">
+            To record the planets, anomalies and wormholes of a tile, choose its pencil.
+        </MudText>
         <MudText Typo="Typo.body2" Class="my-2">
             To say which expansions tiles come with, tick them, choose the expansions and save. Tiles from the base game have none.
         </MudText>
@@ -66,10 +70,15 @@
                     <MudText>@number</MudText>
                     @if (Authenticated)
                     {
+                        <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="@($"Edit tile {number}")" OnClick="@(() => Edit(number))"/>
                         <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete tile {number}")" OnClick="@(() => Delete(number))"/>
                     }
                 </div>
                 <MudText Typo="Typo.caption" Align="Align.Center">@NameExpansions(ExpansionsOf(number))</MudText>
+                @if (_details.GetValueOrDefault(number) is { } details)
+                {
+                    <MudText Typo="Typo.caption" Align="Align.Center">@TileDetailsHelper.Summarise(details)</MudText>
+                }
             </div>
         }
     </div>
@@ -85,6 +94,7 @@
     private bool _saving;
     private List<Expansion> _expansions = [];
     private IReadOnlyDictionary<string, ICollection<Guid>> _tileExpansions = new Dictionary<string, ICollection<Guid>>();
+    private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
     private readonly HashSet<string> _selected = [];
     private IEnumerable<Guid> _chosen = [];
 
@@ -102,6 +112,7 @@
     {
         _expansions = (await ExpansionClient.GetAsync()).ToList();
         _tileExpansions = await TileClient.GetExpansionsAsync();
+        _details = await TileClient.GetDetailsAsync();
         // Numbered tiles in order of their number, followed by any with other names
         _numbers = (await TileClient.GetAsync())
             .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
@@ -211,9 +222,23 @@
         await Snackbar.TryAsync(Load, "Could not refresh the list");
     }
 
+    private async Task Edit(string number)
+    {
+        var parameters = new DialogParameters<EditTileDialog>
+        {
+            { x => x.Number, number },
+            { x => x.Existing, _details.GetValueOrDefault(number) }
+        };
+        var dialog = await DialogService.ShowAsync<EditTileDialog>($"Tile {number}", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
+        await dialog.Result;
+
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
     private async Task Delete(string number)
     {
-        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete tile {number}?", "Yes", "No");
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete tile {number}? What is recorded about it is deleted too.", "Yes", "No");
         if (delete != true)
             return;
 

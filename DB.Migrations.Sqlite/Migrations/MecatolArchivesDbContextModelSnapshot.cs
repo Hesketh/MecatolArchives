@@ -608,6 +608,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Anomalies")
+                        .HasColumnType("INTEGER");
+
                     b.Property<byte[]>("Content")
                         .IsRequired()
                         .HasColumnType("BLOB");
@@ -617,9 +620,55 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasDetails")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HomeSystem")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Wormholes")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Number");
 
                     b.ToTable("Tiles");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.TilePlanet", b =>
+                {
+                    b.Property<string>("TileNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Influence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Legendary")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Resources")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SpaceStation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TechSpecialties")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Traits")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TileNumber", "Position");
+
+                    b.ToTable("TilePlanet");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Variant", b =>
@@ -804,6 +853,15 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Navigation("Play");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.TilePlanet", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Tile", null)
+                        .WithMany("Planets")
+                        .HasForeignKey("TileNumber")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HouseRulePlay", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.HouseRule", null)
@@ -842,6 +900,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>
                 {
                     b.Navigation("Players");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Tile", b =>
+                {
+                    b.Navigation("Planets");
                 });
 #pragma warning restore 612, 618
         }

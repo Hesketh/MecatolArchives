@@ -30,6 +30,20 @@ public sealed class TileClient : Client
         return PutAsync($"tiles/{Uri.EscapeDataString(number)}/expansions", identifiers);
     }
 
+    /// <returns>What is on each tile that it has been recorded for, by tile number</returns>
+    public async Task<IReadOnlyDictionary<string, TileDetails>> GetDetailsAsync()
+    {
+        return await GetAsync<Dictionary<string, TileDetails>>("tiles/details");
+    }
+
+    /// <summary>
+    /// Replaces what is recorded as being on a tile
+    /// </summary>
+    public Task UpdateDetailsAsync(string number, TileDetails details)
+    {
+        return PutAsync($"tiles/{Uri.EscapeDataString(number)}/details", details);
+    }
+
     /// <returns>Null if there is no image for the tile</returns>
     public async Task<TileImage?> GetImageAsync(string number, CancellationToken cancellationToken = default)
     {

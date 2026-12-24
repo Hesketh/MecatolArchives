@@ -1,0 +1,156 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject TileClient TileClient
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudCheckBox T="bool" @bind-Value="_homeSystem" Label="Home system"/>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Anomalies" MultiSelection="true" Label="Anomalies" @bind-SelectedValues="_anomalies"
+                           ToStringFunc="TileDetailsHelper.Name">
+                    @foreach (var anomaly in TileDetailsHelper.Choices<Anomalies>())
+                    {
+                        <MudSelectItem T="Anomalies" Value="@anomaly">@TileDetailsHelper.Name(anomaly)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="Wormholes" MultiSelection="true" Label="Wormholes" @bind-SelectedValues="_wormholes"
+                           ToStringFunc="TileDetailsHelper.Name">
+                    @foreach (var wormhole in TileDetailsHelper.Choices<Wormholes>())
+                    {
+                        <MudSelectItem T="Wormholes" Value="@wormhole">@TileDetailsHelper.Name(wormhole)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+
+        <div class="d-flex align-center mt-4">
+            <MudText Typo="Typo.h6">Planets</MudText>
+            <MudSpacer/>
+            <MudIconButton Icon="@Icons.Material.Filled.Add" aria-label="Add planet"
+                           Disabled="@(_planets.Count >= TileDetails.MaxPlanets)" OnClick="@(() => _planets.Add(new PlanetModel()))"/>
+        </div>
+
+        @foreach (var planet in _planets)
+        {
+            <MudPaper @key="planet" Outlined="true" Class="pa-3 mb-2">
+                <MudGrid>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="planet.Name" Label="Name" MaxLength="TileDetails.MaxPlanetNameLength"/>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="int" @bind-Value="planet.Resources" Label="Resources" Min="0" Max="TileDetails.MaxPlanetValue"/>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="int" @bind-Value="planet.Influence" Label="Influence" Min="0" Max="TileDetails.MaxPlanetValue"/>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="PlanetTraits" MultiSelection="true" Label="Traits" @bind-SelectedValues="planet.Traits"
+                                   ToStringFunc="TileDetailsHelper.Name">
+                            @foreach (var trait in TileDetailsHelper.Choices<PlanetTraits>())
+                            {
+                                <MudSelectItem T="PlanetTraits" Value="@trait">@TileDetailsHelper.Name(trait)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="TechSpecialties" MultiSelection="true" Label="Tech specialties" @bind-SelectedValues="planet.TechSpecialties"
+                                   ToStringFunc="TileDetailsHelper.Name">
+                            @foreach (var specialty in TileDetailsHelper.Choices<TechSpecialties>())
+                            {
+                                <MudSelectItem T="TechSpecialties" Value="@specialty">@TileDetailsHelper.Name(specialty)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" Class="d-flex flex-wrap align-center">
+                        <MudCheckBox T="bool" @bind-Value="planet.Legendary" Label="Legendary"/>
+                        <MudCheckBox T="bool" @bind-Value="planet.SpaceStation" Label="Space station"/>
+                        <MudSpacer/>
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Remove planet" OnClick="@(() => _planets.Remove(planet))"/>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public string Number { get; set; } = null!;
+
+    /// <summary>
+    /// Null if nothing has been recorded for the tile
+    /// </summary>
+    [Parameter] public TileDetails? Existing { get; set; }
+
+    private bool _homeSystem;
+    private bool _saving;
+    private IEnumerable<Anomalies> _anomalies = [];
+    private IEnumerable<Wormholes> _wormholes = [];
+    private readonly List<PlanetModel> _planets = [];
+
+    protected override void OnInitialized()
+    {
+        if (Existing == null) return;
+
+        _homeSystem = Existing.HomeSystem;
+        _anomalies = TileDetailsHelper.Choices<Anomalies>().Where(x => Existing.Anomalies.HasFlag(x)).ToHashSet();
+        _wormholes = TileDetailsHelper.Choices<Wormholes>().Where(x => Existing.Wormholes.HasFlag(x)).ToHashSet();
+        _planets.AddRange(Existing.Planets.Select(x => new PlanetModel
+        {
+            Name = x.Name,
+            Resources = x.Resources,
+            Influence = x.Influence,
+            Traits = TileDetailsHelper.Choices<PlanetTraits>().Where(y => x.Traits.HasFlag(y)).ToHashSet(),
+            TechSpecialties = TileDetailsHelper.Choices<TechSpecialties>().Where(y => x.TechSpecialties.HasFlag(y)).ToHashSet(),
+            Legendary = x.Legendary,
+            SpaceStation = x.SpaceStation
+        }));
+    }
+
+    private async Task Save()
+    {
+        var details = new TileDetails
+        {
+            HomeSystem = _homeSystem,
+            Anomalies = _anomalies.Aggregate(Anomalies.None, (all, x) => all | x),
+            Wormholes = _wormholes.Aggregate(Wormholes.None, (all, x) => all | x),
+            Planets = _planets.Select(x => new Planet
+            {
+                Name = x.Name,
+                Resources = x.Resources,
+                Influence = x.Influence,
+                Traits = x.Traits.Aggregate(PlanetTraits.None, (all, y) => all | y),
+                TechSpecialties = x.TechSpecialties.Aggregate(API.Data.TechSpecialties.None, (all, y) => all | y),
+                Legendary = x.Legendary,
+                SpaceStation = x.SpaceStation
+            }).ToList()
+        };
+
+        _saving = true;
+        // Stays open on failure so that nothing has to be entered again
+        if (await Snackbar.TryAsync(() => TileClient.UpdateDetailsAsync(Number, details), $"Could not save tile {Number}"))
+            MudDialog.Close();
+        _saving = false;
+    }
+
+    private sealed class PlanetModel
+    {
+        public string Name { get; set; } = string.Empty;
+        public int Resources { get; set; }
+        public int Influence { get; set; }
+        public IEnumerable<PlanetTraits> Traits { get; set; } = [];
+        public IEnumerable<TechSpecialties> TechSpecialties { get; set; } = [];
+        public bool Legendary { get; set; }
+        public bool SpaceStation { get; set; }
+    }
+}

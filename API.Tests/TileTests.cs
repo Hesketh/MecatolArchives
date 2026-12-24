@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using Hesketh.MecatolArchives.API.Client.Clients;
+using Hesketh.MecatolArchives.API.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -54,6 +55,63 @@ public sealed class TileTests(SqliteApiFactory factory) : ApiTest(factory)
             () => Tiles.UpdateImageAsync("0", Png(364, 315)));
         await AssertFails(HttpStatusCode.Forbidden, null, () => CreateClients(ApiFactory.CreateToken())
             .GetRequiredService<TileClient>().UpdateImageAsync("19", Png(364, 315)));
+    }
+
+    [Fact]
+    public async Task What_is_on_a_tile_can_be_recorded_and_changed()
+    {
+        await Tiles.UpdateImageAsync("71", Png(364, 315));
+        Assert.DoesNotContain("71", await Tiles.GetDetailsAsync());
+
+        await Tiles.UpdateDetailsAsync("71", new TileDetails
+        {
+            Anomalies = Anomalies.Nebula | Anomalies.GravityRift,
+            Wormholes = Wormholes.Alpha,
+            Planets =
+            [
+                new Planet
+                {
+                    Name = " First ", Resources = 3, Influence = 1, Legendary = true,
+                    Traits = PlanetTraits.Cultural | PlanetTraits.Hazardous, TechSpecialties = TechSpecialties.Biotic
+                },
+                new Planet { Name = "Second", SpaceStation = true }
+            ]
+        });
+
+        var details = (await Tiles.GetDetailsAsync())["71"];
+        Assert.Equal(Anomalies.Nebula | Anomalies.GravityRift, details.Anomalies);
+        Assert.Equal(Wormholes.Alpha, details.Wormholes);
+        Assert.Equal(["First", "Second"], details.Planets.Select(x => x.Name));
+        var first = details.Planets.First();
+        Assert.Equal((3, 1, true), (first.Resources, first.Influence, first.Legendary));
+        Assert.Equal(PlanetTraits.Cultural | PlanetTraits.Hazardous, first.Traits);
+        Assert.Equal(TechSpecialties.Biotic, first.TechSpecialties);
+
+        await Tiles.UpdateDetailsAsync("71", new TileDetails { HomeSystem = true, Planets = [new Planet { Name = "Only" }] });
+        // Replacing the image leaves what is recorded
+        await Tiles.UpdateImageAsync("71", Png(364, 315));
+
+        details = (await Tiles.GetDetailsAsync())["71"];
+        Assert.True(details.HomeSystem);
+        Assert.Equal(Anomalies.None, details.Anomalies);
+        Assert.Equal("Only", Assert.Single(details.Planets).Name);
+
+        await Tiles.DeleteImageAsync("71");
+        Assert.DoesNotContain("71", await Tiles.GetDetailsAsync());
+    }
+
+    [Fact]
+    public async Task Unsuitable_tile_details_are_refused()
+    {
+        await Tiles.UpdateImageAsync("72", Png(364, 315));
+
+        await AssertFails(HttpStatusCode.BadRequest, "Each planet needs a name of up to 64 characters",
+            () => Tiles.UpdateDetailsAsync("72", new TileDetails { Planets = [new Planet()] }));
+        await AssertFails(HttpStatusCode.BadRequest, "Resources and influence must be from 0 to 20",
+            () => Tiles.UpdateDetailsAsync("72", new TileDetails { Planets = [new Planet { Name = "A", Influence = -1 }] }));
+        await AssertFails(HttpStatusCode.NotFound, null, () => Tiles.UpdateDetailsAsync("999", new TileDetails()));
+        await AssertFails(HttpStatusCode.Forbidden, null, () => CreateClients(ApiFactory.CreateToken())
+            .GetRequiredService<TileClient>().UpdateDetailsAsync("72", new TileDetails()));
     }
 
     /// <summary>

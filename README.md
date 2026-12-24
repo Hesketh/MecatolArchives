@@ -23,6 +23,8 @@ Faction icons are kept in the database. Admins can add or replace them by editin
 
 Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) or Tabletop Simulator, are drawn on the page of a game. The pictures of the tiles are also kept in the database and none come with the site. Admins add them under Data > Tiles, as PNG or WebP images of up to 1 MB, at least 364 pixels wide and 1.05 to 1.17 times as wide as they are high, named after their tile number.
 
+For drafting, admins can record what is on each tile under Data > Tiles: whether it is a home system, its anomalies and wormholes, and for each planet or space station its resources, influence, traits, technology specialties and whether it is legendary. A tile needs an image before this can be recorded, and deleting the tile deletes it.
+
 Each faction can be given the tile of its home system under Data > Factions. Where that tile is on the map of a game, the player of the faction is shown on it.
 
 Admins can add pictures to a game from its page, as PNG, WebP or JPEG images of up to 10 MB. Only admins can see them. They are kept in the database.

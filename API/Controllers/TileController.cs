@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Tile = Hesketh.MecatolArchives.DB.Models.Tile;
+using TilePlanet = Hesketh.MecatolArchives.DB.Models.TilePlanet;
 
 namespace Hesketh.MecatolArchives.API.Controllers;
 
@@ -59,6 +60,88 @@ public sealed class TileController : ControllerBase
         if (expansions.Count != wanted.Count) return NotFound("Expansions could not be located");
 
         tile.Expansions = expansions;
+        await _db.SaveChangesAsync();
+
+        return Ok();
+    }
+
+    /// <returns>What is on each tile that it has been recorded for, by tile number</returns>
+    [HttpGet("details")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Dictionary<string, TileDetails>>> GetDetails()
+    {
+        // Only what is needed, as the images are large
+        var tiles = await _db.Tiles
+            .Where(x => x.HasDetails)
+            .Select(x => new { x.Number, x.HomeSystem, x.Anomalies, x.Wormholes, Planets = x.Planets.ToList() })
+            .ToListAsync();
+
+        return tiles.ToDictionary(x => x.Number, x => new TileDetails
+        {
+            HomeSystem = x.HomeSystem,
+            Anomalies = (Anomalies)x.Anomalies,
+            Wormholes = (Wormholes)x.Wormholes,
+            Planets = x.Planets.OrderBy(y => y.Position).Select(y => new Planet
+            {
+                Name = y.Name,
+                Resources = y.Resources,
+                Influence = y.Influence,
+                Traits = (PlanetTraits)y.Traits,
+                TechSpecialties = (TechSpecialties)y.TechSpecialties,
+                Legendary = y.Legendary,
+                SpaceStation = y.SpaceStation
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Replaces what is recorded as being on a tile
+    /// </summary>
+    [HttpPut("{number}/details")]
+    public async Task<IActionResult> PutDetails(string number, TileDetails details)
+    {
+        if (details.Planets.Count > TileDetails.MaxPlanets)
+            return BadRequest($"A tile can have no more than {TileDetails.MaxPlanets} planets");
+        if (details.Planets.Any(x => string.IsNullOrWhiteSpace(x.Name)
+                                     || x.Name.Trim().Length > TileDetails.MaxPlanetNameLength))
+            return BadRequest($"Each planet needs a name of up to {TileDetails.MaxPlanetNameLength} characters");
+        if (details.Planets.Any(x => x.Resources is < 0 or > TileDetails.MaxPlanetValue
+                                     || x.Influence is < 0 or > TileDetails.MaxPlanetValue))
+            return BadRequest($"Resources and influence must be from 0 to {TileDetails.MaxPlanetValue}");
+
+        var normalised = TileNumber.Normalise(number);
+        var tile = await _db.Tiles.Include(x => x.Planets).FirstOrDefaultAsync(x => x.Number == normalised);
+        if (tile == null) return NotFound();
+
+        tile.HasDetails = true;
+        tile.HomeSystem = details.HomeSystem;
+        tile.Anomalies = (int)details.Anomalies;
+        tile.Wormholes = (int)details.Wormholes;
+
+        // Planets are known by their position, so those already there are changed rather than added again
+        var existing = tile.Planets.ToDictionary(x => x.Position);
+        var position = 0;
+        foreach (var planet in details.Planets)
+        {
+            if (!existing.Remove(position, out var entity))
+            {
+                entity = new TilePlanet { TileNumber = tile.Number, Position = position };
+                tile.Planets.Add(entity);
+            }
+
+            entity.Name = planet.Name.Trim();
+            entity.Resources = planet.Resources;
+            entity.Influence = planet.Influence;
+            entity.Traits = (int)planet.Traits;
+            entity.TechSpecialties = (int)planet.TechSpecialties;
+            entity.Legendary = planet.Legendary;
+            entity.SpaceStation = planet.SpaceStation;
+            position++;
+        }
+
+        foreach (var removed in existing.Values)
+            tile.Planets.Remove(removed);
+
         await _db.SaveChangesAsync();
 
         return Ok();

@@ -46,6 +46,17 @@ public sealed class MecatolArchivesDbContext : DbContext
             tile.HasKey(x => x.Number);
             tile.Property(x => x.Number).HasMaxLength(32);
             tile.Property(x => x.ContentType).HasMaxLength(50);
+            tile.HasMany(x => x.Planets).WithOne()
+                .HasForeignKey(x => x.TileNumber)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TilePlanet>(planet =>
+        {
+            planet.HasKey(x => new { x.TileNumber, x.Position });
+            planet.Property(x => x.TileNumber).HasMaxLength(32);
+            planet.Property(x => x.Position).ValueGeneratedNever();
+            planet.Property(x => x.Name).HasMaxLength(64);
         });
 
         modelBuilder.Entity<PlayImage>(image =>
