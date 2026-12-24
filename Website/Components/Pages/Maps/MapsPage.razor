@@ -112,9 +112,9 @@
         var with = With ?? [];
         var without = Without ?? [];
 
-        // Any hidden ones already chosen are still listed, so that they can be cleared
+        // Listed as in the designer, along with any already chosen so that they can be cleared
         return _expansions
-            .Where(x => !x.Hidden && _withTiles.Contains(x.Identifier) || with.Contains(x.Identifier) || without.Contains(x.Identifier))
+            .Where(x => _withTiles.Contains(x.Identifier) || with.Contains(x.Identifier) || without.Contains(x.Identifier))
             .Select(expansion =>
             {
                 var id = expansion.Identifier;

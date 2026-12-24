@@ -12,6 +12,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddTransient<IPreferenceStore, LocalStoragePreferenceStore>();
+builder.Services.AddScoped<BeforeLogin>();
 
 var apiUrl = builder.Configuration.GetValue<string>("APIUrl");
 if (string.IsNullOrEmpty(apiUrl))

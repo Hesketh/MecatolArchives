@@ -5,6 +5,10 @@
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+@implements IDisposable
+@inject IPreferenceStore Preferences
+@inject BeforeLogin BeforeLogin
 @inject MapClient MapClient
 @inject TileClient TileClient
 @inject ExpansionClient ExpansionClient
@@ -181,6 +185,19 @@
 {
     private sealed record Picked(string Number, int? From);
 
+    /// <summary>
+    /// What had not been saved when logging in
+    /// </summary>
+    private sealed record Draft(Guid? Identifier, DateTime SavedUtc, int PlayerCount, Guid[] Expansions,
+        Dictionary<int, string> Tiles, bool ShowHomes, string Name, string? Description);
+
+    private const string DraftKey = "MapDraft";
+
+    // Longer than logging in takes, but not so long that an abandoned login brings back an old design much later
+    private static readonly TimeSpan DraftLifetime = TimeSpan.FromMinutes(15);
+
+    private Task _loading = Task.CompletedTask;
+
     [Parameter] public Guid? Identifier { get; set; }
     [CascadingParameter] public bool Authenticated { get; set; } = false;
 
@@ -218,6 +235,16 @@
         ? "the base game"
         : string.Join(", ", _expansions.Where(x => _saved.ExpansionIdentifiers.Contains(x.Identifier)).Select(x => x.Name));
 
+    protected override void OnInitialized()
+    {
+        BeforeLogin.Add(KeepDraft);
+    }
+
+    public void Dispose()
+    {
+        BeforeLogin.Remove(KeepDraft);
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         // Also called when the admin check finishes, which must not undo what has been designed
@@ -233,7 +260,7 @@
         _picked = null;
         Refresh();
 
-        await Snackbar.TryAsync(async () =>
+        _loading = Snackbar.TryAsync(async () =>
         {
             _expansions = (await ExpansionClient.GetAsync()).ToList();
             _images = (await TileClient.GetAsync()).ToHashSet();
@@ -251,8 +278,38 @@
             foreach (var (index, number) in _layout.ReadTiles(_saved.Tiles))
                 _tiles[index] = number;
         }, "Could not load the map");
+        await _loading;
 
         Refresh();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The browser's storage can only be reached once the page is shown
+        if (!firstRender) return;
+
+        var draft = await Preferences.GetPreferenceAsync<Draft?>(DraftKey, null);
+        if (draft == null || draft.Identifier != Identifier) return;
+        await Preferences.RemovePreferenceAsync(DraftKey);
+        if (DateTime.UtcNow - draft.SavedUtc > DraftLifetime) return;
+
+        await _loading;
+        _layout = MapLayout.For(draft.PlayerCount);
+        _selected = draft.Expansions;
+        _showHomes = draft.ShowHomes;
+        (_name, _description) = (draft.Name, draft.Description);
+        _tiles.Clear();
+        foreach (var (index, number) in draft.Tiles)
+            _tiles[index] = number;
+
+        Refresh();
+        StateHasChanged();
+    }
+
+    private Task KeepDraft()
+    {
+        return Preferences.SetPreferenceAsync(DraftKey, new Draft(Identifier, DateTime.UtcNow, _layout.PlayerCount,
+            _selected.ToArray(), _tiles, _showHomes, _name, _description));
     }
 
     private string NameExpansion(Guid identifier)
@@ -266,10 +323,10 @@
                || expansions.Any(_selected.Contains);
     }
 
-    // Only those with tiles, other than any already chosen so that they can be taken off
+    // Those with tiles, including hidden ones, as their home systems may be wanted on a map. Any already chosen are
+    // also listed, so that they can be taken off.
     private IEnumerable<Expansion> ListedExpansions => _expansions.Where(x =>
-        _selected.Contains(x.Identifier)
-        || !x.Hidden && _tileExpansions.Values.Any(y => y.Contains(x.Identifier)));
+        _selected.Contains(x.Identifier) || _tileExpansions.Values.Any(y => y.Contains(x.Identifier)));
 
     /// <returns>Whether a tile goes in a home position</returns>
     private bool IsHome(string number)
