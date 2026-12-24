@@ -16,6 +16,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Expansion> Expansions { get; set; } = null!;
     public DbSet<Faction> Factions { get; set; } = null!;
     public DbSet<FactionIcon> FactionIcons { get; set; } = null!;
+    public DbSet<GalacticEvent> GalacticEvents { get; set; } = null!;
     public DbSet<HouseRule> HouseRules { get; set; } = null!;
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
@@ -58,6 +59,11 @@ public sealed class MecatolArchivesDbContext : DbContext
             planet.Property(x => x.Position).ValueGeneratedNever();
             planet.Property(x => x.Name).HasMaxLength(64);
         });
+
+        // An expansion can't be deleted out from under its events
+        modelBuilder.Entity<GalacticEvent>().HasOne(x => x.Expansion).WithMany(x => x.GalacticEvents)
+            .HasForeignKey(x => x.ExpansionIdentifier)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<PlayImage>(image =>
         {

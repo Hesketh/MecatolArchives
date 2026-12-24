@@ -65,6 +65,10 @@ else
                     <MudText Typo="Typo.subtitle2">House Rules</MudText>
                     @NameList(_play.HouseRules.Select(x => x.Name))
                 </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudText Typo="Typo.subtitle2">Galactic Events</MudText>
+                    @NameList(_play.GalacticEvents.Select(x => x.Name))
+                </MudItem>
                 @if (!string.IsNullOrWhiteSpace(_play.Map))
                 {
                     <MudItem xs="12">

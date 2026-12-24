@@ -34,6 +34,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
             .Include(x => x.HouseRules)
+            .Include(x => x.GalacticEvents)
             .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == identifier);
@@ -55,6 +56,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
             .Include(x => x.HouseRules)
+            .Include(x => x.GalacticEvents)
             .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .ToListAsync();
@@ -73,6 +75,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
             .Include(x => x.HouseRules)
+            .Include(x => x.GalacticEvents)
             .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Person.Identifier == personIdentifier))
@@ -92,6 +95,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
             .Include(x => x.HouseRules)
+            .Include(x => x.GalacticEvents)
             .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .Where(x => x.Players.Any(y => y.Faction.Identifier == factionIdentifier))
@@ -112,6 +116,10 @@ public sealed class PlayController : ControllerBase
         entity.HouseRules = await _db.HouseRules.Where(x => model.HouseRuleIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.HouseRules.Count != model.HouseRuleIdentifiers.Count)
             return NotFound("House rules could not be located");
+
+        entity.GalacticEvents = await _db.GalacticEvents.Where(x => model.GalacticEventIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (entity.GalacticEvents.Count != model.GalacticEventIdentifiers.Count)
+            return NotFound("Galactic events could not be located");
 
         entity.DraftPlan = await _db.DraftPlans.FirstOrDefaultAsync(x => x.Identifier == model.DraftPlanIdentifier);
         if (entity.DraftPlan == null && model.DraftPlanIdentifier != null)
@@ -163,6 +171,7 @@ public sealed class PlayController : ControllerBase
             .Include(x => x.Players).ThenInclude(x => x.Colour)
             .Include(x => x.Variants)
             .Include(x => x.HouseRules)
+            .Include(x => x.GalacticEvents)
             .Include(x => x.DraftPlan)
             .Include(x => x.Expansions)
             .FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
@@ -179,6 +188,10 @@ public sealed class PlayController : ControllerBase
         entity.HouseRules = await _db.HouseRules.Where(x => model.HouseRuleIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.HouseRules.Count != model.HouseRuleIdentifiers.Count)
             return NotFound("House rules could not be located");
+
+        entity.GalacticEvents = await _db.GalacticEvents.Where(x => model.GalacticEventIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (entity.GalacticEvents.Count != model.GalacticEventIdentifiers.Count)
+            return NotFound("Galactic events could not be located");
 
         entity.DraftPlan = await _db.DraftPlans.FirstOrDefaultAsync(x => x.Identifier == model.DraftPlanIdentifier);
         if (entity.DraftPlan == null && model.DraftPlanIdentifier != null)

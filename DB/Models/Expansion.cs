@@ -17,6 +17,7 @@ public class Expansion : IEntity, INamed
     public bool Hidden { get; set; } = false;
     
     public virtual ICollection<Play> Plays { get; set; } = null!;
+    public virtual ICollection<GalacticEvent> GalacticEvents { get; set; } = null!;
     public virtual ICollection<Faction> Factions { get; set; } = null!;
     public virtual ICollection<Tile> Tiles { get; set; } = null!;
 }

@@ -11,6 +11,7 @@ public sealed class Play : IEntity
     public ICollection<Expansion> Expansions { get; set; } = null!;
     public ICollection<Variant> Variants { get; set; } = null!;
     public ICollection<HouseRule> HouseRules { get; set; } = null!;
+    public ICollection<GalacticEvent> GalacticEvents { get; set; } = null!;
     public DraftPlan? DraftPlan { get; set; }
     public Guid Identifier { get; set; }
 }

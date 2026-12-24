@@ -1,0 +1,131 @@
+@page "/data/galactic-events"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject GalacticEventClient GalacticEventClient
+@inject ExpansionClient ExpansionClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Galactic Events</PageTitle>
+
+<MudDataGrid T="GalacticEvent" Items="@_events"
+             ReadOnly="@(!Authenticated)"
+             EditMode="DataGridEditMode.Form"
+             CommittedItemChanges="CommitItemChanges"
+             EditTrigger="DataGridEditTrigger.Manual"
+             @ref="_dataGrid">
+    <ColGroup>
+        <col style="width: auto"/>
+        <col style="width: auto"/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <col style="width: 100px"/>
+        }
+    </ColGroup>
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">GALACTIC EVENTS</MudText>
+        <MudSpacer/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Add" aria-label="Add galactic event" OnClick="CreateNew"/>
+        }
+    </ToolBarContent>
+    <Columns>
+        <PropertyColumn Property="x => x.Name"/>
+        <TemplateColumn Title="Expansion" Sortable="false">
+            <CellTemplate>
+                @NameExpansion(context.Item.ExpansionIdentifier)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="Guid" Label="Expansion" @bind-Value="context.Item.ExpansionIdentifier" ToStringFunc="NameExpansion">
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || x.Identifier == context.Item.ExpansionIdentifier))
+                    {
+                        <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@context.Actions.StartEditingItemAsync"/>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code
+{
+    private MudDataGrid<GalacticEvent> _dataGrid = null!;
+    private List<GalacticEvent> _events = [];
+    private List<Expansion> _expansions = [];
+
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _expansions = (await ExpansionClient.GetAsync()).ToList();
+        _events = (await GalacticEventClient.GetAsync()).ToList();
+    }
+
+    private string NameExpansion(Guid identifier)
+    {
+        return _expansions.FirstOrDefault(x => x.Identifier == identifier)?.Name ?? string.Empty;
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(GalacticEvent galacticEvent)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {galacticEvent.Name}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => GalacticEventClient.DeleteAsync(galacticEvent.Identifier), $"Could not delete {galacticEvent.Name}");
+        await Refresh();
+    }
+
+    private async Task CreateNew()
+    {
+        await _dataGrid.SetEditingItemAsync(new GalacticEvent());
+        StateHasChanged();
+    }
+
+    private async Task CommitItemChanges(GalacticEvent galacticEvent)
+    {
+        if (galacticEvent.ExpansionIdentifier == Guid.Empty)
+        {
+            Snackbar.Add("A galactic event needs an expansion", Severity.Error);
+            await Refresh();
+            return;
+        }
+
+        await Snackbar.TryAsync(async () =>
+        {
+            if (galacticEvent.Identifier != Guid.Empty)
+            {
+                await GalacticEventClient.UpdateAsync(galacticEvent);
+            }
+            else
+            {
+                await GalacticEventClient.CreateAsync(new API.Data.Post.GalacticEvent
+                {
+                    Name = galacticEvent.Name,
+                    ExpansionIdentifier = galacticEvent.ExpansionIdentifier
+                });
+            }
+        }, $"Could not save {galacticEvent.Name}");
+
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
+    }
+}

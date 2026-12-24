@@ -4,6 +4,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @using Variant = Hesketh.MecatolArchives.API.Data.Variant
 @using HouseRule = Hesketh.MecatolArchives.API.Data.HouseRule
+@using GalacticEvent = Hesketh.MecatolArchives.API.Data.GalacticEvent
 @using DraftPlan = Hesketh.MecatolArchives.API.Data.DraftPlan
 @using Expansion = Hesketh.MecatolArchives.API.Data.Expansion
 @using Faction = Hesketh.MecatolArchives.API.Data.Faction
@@ -13,6 +14,7 @@
 @inject PlayClient PlayClient
 @inject VariantClient VariantClient
 @inject HouseRuleClient HouseRuleClient
+@inject GalacticEventClient GalacticEventClient
 @inject DraftPlanClient DraftPlanClient
 @inject ColourClient ColourClient
 @inject FactionClient FactionClient
@@ -82,6 +84,17 @@
                             @foreach (var houseRule in HouseRules)
                             {
                                 <MudSelectItem T="HouseRule" Value="@houseRule">@houseRule.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect MultiSelection="true" T="GalacticEvent" Label="Galactic Events" @bind-SelectedValues="_play.GalacticEvents" ToStringFunc="ToStringFunc"
+                                   HelperText="@(_play.GalacticEvents.All(IsInPlay) ? null : "Some need another expansion")">
+                            @* Those already chosen stay listed, so that changing the expansions does not lose them *@
+                            @foreach (var galacticEvent in GalacticEvents.Where(x => IsInPlay(x) || _play.GalacticEvents.Contains(x)))
+                            {
+                                <MudSelectItem T="GalacticEvent" Value="@galacticEvent">@galacticEvent.Name</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
@@ -191,6 +204,7 @@
     private ICollection<Variant> Variants { get; set; } = new List<Variant>();
     private ICollection<HouseRule> HouseRules { get; set; } = new List<HouseRule>();
     private ICollection<DraftPlan> DraftPlans { get; set; } = new List<DraftPlan>();
+    private ICollection<GalacticEvent> GalacticEvents { get; set; } = new List<GalacticEvent>();
     private ICollection<Expansion> Expansions { get; set; } = new List<Expansion>();
     // A game being edited keeps any hidden expansions that it already has
     private IEnumerable<Expansion> ListedExpansions => Expansions.Where(x =>
@@ -210,6 +224,7 @@
         _play.UtcDate = play.UtcDate;
         _play.Variants = new List<Variant>(Variants.Where(x => play.Variants.Any(y => y.Identifier == x.Identifier)));
         _play.HouseRules = new List<HouseRule>(HouseRules.Where(x => play.HouseRules.Any(y => y.Identifier == x.Identifier)));
+        _play.GalacticEvents = new List<GalacticEvent>(GalacticEvents.Where(x => play.GalacticEvents.Any(y => y.Identifier == x.Identifier)));
         _play.DraftPlan = DraftPlans.FirstOrDefault(x => x.Identifier == play.DraftPlan?.Identifier);
         _play.Expansions = new List<Expansion>(Expansions.Where(x => play.Expansions.Any(y => y.Identifier == x.Identifier)));
         _play.Players = new List<PlayerModel>();
@@ -243,16 +258,18 @@
         var variants = VariantClient.GetAsync();
         var houseRules = HouseRuleClient.GetAsync();
         var draftPlans = DraftPlanClient.GetAsync();
+        var galacticEvents = GalacticEventClient.GetAsync();
         var expansions = ExpansionClient.GetAsync();
         var factions = FactionClient.GetAsync();
         var people = PersonClient.GetAsync();
         var colours = ColourClient.GetAsync();
         var tileExpansions = TileClient.GetExpansionsAsync();
-        await Task.WhenAll(variants, houseRules, draftPlans, expansions, factions, people, colours, tileExpansions);
+        await Task.WhenAll(variants, houseRules, draftPlans, expansions, factions, people, colours, tileExpansions, galacticEvents);
 
         Variants = new List<Variant>(await variants);
         HouseRules = new List<HouseRule>(await houseRules);
         DraftPlans = new List<DraftPlan>(await draftPlans);
+        GalacticEvents = new List<GalacticEvent>(await galacticEvents);
         Expansions = new List<Expansion>(await expansions);
         Factions = new List<Faction>(await factions);
         People = new List<Person>(await people);
@@ -309,6 +326,7 @@
                     UtcDate = _play.UtcDate!.Value,
                     VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList(),
                     HouseRuleIdentifiers = _play.HouseRules.Select(x => x.Identifier).ToList(),
+                    GalacticEventIdentifiers = _play.GalacticEvents.Select(x => x.Identifier).ToList(),
                     DraftPlanIdentifier = _play.DraftPlan?.Identifier
                 });
         }
@@ -333,6 +351,7 @@
                     UtcDate = _play.UtcDate!.Value,
                     VariantIdentifiers = _play.Variants.Select(x => x.Identifier).ToList(),
                     HouseRuleIdentifiers = _play.HouseRules.Select(x => x.Identifier).ToList(),
+                    GalacticEventIdentifiers = _play.GalacticEvents.Select(x => x.Identifier).ToList(),
                     DraftPlanIdentifier = _play.DraftPlan?.Identifier
                 });
         }
@@ -376,6 +395,11 @@
                                || _play.Expansions.Any(x => faction.ExpansionIdentifiers.Contains(x.Identifier));
     }
 
+    private bool IsInPlay(GalacticEvent galacticEvent)
+    {
+        return _play.Expansions.Any(x => x.Identifier == galacticEvent.ExpansionIdentifier);
+    }
+
     /// <returns>Each tile on the map that is in none of the chosen expansions, with those that it is in</returns>
     private List<string> TilesNeedingExpansions()
     {
@@ -399,6 +423,11 @@
     }
 
     private string ToStringFunc(HouseRule? arg)
+    {
+        return arg?.Name ?? string.Empty;
+    }
+
+    private string ToStringFunc(GalacticEvent? arg)
     {
         return arg?.Name ?? string.Empty;
     }
@@ -439,6 +468,7 @@
         public IEnumerable<Variant> Variants { get; set; } = new HashSet<Variant>();
         public IEnumerable<HouseRule> HouseRules { get; set; } = new HashSet<HouseRule>();
         public DraftPlan? DraftPlan { get; set; }
+        public IEnumerable<GalacticEvent> GalacticEvents { get; set; } = new HashSet<GalacticEvent>();
         public IEnumerable<Expansion> Expansions { get; set; } = new HashSet<Expansion>();
         public ICollection<PlayerModel> Players { get; set; } = new HashSet<PlayerModel>();
         

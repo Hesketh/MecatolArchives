@@ -67,6 +67,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("ExpansionTile");
                 });
 
+            modelBuilder.Entity("GalacticEventPlay", b =>
+                {
+                    b.Property<Guid>("GalacticEventsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlaysIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("GalacticEventsIdentifier", "PlaysIdentifier");
+
+                    b.HasIndex("PlaysIdentifier");
+
+                    b.ToTable("GalacticEventPlay");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Colour", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -455,6 +470,26 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("FactionIcons");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.GalacticEvent", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExpansionIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("ExpansionIdentifier");
+
+                    b.ToTable("GalacticEvents");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.HouseRule", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -783,6 +818,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GalacticEventPlay", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.GalacticEvent", null)
+                        .WithMany()
+                        .HasForeignKey("GalacticEventsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", null)
+                        .WithMany()
+                        .HasForeignKey("PlaysIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionIcon", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", "Faction")
@@ -792,6 +842,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .IsRequired();
 
                     b.Navigation("Faction");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.GalacticEvent", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", "Expansion")
+                        .WithMany("GalacticEvents")
+                        .HasForeignKey("ExpansionIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Expansion");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Person", b =>
@@ -900,6 +961,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlan", b =>
                 {
                     b.Navigation("Plays");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Expansion", b =>
+                {
+                    b.Navigation("GalacticEvents");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>

@@ -17,6 +17,7 @@ public sealed class Play : IEntity
         VariantIdentifiers = new List<Guid>(model.Variants.Select(x => x.Identifier));
         HouseRuleIdentifiers = new List<Guid>(model.HouseRules.Select(x => x.Identifier));
         DraftPlanIdentifier = model.DraftPlan?.Identifier;
+        GalacticEventIdentifiers = new List<Guid>(model.GalacticEvents.Select(x => x.Identifier));
         ExpansionIdentifiers = new List<Guid>(model.Expansions.Select(x => x.Identifier));
         Players = new List<Post.Player>(model.Players.Select(x => new Post.Player(x)));
     }
@@ -32,6 +33,7 @@ public sealed class Play : IEntity
     public ICollection<Guid> VariantIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Guid> HouseRuleIdentifiers { get; set; } = new HashSet<Guid>();
     public Guid? DraftPlanIdentifier { get; set; }
+    public ICollection<Guid> GalacticEventIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Guid> ExpansionIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Post.Player> Players { get; set; } = new HashSet<Post.Player>();
 }

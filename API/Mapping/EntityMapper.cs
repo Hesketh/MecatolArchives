@@ -87,6 +87,27 @@ public static class EntityMapper
     }
     #endregion
 
+    #region GalacticEvent
+    public static DTM.GalacticEvent ToTransfer(this DBM.GalacticEvent entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name,
+        ExpansionIdentifier = entity.ExpansionIdentifier
+    };
+
+    public static DBM.GalacticEvent ToEntity(this DTPost.GalacticEvent model) => new()
+    {
+        Name = model.Name,
+        ExpansionIdentifier = model.ExpansionIdentifier
+    };
+
+    public static void ApplyTo(this DTM.GalacticEvent model, DBM.GalacticEvent entity)
+    {
+        entity.Name = model.Name;
+        entity.ExpansionIdentifier = model.ExpansionIdentifier;
+    }
+    #endregion
+
     #region DraftPlan
     public static DTM.DraftPlan ToTransfer(this DBM.DraftPlan entity) => new()
     {
@@ -176,10 +197,11 @@ public static class EntityMapper
         Expansions = entity.Expansions.Select(x => x.ToTransfer()).ToList(),
         Variants = entity.Variants.Select(x => x.ToTransfer()).ToList(),
         HouseRules = entity.HouseRules.Select(x => x.ToTransfer()).ToList(),
-        DraftPlan = entity.DraftPlan?.ToTransfer()
+        DraftPlan = entity.DraftPlan?.ToTransfer(),
+        GalacticEvents = entity.GalacticEvents.Select(x => x.ToTransfer()).ToList()
     };
 
-    /// <remarks>The players, expansions, variants, house rules and draft plan must be looked up and set by the caller</remarks>
+    /// <remarks>The players, expansions, variants, house rules, galactic events and draft plan must be looked up and set by the caller</remarks>
     public static DBM.Play ToEntity(this DTPost.Play model) => new()
     {
         UtcDate = model.UtcDate,
@@ -188,7 +210,7 @@ public static class EntityMapper
         Map = model.Map
     };
 
-    /// <remarks>The players, expansions, variants, house rules and draft plan must be looked up and set by the caller</remarks>
+    /// <remarks>The players, expansions, variants, house rules, galactic events and draft plan must be looked up and set by the caller</remarks>
     public static void ApplyTo(this DTPut.Play model, DBM.Play entity)
     {
         entity.UtcDate = model.UtcDate;

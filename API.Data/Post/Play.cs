@@ -13,6 +13,7 @@ public sealed class Play
     public ICollection<Guid> VariantIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Guid> HouseRuleIdentifiers { get; set; } = new HashSet<Guid>();
     public Guid? DraftPlanIdentifier { get; set; }
+    public ICollection<Guid> GalacticEventIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Guid> ExpansionIdentifiers { get; set; } = new HashSet<Guid>();
     public ICollection<Player> Players { get; set; } = new HashSet<Player>();
 }

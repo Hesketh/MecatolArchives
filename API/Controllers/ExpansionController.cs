@@ -5,6 +5,7 @@ using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hesketh.MecatolArchives.API.Controllers;
 
@@ -13,10 +14,12 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 [Authorize(Policy = AuthPolicies.Admin)]
 public sealed class ExpansionController : ControllerBase
 {
+    private readonly MecatolArchivesDbContext _db;
     private readonly CrudControllerHelper<Expansion, Data.Expansion, Data.Expansion, Data.Post.Expansion> _crud;
 
     public ExpansionController(MecatolArchivesDbContext db)
     {
+        _db = db;
         _crud = new CrudControllerHelper<Expansion, Data.Expansion, Data.Expansion, Data.Post.Expansion>(db,
             EntityMapper.ToTransfer, EntityMapper.ToEntity, EntityMapper.ApplyTo);
     }
@@ -50,6 +53,9 @@ public sealed class ExpansionController : ControllerBase
     [HttpDelete("{identifier}")]
     public async Task<IActionResult> Delete(Guid identifier)
     {
+        if (await _db.GalacticEvents.AnyAsync(x => x.ExpansionIdentifier == identifier))
+            return Conflict("It has galactic events");
+
         return await _crud.DeleteAsync(identifier,
             play => play.Expansions.Any(x => x.Identifier == identifier));
     }
