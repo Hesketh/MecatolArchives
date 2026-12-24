@@ -3,10 +3,12 @@
 @using System.Globalization
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject MapClient MapClient
 @inject TileClient TileClient
 @inject ExpansionClient ExpansionClient
+@inject FactionClient FactionClient
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -20,10 +22,17 @@
         <MudButton Href="maps">All maps</MudButton>
     </div>
 
+    @if (_saved != null)
+    {
+        <MudText Typo="Typo.subtitle1">@_saved.Name</MudText>
+        <MudText Typo="Typo.body2" Class="mb-2" Style="white-space: pre-line">@_saved.Description</MudText>
+    }
+
     <div class="d-flex flex-wrap align-center gap-4 mb-2">
         <MudSelect T="Guid" MultiSelection="true" Label="Expansions" SelectedValues="_selected"
-                   SelectedValuesChanged="SelectExpansions" ToStringFunc="NameExpansion" Style="min-width: 280px">
-            @foreach (var expansion in _expansions.Where(x => !x.Hidden || _selected.Contains(x.Identifier)))
+                   SelectedValuesChanged="SelectExpansions" ToStringFunc="NameExpansion" Style="min-width: 280px"
+                   SelectAll="true" SelectAllText="Select all">
+            @foreach (var expansion in ListedExpansions)
             {
                 <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
             }
@@ -57,7 +66,9 @@
                 @foreach (var slot in _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused))
                 {
                     var number = slot.Kind == MapSlotKind.Open ? _tiles.GetValueOrDefault(slot.Index) : slot.Number;
-                    var open = slot.Kind == MapSlotKind.Open;
+                    var open = slot.Kind is MapSlotKind.Open or MapSlotKind.Home;
+                    if (slot.Kind == MapSlotKind.Home)
+                        number = _tiles.GetValueOrDefault(slot.Index);
 
                     <div @key="slot.Index"
                          class="@SlotClass(slot, number)" style="@SlotStyle(slot)" title="@SlotTitle(slot, number)"
@@ -86,7 +97,16 @@
         </MudItem>
 
         <MudItem xs="12" md="4">
-            <MudText Typo="Typo.subtitle2">TILES (@_palette.Count)</MudText>
+            <div class="d-flex align-center justify-space-between">
+                <MudText Typo="Typo.subtitle2">@(_showHomes ? "HOME SYSTEMS" : "TILES") (@_palette.Count)</MudText>
+                <MudSwitch T="bool" Value="_showHomes" ValueChanged="ShowHomes" Color="Color.Primary" Label="Home systems"/>
+            </div>
+            @if (_showHomes)
+            {
+                <MudText Typo="Typo.caption" Class="d-block mb-2">
+                    These go in the home positions. They are the tiles marked as home systems under Data &gt; Tiles, or given to a faction.
+                </MudText>
+            }
             @if (_picked is { From: { } from })
             {
                 <MudButton Size="Size.Small" Variant="MudBlazor.Variant.Outlined" OnClick="@(() => Remove(from))">
@@ -138,8 +158,6 @@
 
     <MudDivider Class="my-4"/>
 
-    <MudTextField @bind-Value="_name" Label="Name" MaxLength="@Map.MaxNameLength" ReadOnly="!Authenticated"/>
-    <MudTextField @bind-Value="_description" Label="Description" Lines="3" MaxLength="@Map.MaxDescriptionLength" ReadOnly="!Authenticated"/>
     <MudTextField T="string" Value="@MapText" Label="Map string, which can be given to a game" ReadOnly="true" Lines="2"/>
 
     @if (Identifier != null)
@@ -156,10 +174,6 @@
                 <MudButton Color="Color.Error" OnClick="Delete">Delete</MudButton>
             }
         </div>
-    }
-    else
-    {
-        <MudText Typo="Typo.body2" Class="mt-2">Only admins can save maps.</MudText>
     }
 </MudPaper>
 
@@ -184,6 +198,8 @@
     private Map? _saved;
     private string _name = string.Empty;
     private string? _description;
+    private HashSet<string> _factionHomes = [];
+    private bool _showHomes;
     private bool _randomising;
     private bool _saving;
     private bool _loaded;
@@ -223,6 +239,7 @@
             _images = (await TileClient.GetAsync()).ToHashSet();
             _tileExpansions = await TileClient.GetExpansionsAsync();
             _details = await TileClient.GetDetailsAsync();
+            _factionHomes = (await FactionClient.GetAsync()).Select(x => x.HomeTile).OfType<string>().ToHashSet();
 
             if (Identifier is not { } identifier) return;
 
@@ -249,21 +266,47 @@
                || expansions.Any(_selected.Contains);
     }
 
+    // Only those with tiles, other than any already chosen so that they can be taken off
+    private IEnumerable<Expansion> ListedExpansions => _expansions.Where(x =>
+        _selected.Contains(x.Identifier)
+        || !x.Hidden && _tileExpansions.Values.Any(y => y.Contains(x.Identifier)));
+
+    /// <returns>Whether a tile goes in a home position</returns>
+    private bool IsHome(string number)
+    {
+        // The gate to the Creuss home system is put where their home would be
+        return number == "17" || _factionHomes.Contains(number) || _details.GetValueOrDefault(number)?.HomeSystem == true;
+    }
+
+    private bool Fits(string number, MapSlot slot)
+    {
+        return slot.Kind == (IsHome(number) ? MapSlotKind.Home : MapSlotKind.Open);
+    }
+
+    private void ShowHomes(bool show)
+    {
+        _showHomes = show;
+        _picked = null;
+        Refresh();
+    }
+
     private void Refresh()
     {
         var placed = _tiles.Values.ToHashSet();
-        var choices = _images
-            .Where(x => IsAvailable(x) && MapGenerator.CanBePlaced(x, _details.GetValueOrDefault(x)))
+        var available = _images.Where(IsAvailable).ToList();
+        var systems = available
+            .Where(x => !IsHome(x) && MapGenerator.CanBePlaced(x, _details.GetValueOrDefault(x)))
             .ToList();
-        _unrecorded = choices.Count(x => !_details.ContainsKey(x));
-        _palette = choices.Where(x => !placed.Contains(x))
+        _unrecorded = systems.Count(x => !_details.ContainsKey(x));
+        _palette = (_showHomes ? available.Where(IsHome) : systems)
+            .Where(x => !placed.Contains(x))
             .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
             .ThenBy(x => x, StringComparer.Ordinal)
             .ToList();
 
-        var systems = _tiles.Where(x => _details.ContainsKey(x.Value))
+        var values = _tiles.Where(x => _details.ContainsKey(x.Value))
             .ToDictionary(x => x.Key, x => SliceValue.Of(_details[x.Value]));
-        _slices = new MapBalance(_layout).Slices(systems);
+        _slices = new MapBalance(_layout).Slices(values);
 
         var shown = _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused).ToList();
         _left = shown.Min(x => GetCorner(x).X);
@@ -293,7 +336,8 @@
         _layout = MapLayout.For(count);
 
         // Keeps the tiles that still have somewhere to be
-        var gone = _tiles.Keys.Where(x => x >= _layout.Slots.Count || _layout.Slots[x].Kind != MapSlotKind.Open).ToList();
+        var gone = _tiles.Where(x => x.Key >= _layout.Slots.Count || !Fits(x.Value, _layout.Slots[x.Key]))
+            .Select(x => x.Key).ToList();
         foreach (var index in gone)
             _tiles.Remove(index);
 
@@ -303,7 +347,7 @@
 
     private async Task Randomise()
     {
-        var available = _details.Where(x => _images.Contains(x.Key) && IsAvailable(x.Key))
+        var available = _details.Where(x => _images.Contains(x.Key) && IsAvailable(x.Key) && !IsHome(x.Key))
             .ToDictionary(x => x.Key, x => x.Value);
         var layout = _layout;
 
@@ -315,7 +359,9 @@
             // The number of players may have changed in the meantime
             if (layout != _layout) return;
 
-            _tiles.Clear();
+            // Home systems that have been placed are kept
+            foreach (var index in _tiles.Where(x => !IsHome(x.Value)).Select(x => x.Key).ToList())
+                _tiles.Remove(index);
             foreach (var (index, number) in map)
                 _tiles[index] = number;
             Refresh();
@@ -364,7 +410,7 @@
 
     private void Click(MapSlot slot)
     {
-        if (slot.Kind != MapSlotKind.Open) return;
+        if (slot.Kind is not (MapSlotKind.Open or MapSlotKind.Home)) return;
 
         if (_picked == null)
             _picked = _tiles.TryGetValue(slot.Index, out var number) ? new Picked(number, slot.Index) : null;
@@ -381,7 +427,14 @@
     /// </summary>
     private void Place(Picked tile, MapSlot slot)
     {
-        if (slot.Kind != MapSlotKind.Open || tile.From == slot.Index) return;
+        if (slot.Kind is not (MapSlotKind.Open or MapSlotKind.Home) || tile.From == slot.Index) return;
+        if (!Fits(tile.Number, slot))
+        {
+            Snackbar.Add(IsHome(tile.Number)
+                ? "Home systems go in the home positions"
+                : "Only home systems go in the home positions", Severity.Info);
+            return;
+        }
 
         if (tile.From is { } from)
         {
@@ -404,11 +457,23 @@
 
     private async Task Save()
     {
-        if (string.IsNullOrWhiteSpace(_name) || _tiles.Count == 0)
+        if (_tiles.Count == 0)
         {
-            Snackbar.Add("A map needs a name and at least one tile", Severity.Error);
+            Snackbar.Add("A map needs at least one tile", Severity.Error);
             return;
         }
+
+        var parameters = new DialogParameters<SaveMapDialog>
+        {
+            { x => x.Name, _name },
+            { x => x.Description, _description }
+        };
+        var dialog = await DialogService.ShowAsync<SaveMapDialog>("Save map", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+        if ((await dialog.Result).Data is not SaveMapDialog.Details details) return;
+
+        // Kept even if the save fails, so that they need not be typed again
+        (_name, _description) = (details.Name, details.Description);
 
         _saving = true;
         await Snackbar.TryAsync(async () =>
@@ -463,7 +528,7 @@
     {
         var picked = _picked?.From == slot.Index ? " map-picked" : null;
         var home = slot.Kind == MapSlotKind.Home ? " map-board-home" : null;
-        var open = slot.Kind == MapSlotKind.Open ? " map-board-open" : null;
+        var open = slot.Kind is MapSlotKind.Open or MapSlotKind.Home ? " map-board-open" : null;
         return $"map-board-slot{open}{home}{picked}";
     }
 
@@ -474,7 +539,8 @@
 
     private string SlotTitle(MapSlot slot, string? number)
     {
-        if (slot.Kind == MapSlotKind.Home) return $"Home of player {HomeNumber(slot)}";
+        if (slot.Kind == MapSlotKind.Home)
+            return number == null ? $"Home of player {HomeNumber(slot)}" : $"Home of player {HomeNumber(slot)}, {Describe(number)}";
         return number == null ? "Empty" : Describe(number);
     }
 

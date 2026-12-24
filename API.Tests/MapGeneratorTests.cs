@@ -138,6 +138,16 @@ public sealed class MapGeneratorTests
     }
 
     [Fact]
+    public void A_map_string_keeps_home_systems_that_have_been_placed()
+    {
+        var layout = MapLayout.For(6);
+        var home = layout.Slots.First(x => x.Kind == MapSlotKind.Home).Index;
+        var map = new Dictionary<int, string> { [home] = "1", [1] = "19" };
+
+        Assert.Equal(map, layout.ReadTiles(layout.ToMapString(map)));
+    }
+
+    [Fact]
     public void Hyperlanes_join_the_systems_at_their_ends()
     {
         var layout = MapLayout.For(7);

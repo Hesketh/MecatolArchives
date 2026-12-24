@@ -1,0 +1,37 @@
+@using Hesketh.MecatolArchives.API.Data
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField T="string" @bind-Value="_name" Label="Name" Immediate="true" AutoFocus="true" MaxLength="@Map.MaxNameLength"/>
+        <MudTextField T="string" @bind-Value="_description" Label="Description" Immediate="true" Lines="3" MaxLength="@Map.MaxDescriptionLength"/>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_name)"
+                   OnClick="Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    public sealed record Details(string Name, string? Description);
+
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public string? Description { get; set; }
+
+    private string _name = string.Empty;
+    private string? _description;
+
+    protected override void OnInitialized()
+    {
+        _name = Name;
+        _description = Description;
+    }
+
+    private void Save()
+    {
+        MudDialog.Close(DialogResult.Ok(new Details(_name.Trim(), _description)));
+    }
+}

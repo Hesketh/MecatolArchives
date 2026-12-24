@@ -5,6 +5,7 @@
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject MapClient MapClient
 @inject ExpansionClient ExpansionClient
+@inject TileClient TileClient
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 
@@ -40,19 +41,23 @@
         <MudText>No saved maps match these filters.</MudText>
     }
 
-    <MudGrid>
-        @foreach (var map in Shown)
-        {
-            <MudItem @key="map.Identifier" xs="12" sm="6" md="4">
-                <MudPaper Class="pa-3" Outlined="true" Style="height: 100%">
-                    <MudLink Href="@($"maps/{map.Identifier}")" Typo="Typo.h6">@map.Name</MudLink>
-                    <MudText Typo="Typo.caption" Class="d-block">@map.PlayerCount players · @NameExpansions(map)</MudText>
-                    <MudText Typo="Typo.body2" Class="my-2" Style="white-space: pre-line">@map.Description</MudText>
-                    <MapViewer Map="@map.Tiles"/>
-                </MudPaper>
-            </MudItem>
-        }
-    </MudGrid>
+    @* An empty grid would pull the bottom of the panel up over what is above it *@
+    @if (Shown.Count > 0)
+    {
+        <MudGrid>
+            @foreach (var map in Shown)
+            {
+                <MudItem @key="map.Identifier" xs="12" sm="6" md="4">
+                    <MudPaper Class="pa-3" Outlined="true" Style="height: 100%">
+                        <MudLink Href="@($"maps/{map.Identifier}")" Typo="Typo.h6">@map.Name</MudLink>
+                        <MudText Typo="Typo.caption" Class="d-block">@map.PlayerCount players · @NameExpansions(map)</MudText>
+                        <MudText Typo="Typo.body2" Class="my-2" Style="white-space: pre-line">@map.Description</MudText>
+                        <MapViewer Map="@map.Tiles"/>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
 </MudPaper>
 
 @code
@@ -64,12 +69,14 @@
 
     private List<Map>? _maps;
     private List<Expansion> _expansions = [];
+    private HashSet<Guid> _withTiles = [];
 
     protected override async Task OnInitializedAsync()
     {
         await Snackbar.TryAsync(async () =>
         {
             _expansions = (await ExpansionClient.GetAsync()).ToList();
+            _withTiles = (await TileClient.GetExpansionsAsync()).Values.SelectMany(x => x).ToHashSet();
             _maps = (await MapClient.GetAsync()).ToList();
         }, "Could not load the maps");
     }
@@ -107,7 +114,7 @@
 
         // Any hidden ones already chosen are still listed, so that they can be cleared
         return _expansions
-            .Where(x => !x.Hidden || with.Contains(x.Identifier) || without.Contains(x.Identifier))
+            .Where(x => !x.Hidden && _withTiles.Contains(x.Identifier) || with.Contains(x.Identifier) || without.Contains(x.Identifier))
             .Select(expansion =>
             {
                 var id = expansion.Identifier;

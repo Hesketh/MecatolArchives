@@ -143,14 +143,14 @@ public sealed class MapLayout
     }
 
     /// <summary>
-    /// The map string of this layout with the given tiles in its open positions
+    /// The map string of this layout with the given tiles in its open and home positions
     /// </summary>
     public string ToMapString(IReadOnlyDictionary<int, string> tiles)
     {
         var tokens = Slots.Select(x => x.Kind switch
         {
             MapSlotKind.Mecatol => $"{{{x.Number}}}",
-            MapSlotKind.Home => "0",
+            MapSlotKind.Home => tiles.GetValueOrDefault(x.Index) ?? "0",
             MapSlotKind.Hyperlane => $"{x.Number}{x.Rotation}",
             MapSlotKind.Open => tiles.GetValueOrDefault(x.Index) ?? "-1",
             _ => "-1"
@@ -162,12 +162,12 @@ public sealed class MapLayout
         return string.Join(' ', tokens);
     }
 
-    /// <returns>The tiles of a map string that are in open positions of this layout, by position</returns>
+    /// <returns>The tiles of a map string that are in open or home positions of this layout, by position</returns>
     public Dictionary<int, string> ReadTiles(string? map)
     {
         var tiles = new Dictionary<int, string>();
         foreach (var tile in MapString.Parse(map) ?? [])
-            if (tile.Number != null && At(tile.Q, tile.R) is { Kind: MapSlotKind.Open } slot)
+            if (tile.Number != null && At(tile.Q, tile.R) is { Kind: MapSlotKind.Open or MapSlotKind.Home } slot)
                 tiles[slot.Index] = tile.Number;
 
         return tiles;
