@@ -2,6 +2,7 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @inject ExpansionClient ExpansionClient
+@inject FactionClient FactionClient
 @inject PersonClient PersonClient
 @inject StatisticClient StatisticClient
 @inject NavigationManager NavigationManager
@@ -13,6 +14,8 @@
             <FilterMenu Label="Player Count" Options="@GetPlayerCountOptions()" />
             <FilterMenu Label="Players" Hint="@WithOrWithoutHint"
                         Options="@GetOptions(_people.Select(x => (x.Identifier, x.Name)), WithPeopleName, WithPeople, WithoutPeopleName, WithoutPeople)" />
+            <FilterMenu Label="Factions" Hint="@WithOrWithoutHint"
+                        Options="@GetOptions(_factions.Select(x => (x.Identifier, x.Name)), WithFactionsName, WithFactions, WithoutFactionsName, WithoutFactions)" />
             <FilterMenu Label="Expansions" Hint="@WithOrWithoutHint"
                         Options="@GetOptions(_expansions.Select(x => (x.Identifier, x.Name)), WithName, With, WithoutName, Without)" />
         </MudGrid>
@@ -30,6 +33,8 @@
     private const string PlayerCountsName = "players";
     private const string WithPeopleName = "withPeople";
     private const string WithoutPeopleName = "withoutPeople";
+    private const string WithFactionsName = "withFactions";
+    private const string WithoutFactionsName = "withoutFactions";
     private const string WithName = "with";
     private const string WithoutName = "without";
 
@@ -37,6 +42,8 @@
     [SupplyParameterFromQuery(Name = PlayerCountsName)] public int[]? PlayerCounts { get; set; }
     [SupplyParameterFromQuery(Name = WithPeopleName)] public Guid[]? WithPeople { get; set; }
     [SupplyParameterFromQuery(Name = WithoutPeopleName)] public Guid[]? WithoutPeople { get; set; }
+    [SupplyParameterFromQuery(Name = WithFactionsName)] public Guid[]? WithFactions { get; set; }
+    [SupplyParameterFromQuery(Name = WithoutFactionsName)] public Guid[]? WithoutFactions { get; set; }
     [SupplyParameterFromQuery(Name = WithName)] public Guid[]? With { get; set; }
     [SupplyParameterFromQuery(Name = WithoutName)] public Guid[]? Without { get; set; }
 
@@ -55,6 +62,7 @@
     private int[] _playerCounts = [];
     private IEnumerable<Expansion> _expansions = [];
     private IEnumerable<Person> _people = [];
+    private IEnumerable<Faction> _factions = [];
     private PlayFilter? _filter;
 
     protected override async Task OnInitializedAsync()
@@ -62,11 +70,13 @@
         var playerCounts = StatisticClient.GetPlayerCounts();
         var expansions = ExpansionClient.GetAsync();
         var people = PersonClient.GetAsync();
-        await Task.WhenAll(playerCounts, expansions, people);
+        var factions = FactionClient.GetAsync();
+        await Task.WhenAll(playerCounts, expansions, people, factions);
 
         _playerCounts = await playerCounts;
         _expansions = await expansions;
         _people = (await people).Where(x => !x.HideFromStatistics).ToList();
+        _factions = (await factions).Where(x => !x.HideFromStatistics).OrderBy(x => x.Name).ToList();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -76,6 +86,8 @@
             PlayerCounts = PlayerCounts ?? [],
             WithPeople = WithPeople ?? [],
             WithoutPeople = WithoutPeople ?? [],
+            WithFactions = WithFactions ?? [],
+            WithoutFactions = WithoutFactions ?? [],
             WithExpansions = With ?? [],
             WithoutExpansions = Without ?? []
         };
@@ -84,6 +96,8 @@
         if (_filter != null && _filter.PlayerCounts.SequenceEqual(filter.PlayerCounts)
                             && _filter.WithPeople.SequenceEqual(filter.WithPeople)
                             && _filter.WithoutPeople.SequenceEqual(filter.WithoutPeople)
+                            && _filter.WithFactions.SequenceEqual(filter.WithFactions)
+                            && _filter.WithoutFactions.SequenceEqual(filter.WithoutFactions)
                             && _filter.WithExpansions.SequenceEqual(filter.WithExpansions)
                             && _filter.WithoutExpansions.SequenceEqual(filter.WithoutExpansions))
             return;
@@ -98,12 +112,13 @@
 
     public bool IsFiltered => _filter != null && (_filter.PlayerCounts.Length > 0
                                                   || _filter.WithPeople.Length > 0 || _filter.WithoutPeople.Length > 0
+                                                  || _filter.WithFactions.Length > 0 || _filter.WithoutFactions.Length > 0
                                                   || _filter.WithExpansions.Length > 0 || _filter.WithoutExpansions.Length > 0);
 
     private void Clear()
     {
-        NavigateTo((PlayerCountsName, null), (WithPeopleName, null), (WithoutPeopleName, null), (WithName, null),
-            (WithoutName, null));
+        NavigateTo((PlayerCountsName, null), (WithPeopleName, null), (WithoutPeopleName, null),
+            (WithFactionsName, null), (WithoutFactionsName, null), (WithName, null), (WithoutName, null));
     }
 
     private void NavigateTo(params (string Name, object? Value)[] parameters)

@@ -21,6 +21,16 @@ public class PlayFilter
     public Guid[] WithoutPeople { get; set; } = [];
 
     /// <summary>
+    /// All of these factions were played in the game, possibly along with others.
+    /// </summary>
+    public Guid[] WithFactions { get; set; } = [];
+
+    /// <summary>
+    /// None of these factions were played in the game
+    /// </summary>
+    public Guid[] WithoutFactions { get; set; } = [];
+
+    /// <summary>
     /// The game used all of these expansions
     /// </summary>
     public Guid[] WithExpansions { get; set; } = [];

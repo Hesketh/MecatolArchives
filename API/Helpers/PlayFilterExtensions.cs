@@ -18,6 +18,12 @@ public static class PlayFilterExtensions
         if (filter.WithoutPeople.Length > 0)
             plays = plays.Where(x => !x.Players.Any(y => filter.WithoutPeople.Contains(y.Person.Identifier)));
 
+        foreach (var faction in filter.WithFactions)
+            plays = plays.Where(x => x.Players.Any(y => y.Faction.Identifier == faction));
+
+        if (filter.WithoutFactions.Length > 0)
+            plays = plays.Where(x => !x.Players.Any(y => filter.WithoutFactions.Contains(y.Faction.Identifier)));
+
         foreach (var expansion in filter.WithExpansions)
             plays = plays.Where(x => x.Expansions.Any(y => y.Identifier == expansion));
 

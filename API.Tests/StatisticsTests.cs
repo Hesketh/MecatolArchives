@@ -176,6 +176,30 @@ public sealed class StatisticsTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Results_can_be_filtered_by_the_factions_in_the_game()
+    {
+        var ada = await CreatePlayer(points: 10, winner: true);
+        var grace = await CreatePlayer();
+        var joan = await CreatePlayer();
+        await CreatePlay([ada, grace]);
+        await CreatePlay([ada, joan]);
+        await CreatePlay([ada, grace, joan]);
+
+        await AssertPlays(3, new PlayFilter { WithFactions = [ada.FactionIdentifier] });
+        await AssertPlays(1, new PlayFilter { WithFactions = [grace.FactionIdentifier, joan.FactionIdentifier] });
+        await AssertPlays(1, new PlayFilter { WithoutFactions = [grace.FactionIdentifier] });
+        await AssertPlays(1, new PlayFilter
+            { WithFactions = [grace.FactionIdentifier], WithoutFactions = [joan.FactionIdentifier] });
+
+        // Ada was in every game, so has as many plays as there are matching games
+        async Task AssertPlays(int plays, PlayFilter filter)
+        {
+            Assert.Equal(plays, Find(await Statistics.GetPeopleStatistics(filter), ada.PersonIdentifier)!.Plays);
+            Assert.Equal(plays, Find(await Statistics.GetFactionStatistics(filter), ada.FactionIdentifier)!.Plays);
+        }
+    }
+
+    [Fact]
     public async Task A_persons_results_are_split_by_faction()
     {
         var ada = await CreatePlayer(points: 10, winner: true);

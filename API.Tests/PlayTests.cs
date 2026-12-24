@@ -232,6 +232,11 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
         await AssertFound([together], new PlayFilter { WithPeople = [ada.PersonIdentifier, grace.PersonIdentifier] });
         await AssertFound([other], new PlayFilter { WithoutPeople = [ada.PersonIdentifier] });
         await AssertFound([other, alone], new PlayFilter { PlayerCounts = [1] });
+        await AssertFound([together, alone], new PlayFilter { WithFactions = [ada.FactionIdentifier] });
+        await AssertFound([together],
+            new PlayFilter { WithFactions = [ada.FactionIdentifier, grace.FactionIdentifier] });
+        await AssertFound([other], new PlayFilter { WithoutFactions = [ada.FactionIdentifier] });
+        await AssertFound([], new PlayFilter { WithoutFactions = [ada.FactionIdentifier, grace.FactionIdentifier] });
         await AssertFound([together], new PlayFilter { WithExpansions = [expansion.Identifier] });
         await AssertFound([other, alone], new PlayFilter { WithoutExpansions = [expansion.Identifier] });
         await AssertFound([alone], new PlayFilter { PlayerCounts = [1], WithPeople = [ada.PersonIdentifier] });
