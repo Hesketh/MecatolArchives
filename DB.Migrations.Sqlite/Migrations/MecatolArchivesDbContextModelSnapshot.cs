@@ -486,6 +486,34 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("Plays");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PlayImage", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("PlayIdentifier");
+
+                    b.ToTable("PlayImages");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Player", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -653,6 +681,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasForeignKey("DraftPlanIdentifier");
 
                     b.Navigation("DraftPlan");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PlayImage", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
+                        .WithMany()
+                        .HasForeignKey("PlayIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Play");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Player", b =>

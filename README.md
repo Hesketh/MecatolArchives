@@ -23,4 +23,6 @@ Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) 
 
 Each faction can be given the tile of its home system under Data > Factions. Where that tile is on the map of a game, the player of the faction is shown on it.
 
+Admins can add pictures to a game from its page, as PNG, WebP or JPEG images of up to 10 MB. Only admins can see them. They are kept in the database.
+
 Logging in uses Microsoft Entra ID. See [docs/authentication.md](docs/authentication.md) for how to set up the app registrations, run the site locally and configure other environments.

@@ -491,6 +491,34 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("Plays");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PlayImage", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("PlayIdentifier");
+
+                    b.ToTable("PlayImages");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Player", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -658,6 +686,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("DraftPlanIdentifier");
 
                     b.Navigation("DraftPlan");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PlayImage", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
+                        .WithMany()
+                        .HasForeignKey("PlayIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Play");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Player", b =>

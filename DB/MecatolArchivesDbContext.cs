@@ -19,6 +19,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<HouseRule> HouseRules { get; set; } = null!;
     public DbSet<Person> People { get; set; } = null!;
     public DbSet<Play> Plays { get; set; } = null!;
+    public DbSet<PlayImage> PlayImages { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
     public DbSet<Tile> Tiles { get; set; } = null!;
     public DbSet<Variant> Variants { get; set; } = null!;
@@ -43,6 +44,15 @@ public sealed class MecatolArchivesDbContext : DbContext
             tile.HasKey(x => x.Number);
             tile.Property(x => x.Number).HasMaxLength(32);
             tile.Property(x => x.ContentType).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<PlayImage>(image =>
+        {
+            image.HasKey(x => x.Identifier);
+            image.HasOne(x => x.Play).WithMany()
+                .HasForeignKey(x => x.PlayIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            image.Property(x => x.ContentType).HasMaxLength(50);
         });
 
         SeedExpansions(modelBuilder);

@@ -1,0 +1,97 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PlayImageClient PlayImageClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudCard Style="margin-bottom: 16px">
+    <MudCardHeader>
+        <MudText Typo="Typo.h4" Style="margin: 16px">Images</MudText>
+        <MudSpacer/>
+        <MudButton HtmlTag="label" for="play-images" Variant="MudBlazor.Variant.Outlined" Disabled="_uploading">Upload images</MudButton>
+        <InputFile id="play-images" accept="image/png,image/webp,image/jpeg" multiple style="display: none" OnChange="Upload"/>
+    </MudCardHeader>
+    <MudCardContent>
+        <MudText Typo="Typo.body2" Class="px-4 pb-2">Only admins can see these.</MudText>
+
+        @if (_uploading)
+        {
+            <MudProgressLinear Indeterminate="true"/>
+        }
+
+        <div class="d-flex flex-wrap px-2">
+            @foreach (var (image, index) in _images.Select((image, index) => (image, index + 1)))
+            {
+                var source = PlayImageHelper.GetPlayImage(PlayIdentifier, image.Identifier);
+                <div @key="image.Identifier" class="d-flex flex-column align-center ma-2">
+                    <a href="@source" target="_blank">
+                        <img src="@source" alt="Image @index" loading="lazy" style="width: 240px; max-width: 100%; height: 180px; object-fit: cover"/>
+                    </a>
+                    <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete image {index}")" OnClick="@(() => Delete(image))"/>
+                </div>
+            }
+        </div>
+    </MudCardContent>
+</MudCard>
+
+@code
+{
+    private const int MaxImageBytes = 10 * 1024 * 1024;
+    private const int MaxFiles = 20;
+
+    private List<PlayImage> _images = [];
+    private bool _uploading;
+
+    [Parameter] public Guid PlayIdentifier { get; set; }
+
+    protected override Task OnParametersSetAsync()
+    {
+        return Snackbar.TryAsync(Load, "Could not load the images");
+    }
+
+    private async Task Load()
+    {
+        _images = (await PlayImageClient.GetAsync(PlayIdentifier)).ToList();
+    }
+
+    private async Task Upload(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount > MaxFiles)
+        {
+            Snackbar.Add($"No more than {MaxFiles} images can be uploaded at once", Severity.Error);
+            return;
+        }
+
+        _uploading = true;
+        foreach (var file in args.GetMultipleFiles(MaxFiles))
+        {
+            if (file.Size > MaxImageBytes)
+            {
+                Snackbar.Add($"Could not upload {file.Name}. The image must be smaller than 10 MB", Severity.Error);
+                continue;
+            }
+
+            await Snackbar.TryAsync(async () =>
+            {
+                await using var stream = file.OpenReadStream(MaxImageBytes);
+                using var content = new MemoryStream();
+                await stream.CopyToAsync(content);
+                await PlayImageClient.AddAsync(PlayIdentifier, content.ToArray());
+            }, $"Could not upload {file.Name}");
+        }
+
+        _uploading = false;
+        await Snackbar.TryAsync(Load, "Could not refresh the images");
+    }
+
+    private async Task Delete(PlayImage image)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", "Are you sure you wish to delete this image?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => PlayImageClient.DeleteImageAsync(PlayIdentifier, image.Identifier), "Could not delete the image");
+        await Snackbar.TryAsync(Load, "Could not refresh the images");
+    }
+}

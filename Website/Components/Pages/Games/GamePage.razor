@@ -77,6 +77,11 @@ else
             </MudGrid>
         </MudCardContent>
     </MudCard>
+
+    @if (Authenticated)
+    {
+        <PlayImages PlayIdentifier="@PlayIdentifier" />
+    }
 }
 
 @code

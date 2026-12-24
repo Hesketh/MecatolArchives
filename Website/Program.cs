@@ -38,6 +38,7 @@ app.UseAntiforgery();
 app.MapAuthenticationEndpoints();
 app.MapFactionIcons();
 app.MapTileImages();
+app.MapPlayImages();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

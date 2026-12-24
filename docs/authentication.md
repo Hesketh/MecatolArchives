@@ -1,6 +1,6 @@
 # Authentication
 
-Anybody can view the site. Making changes needs a Microsoft Entra ID (Azure AD) account with the `Admin` role.
+Anybody can view the site, apart from the pictures added to games. Seeing those, or making changes, needs a Microsoft Entra ID (Azure AD) account with the `Admin` role.
 
 - The **website** sends people to Microsoft to log in. The browser only receives a session cookie, access tokens stay on the server.
 - The **API** only accepts tokens issued by your tenant for the API, and every change requires the `Admin` role.
