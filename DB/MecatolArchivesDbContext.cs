@@ -60,6 +60,8 @@ public sealed class MecatolArchivesDbContext : DbContext
             planet.Property(x => x.Name).HasMaxLength(64);
         });
 
+        modelBuilder.Entity<GalacticEvent>().Property(x => x.Description).HasMaxLength(2000);
+
         // An expansion can't be deleted out from under its events
         modelBuilder.Entity<GalacticEvent>().HasOne(x => x.Expansion).WithMany(x => x.GalacticEvents)
             .HasForeignKey(x => x.ExpansionIdentifier)

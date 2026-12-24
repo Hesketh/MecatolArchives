@@ -471,6 +471,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("ExpansionIdentifier")
                         .HasColumnType("TEXT");
 

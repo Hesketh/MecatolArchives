@@ -27,13 +27,24 @@ public sealed class GalacticEventTests(SqliteApiFactory factory) : ApiTest(facto
         var (_, created) = await CreateEvent();
         var other = await Expansions.CreateAsync(new Post.Expansion { Name = "Other" });
 
+        Assert.Null(created.Description);
         created.Name = "Changed";
+        created.Description = "What it does";
         created.ExpansionIdentifier = other.Identifier;
         await Events.UpdateAsync(created);
         Assert.Equivalent(created, await Events.GetAsync(created.Identifier), strict: true);
 
         await Events.DeleteAsync(created.Identifier);
         await AssertFails(HttpStatusCode.NotFound, null, () => Events.GetAsync(created.Identifier));
+    }
+
+    [Fact]
+    public async Task A_long_description_is_refused()
+    {
+        var (_, created) = await CreateEvent();
+        created.Description = new string('a', 2001);
+
+        await AssertFails(HttpStatusCode.BadRequest, null, () => Events.UpdateAsync(created));
     }
 
     [Fact]

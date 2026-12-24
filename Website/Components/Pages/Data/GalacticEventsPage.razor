@@ -18,6 +18,7 @@
     <ColGroup>
         <col style="width: auto"/>
         <col style="width: auto"/>
+        <col style="width: auto"/>
         @if (!_dataGrid.ReadOnly)
         {
             <col style="width: 100px"/>
@@ -33,6 +34,14 @@
     </ToolBarContent>
     <Columns>
         <PropertyColumn Property="x => x.Name"/>
+        <TemplateColumn Title="Description" Sortable="false">
+            <CellTemplate>
+                <MudText Typo="Typo.body2" Style="white-space: pre-line">@context.Item.Description</MudText>
+            </CellTemplate>
+            <EditTemplate>
+                <MudTextField T="string?" @bind-Value="context.Item.Description" Label="Description" Lines="4" MaxLength="2000" Counter="2000"/>
+            </EditTemplate>
+        </TemplateColumn>
         <TemplateColumn Title="Expansion" Sortable="false">
             <CellTemplate>
                 @NameExpansion(context.Item.ExpansionIdentifier)
@@ -120,6 +129,7 @@
                 await GalacticEventClient.CreateAsync(new API.Data.Post.GalacticEvent
                 {
                     Name = galacticEvent.Name,
+                    Description = galacticEvent.Description,
                     ExpansionIdentifier = galacticEvent.ExpansionIdentifier
                 });
             }

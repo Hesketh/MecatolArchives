@@ -19,7 +19,7 @@ The API needs to know which database to use. The database is created and kept up
 
 Factions and tiles can each be part of any number of expansions, set by admins under Data > Factions and Data > Tiles. Those with none are from the base game. When adding a game, the factions offered are those of the base game and of the expansions chosen for it. A faction with more than one expansion, such as the Council Keleres, is offered when any of them is chosen. A warning is shown if the map has tiles from expansions that are not chosen.
 
-Galactic events each belong to an expansion, and are set by admins under Data > Galactic Events. When adding a game, the events of the chosen expansions can be recorded as having been in play.
+Galactic events each belong to an expansion, can have a description, and are set by admins under Data > Galactic Events. When adding a game, the events of the chosen expansions can be recorded as having been in play.
 
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 
