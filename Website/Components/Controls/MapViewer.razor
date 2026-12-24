@@ -16,7 +16,7 @@ else if (_tiles.Count > 0)
             <div class="map-tile" style="@GetStyle(tile)" title="@GetTitle(tile)">
                 @if (tile.Number != null && _images.Contains(tile.Number))
                 {
-                    <img src="@TileImageHelper.GetTileImage(tile.Number)" alt=""
+                    <img src="@TileImageHelper.GetTileImage(tile.Number)" alt="" loading="lazy" decoding="async" fetchpriority="low"
                          style="@($"transform: rotate({tile.Rotation * 60}deg)")"/>
                 }
                 else

@@ -18,13 +18,15 @@ public static class TileImageHelper
     {
         endpoints.MapGet("tiles/{number}/image", async (string number, TileClient client, HttpContext context) =>
         {
-            // Browsers keep the tile but check that it has not been replaced
-            context.Response.Headers.CacheControl = "no-cache";
             context.Response.Headers.XContentTypeOptions = "nosniff";
 
             var image = await client.GetImageAsync(number, context.RequestAborted);
             if (image == null)
                 return Results.NotFound();
+
+            // Tiles rarely change, so browsers show the copy that they have and check for a newer one in the background.
+            // Set only now, so that a tile not yet uploaded is not remembered as missing.
+            context.Response.Headers.CacheControl = "public, max-age=3600, stale-while-revalidate=604800";
 
             var hash = Convert.ToHexString(SHA256.HashData(image.Content));
             return Results.File(image.Content, image.ContentType, entityTag: new EntityTagHeaderValue($"\"{hash}\""));

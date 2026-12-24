@@ -56,7 +56,7 @@
         @foreach (var number in _numbers)
         {
             <div class="d-flex flex-column align-center ma-2" style="width: 130px">
-                <img src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy"/>
+                <img src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy" decoding="async" fetchpriority="low"/>
                 <div class="d-flex align-center">
                     @if (Authenticated)
                     {
@@ -89,7 +89,7 @@
     private IEnumerable<Guid> _chosen = [];
 
     // Added to the address of the images, as they are otherwise not loaded again until the page is
-    private int _version;
+    private long _version;
 
     [CascadingParameter] public bool Authenticated { get; set; } = false;
 
@@ -201,7 +201,7 @@
         }
 
         _uploading = false;
-        _version++;
+        _version = DateTime.UtcNow.Ticks;
 
         if (uploaded > 0)
             Snackbar.Add($"Uploaded {uploaded} {(uploaded == 1 ? "tile" : "tiles")}", Severity.Success);

@@ -92,7 +92,7 @@
                     <div class="d-flex align-center">
                         @if (_tiles.Contains(number))
                         {
-                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" class="mr-2"/>
+                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" decoding="async" fetchpriority="low" class="mr-2"/>
                         }
                         <MudText>@number</MudText>
                     </div>
@@ -103,7 +103,7 @@
                                  Clearable="true" MaxItems="50" HelperText="Type a tile number">
                     <ItemTemplate Context="number">
                         <div class="d-flex align-center">
-                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" class="mr-2"/>
+                            <img src="@TileImageHelper.GetTileImage(number)" alt="" width="42" height="36" loading="lazy" decoding="async" fetchpriority="low" class="mr-2"/>
                             <MudText>@number</MudText>
                         </div>
                     </ItemTemplate>
