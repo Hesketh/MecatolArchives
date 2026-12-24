@@ -68,7 +68,7 @@
                 <MudSelect T="Guid" MultiSelection="true" Label="Expansions" HelperText="Leave empty for the base game"
                            SelectedValues="context.Item.ExpansionIdentifiers"
                            SelectedValuesChanged="@(values => context.Item.ExpansionIdentifiers = values.ToList())"
-                           MultiSelectionTextFunc="@(_ => NameExpansions(context.Item.ExpansionIdentifiers))">
+                           ToStringFunc="NameExpansion">
                     @foreach (var expansion in _expansions)
                     {
                         <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
@@ -154,6 +154,11 @@
     private string NameExpansions(ICollection<Guid> identifiers)
     {
         return string.Join(", ", _expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name));
+    }
+
+    private string NameExpansion(Guid identifier)
+    {
+        return NameExpansions([identifier]);
     }
 
     private Task<IEnumerable<string>> SearchTiles(string? value)
