@@ -1,0 +1,31 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@* How long everything in a game has taken, other than the players as they are listed with their times elsewhere *@
+<MudSimpleTable Dense="true" Style="overflow-x: auto">
+    <thead>
+    <tr><th>Time</th><th style="text-align: end">Used</th><th style="text-align: end">Total</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var card in StrategyCard.All.Where(x => Times.UsesOf(x) > 0))
+    {
+        @Row($"{card} {StrategyCard.Name(card)}", CompanionTimer.ForCard(card), Times.UsesOf(card))
+    }
+    @Row("Status phase", CompanionTimer.StatusPhase)
+    @Row("Agenda phase", CompanionTimer.AgendaPhase)
+    @Row("Whole game", CompanionTimer.Game)
+    </tbody>
+</MudSimpleTable>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionTimes Times { get; set; } = null!;
+
+    private RenderFragment Row(string name, CompanionTimer timer, int? uses = null)
+    {
+        return @<tr @key="timer" class="@(timer == Times.Running ? "draft-current" : null)">
+            <td>@name</td>
+            <td style="text-align: end">@(uses == null ? null : $"{uses}×")</td>
+            <td style="text-align: end"><CompanionTime Times="Times" Timer="timer"/></td>
+        </tr>;
+    }
+}

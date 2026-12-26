@@ -19,7 +19,8 @@ public sealed class CompanionStateTests
         private readonly Companion _companion;
 
         /// <param name="order">The players in the speaker order of the first round</param>
-        public Game(string order, char? naalu = null)
+        /// <param name="started">Whether to start it straight away</param>
+        public Game(string order, char? naalu = null, bool started = true)
         {
             _companion = new Companion
             {
@@ -30,6 +31,7 @@ public sealed class CompanionStateTests
                     new Person { Identifier = Id(x), Name = $"{x}" },
                     new Faction { Identifier = x == naalu ? Naalu : Guid.NewGuid() }, null, order.IndexOf(x) + 1)).ToList()
             };
+            if (started) Do(CompanionEventKind.StartGame);
         }
 
         public CompanionState State => _companion.Replay();

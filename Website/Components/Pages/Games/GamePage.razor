@@ -65,7 +65,7 @@ else
         </MudCardContent>
     </MudCard>
 
-    @if (_companion != null && _state != null)
+    @if (_companion != null && _state != null && _times != null)
     {
         <MudCard Style="margin-bottom: 16px">
             <MudCardHeader>
@@ -73,7 +73,8 @@ else
             </MudCardHeader>
             <MudCardContent>
                 <div class="mb-4"><CompanionBoard State="_state"/></div>
-                <CompanionPlayers State="_state" InProgress="@(_play.Status == PlayStatus.InProgress)"/>
+                <CompanionPlayers State="_state" Times="_times" InProgress="@(_play.Status == PlayStatus.InProgress)"/>
+                <div class="my-4"><CompanionTimers Times="_times"/></div>
                 <CompanionHistory Companion="_companion"/>
             </MudCardContent>
         </MudCard>
@@ -152,6 +153,7 @@ else
     // Only for games that came from a draft, with the link only being there for admins
     private Companion? _companion;
     private CompanionState? _state;
+    private CompanionTimes? _times;
     private CompanionAccess? _access;
     private string _title = "Game";
 
@@ -212,10 +214,12 @@ else
         {
             _companion = await CompanionClient.GetByPlayAsync(PlayIdentifier);
             _state = _companion.Replay();
+            // As of now, as the page does not find out what happens next
+            _times = _companion.MeasureTimes(DateTime.UtcNow);
         }
         catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
-            (_companion, _state, _access) = (null, null, null);
+            (_companion, _state, _times, _access) = (null, null, null, null);
             return;
         }
 

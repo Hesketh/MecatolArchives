@@ -305,8 +305,25 @@ public sealed class PlayController : ControllerBase
             player.Winner = false;
         // They may have been changed by hand since
         companion.ApplyToPlay();
+        PauseAtLastEvent(companion);
         play.Status = (int)Data.PlayStatus.InProgress;
         return await TrySaveAsync(play) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Leaves a game that is reopened paused, so that the time since it was finished does not count
+    /// </summary>
+    private static void PauseAtLastEvent(Companion companion)
+    {
+        if (!companion.ToTransfer().Replay().IsRunning) return;
+
+        var last = companion.Events.MaxBy(x => x.Number)!;
+        companion.Events.Add(new CompanionEvent
+        {
+            Number = last.Number + 1,
+            UtcTime = last.UtcTime,
+            Kind = (int)Data.CompanionEventKind.PauseGame
+        });
     }
 
     /// <summary>

@@ -46,6 +46,7 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
 
         await Drafts.StartAsync(draft.Identifier);
         draft = await Drafts.GetAsync(draft.Identifier);
+        await Do(draft.CompanionLink!.Value, CompanionEventKind.StartGame, null);
         return (draft, draft.CompanionLink!.Value);
     }
 
@@ -113,7 +114,7 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
         {
             try
             {
-                await Player.AddAsync(link, new CompanionEvent(1, CompanionEventKind.PickCard, player, card));
+                await Player.AddAsync(link, new CompanionEvent(2, CompanionEventKind.PickCard, player, card));
                 return HttpStatusCode.OK;
             }
             catch (ApiException exception)
@@ -124,7 +125,7 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
 
         Assert.Single(results, HttpStatusCode.OK);
         Assert.Equal(2, results.Count(x => x == HttpStatusCode.Conflict));
-        Assert.Single((await Player.GetAsync(link)).Events);
+        Assert.Equal(2, (await Player.GetAsync(link)).Events.Count);
     }
 
     [Fact]
@@ -192,6 +193,56 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
 
         await Plays.DeleteAsync(play);
         await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetAsync(link));
+    }
+
+    [Fact]
+    public async Task Pauses_are_kept_when_something_before_them_is_taken_back()
+    {
+        var (_, link) = await StartGame();
+        var before = await PickCards(link);
+        var number = before.Events.Count;
+        await Do(link, CompanionEventKind.PauseGame, null);
+        await AssertFails(HttpStatusCode.Conflict, "The game is paused",
+            () => Do(link, CompanionEventKind.Pass, before.Players[0].Person.Identifier));
+        var paused = await Do(link, CompanionEventKind.ResumeGame, null);
+
+        await AssertFails(HttpStatusCode.Conflict, "The game has moved on since then", () => Player.UndoAsync(link, number + 2));
+        await Player.UndoAsync(link, number);
+
+        var after = await Player.GetAsync(link);
+        Assert.Equal(CompanionPhase.Strategy, after.Replay().Phase);
+        Assert.Equal(before.Events.Take(number - 1), after.Events.Take(number - 1));
+        Assert.Equal(paused.Events.Skip(number).Select(x => x with { Number = x.Number - 1 }), after.Events.Skip(number - 1));
+
+        // The start takes any pauses along with it
+        for (var last = number - 1; last >= 1; last--) await Player.UndoAsync(link, last);
+        Assert.Empty((await Player.GetAsync(link)).Events);
+    }
+
+    [Fact]
+    public async Task Reopened_games_are_paused_since_the_last_thing_that_happened()
+    {
+        var (draft, link) = await StartGame();
+        var play = draft.PlayIdentifier!.Value;
+        var companion = await PickCards(link);
+
+        await Plays.AbandonAsync(play);
+        var over = await Player.GetAsync(link);
+        Assert.Null(over.MeasureTimes().Running);
+        await Plays.ReopenAsync(play);
+
+        var reopened = await Player.GetAsync(link);
+        Assert.True(reopened.Replay().Paused);
+        Assert.Equal(companion.Events[^1].UtcTime, reopened.Events[^1].UtcTime);
+        Assert.Equal(over.MeasureTimes().Of(CompanionTimer.Game, DateTime.UtcNow),
+            reopened.MeasureTimes().Of(CompanionTimer.Game, DateTime.UtcNow));
+
+        // It is not paused twice
+        await Plays.AbandonAsync(play);
+        await Plays.ReopenAsync(play);
+        Assert.Equal(reopened.Events.Count, (await Player.GetAsync(link)).Events.Count);
+        await Do(link, CompanionEventKind.ResumeGame, null);
+        await PickCards(link);
     }
 
     [Fact]

@@ -49,7 +49,15 @@ public enum CompanionEventKind
     ResolveAgenda,
 
     /// <summary>A public objective, worth as many points as the value, can be scored from now on</summary>
-    RevealObjective
+    RevealObjective,
+
+    /// <summary>The table has been set up, so time counts from now on</summary>
+    StartGame,
+
+    /// <summary>Time stops counting, and nothing else can happen until the game is resumed</summary>
+    PauseGame,
+
+    ResumeGame
 }
 
 /// <summary>
@@ -98,4 +106,10 @@ public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? P
     DateTime UtcTime = default)
 {
     public const int MaxTextLength = 100;
+
+    /// <summary>
+    /// Whether it only stops or continues the clock, without changing anything else about the game
+    /// </summary>
+    [JsonIgnore]
+    public bool IsPause => Kind is CompanionEventKind.PauseGame or CompanionEventKind.ResumeGame;
 }

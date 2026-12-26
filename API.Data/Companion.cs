@@ -37,6 +37,35 @@ public sealed class Companion
         return state;
     }
 
+    /// <summary>
+    /// The latest thing that can be taken back, or null if nothing can be. Pauses are passed over, as taking one back
+    /// would count the time that the game was paused for.
+    /// </summary>
+    public CompanionEvent? FindLastToUndo()
+    {
+        return Events.LastOrDefault(x => !x.IsPause);
+    }
+
+    /// <param name="utcNow">
+    /// When to stop counting the time of a game that is in progress, or null to leave it running. Others stop at the
+    /// last thing that happened in them, as it can take a while before somebody finishes them.
+    /// </param>
+    public CompanionTimes MeasureTimes(DateTime? utcNow = null)
+    {
+        var times = new CompanionTimes();
+        var state = new CompanionState(Players, PointGoal);
+        foreach (var happened in Events)
+        {
+            state.Apply(happened);
+            times.Switch(CompanionTimer.For(state), happened.UtcTime);
+            if (happened.Kind == CompanionEventKind.StrategicAction) times.CountUse(happened.Value);
+        }
+
+        if (Status != PlayStatus.InProgress) times.Switch(null, Events.Count == 0 ? default : Events[^1].UtcTime);
+        else if (utcNow is { } end) times.Switch(null, end);
+        return times;
+    }
+
     /// <returns>Why something cannot happen next, or null if it can</returns>
     public string? FindProblem(CompanionEvent next)
     {

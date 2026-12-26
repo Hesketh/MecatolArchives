@@ -41,7 +41,7 @@ Starting a draft puts the players in a random order and gives a link to share. P
 
 A game that was started from a draft is in progress until an admin finishes it by choosing who won, or abandons it. Only finished games count towards statistics. Until then, the companion of the game keeps track of its points, and its players cannot be edited other than for their colours. Finished and abandoned games can be reopened, which puts the points back to those of the companion. Games that are added by hand are finished from the start.
 
-The companion follows a game as it is played, and is opened from the page of the draft. It has a link and QR code of its own to share. As with drafts, players do not log in: anybody with the link can say who they are and record what happens for any player, or take back the latest thing that was recorded. Admins can replace the link from the page of the game, or stop the page of the draft from leading to it. Everybody else only sees what has happened in the game on its page. Rounds follow the rules:
+The companion follows a game as it is played, and is opened from the page of the draft. It has a link and QR code of its own to share. As with drafts, players do not log in: anybody with the link can say who they are and record what happens for any player, or take back the latest thing that was recorded. Admins can replace the link from the page of the game, or stop the page of the draft from leading to it. Everybody else only sees what has happened in the game on its page. Nothing but the objectives at the start of the game can be recorded until somebody starts it, which they should do once the table has been set up. Rounds follow the rules:
 
 - **Strategy phase:** players take strategy cards in the drafted speaker order in the first round, and then clockwise from the speaker. With three or four players, each takes two. Cards that nobody takes gain a trade good.
 - **Action phase:** turns go in initiative order until everybody has passed, which players can only do once they have used their strategy cards. The Naalu Collective go first, unless they give that away before the first action.
@@ -49,6 +49,15 @@ The companion follows a game as it is played, and is opened from the page of the
 - **Agenda phase:** once the custodians token has been taken, players vote on two agendas, clockwise from the left of the speaker.
 
 Public objectives are chosen from those under Data as they are revealed, out of the ones from the base game and the expansions of the game, including the ones at the start of the game. One worth 1 or 2 points can also be revealed at random. They are shown around a point track, with those worth 1 point above it and the rest below, along with who has scored each of them. Each player can score a public objective once, and a secret objective can only be scored by one player. Names are kept with the game, so objectives can still be changed or deleted.
+
+The companion also times the game. Time counts for one of these at a time, along with the game as a whole:
+
+- **A player**, while it is their turn to pick a strategy card, take an action or score objectives.
+- **A strategy card**, from when it is used until the turn ends or another action is taken, instead of the player who used it.
+- **The status phase**, for the steps that everybody does together.
+- **The agenda phase**, instead of the players that are voting.
+
+Games can be paused, and nothing can be recorded until they are resumed. Taking something back gives its time to what was happening before it, and keeps any pauses since then. A finished game stops at the last thing that was recorded, and is paused if it is reopened. Games from before they could be started count from the first strategy card that was picked.
 
 Points say what they were for, and can also be recorded outside of the status phase. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
 

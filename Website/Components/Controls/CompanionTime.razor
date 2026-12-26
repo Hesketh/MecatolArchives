@@ -1,0 +1,47 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@implements IDisposable
+
+@* How long something in a game has taken, which goes up while it is being timed *@
+<span class="companion-clock" role="timer">@CompanionHelper.Describe(Times.Of(Timer, DateTime.UtcNow))</span>
+
+@code
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+
+    [Parameter, EditorRequired] public CompanionTimes Times { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionTimer Timer { get; set; }
+
+    private readonly CancellationTokenSource _closed = new();
+    private bool _ticking;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        return TickAsync();
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    private async Task TickAsync()
+    {
+        if (_ticking || _closed.IsCancellationRequested || !Times.IsRunning(Timer)) return;
+
+        _ticking = true;
+        using var timer = new PeriodicTimer(Interval);
+        try
+        {
+            while (Times.IsRunning(Timer) && await timer.WaitForNextTickAsync(_closed.Token))
+                StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // It is no longer shown
+        }
+
+        _ticking = false;
+    }
+}

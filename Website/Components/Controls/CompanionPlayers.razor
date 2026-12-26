@@ -1,9 +1,9 @@
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Helpers
 
-<MudSimpleTable Dense="true" Style="overflow-x: auto">
+<MudSimpleTable Dense="true" Class="companion-players" Style="overflow-x: auto">
     <thead>
-    <tr><th>Player</th><th style="text-align: end">VP</th><th>Cards</th></tr>
+    <tr><th>Player</th><th style="text-align: end">VP</th><th style="text-align: end">Time</th><th>Cards</th></tr>
     </thead>
     <tbody>
     @foreach (var player in State.Phase is CompanionPhase.Strategy or CompanionPhase.Agenda ? State.Players : State.InitiativeOrder.Concat(State.Players.Where(x => x.Eliminated)))
@@ -24,6 +24,7 @@
                 </div>
             </td>
             <td class="companion-points">@player.Points</td>
+            <td style="text-align: end"><CompanionTime Times="Times" Timer="CompanionTimer.ForPlayer(player.Identifier)"/></td>
             <td>
                 @if (player.Eliminated)
                 {
@@ -49,5 +50,6 @@
 @code
 {
     [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionTimes Times { get; set; } = null!;
     [Parameter] public bool InProgress { get; set; }
 }

@@ -744,6 +744,19 @@
     padding: 4px 0;
 }
 
+/* Digits of the same width, so that nothing moves as they change */
+.companion-clock {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* All of the columns fit on a phone */
+@media (max-width: 599px) {
+    .companion-players.mud-table-dense th, .companion-players.mud-table-dense td {
+        padding-inline: 4px !important;
+    }
+}
+
 .companion-time {
     opacity: 0.6;
 }

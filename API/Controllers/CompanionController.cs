@@ -73,7 +73,8 @@ public sealed class CompanionController : ControllerBase
     }
 
     /// <summary>
-    /// Takes back an event, which must be the latest so that nothing that followed from it is left behind
+    /// Takes back an event, which must be the latest so that nothing that followed from it is left behind. Any pauses
+    /// since then are kept.
     /// </summary>
     [HttpDelete("companions/{link}/events/{number:int}")]
     [AllowAnonymous]
@@ -83,10 +84,9 @@ public sealed class CompanionController : ControllerBase
         if (entity == null) return NotFound();
         if (entity.Play.Status != (int)PlayStatus.InProgress) return Conflict("The game is not in progress");
 
-        var latest = entity.Events.MaxBy(x => x.Number);
-        if (latest == null || latest.Number != number) return Conflict(MovedOn);
+        if (entity.ToTransfer().FindLastToUndo()?.Number != number) return Conflict(MovedOn);
 
-        entity.Events.Remove(latest);
+        TakeBack(entity, number);
         entity.ApplyToPlay();
         return await TrySaveAsync(entity) ? Ok() : Conflict(MovedOn);
     }
@@ -134,6 +134,33 @@ public sealed class CompanionController : ControllerBase
 
         companion.ShownOnDraft = shown;
         return await TrySaveAsync(companion) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <param name="number">Of an event with nothing but pauses after it</param>
+    private static void TakeBack(DBM.Companion entity, int number)
+    {
+        var events = entity.Events.Where(x => x.Number >= number).OrderBy(x => x.Number).ToList();
+        if (events[0].Kind == (int)CompanionEventKind.StartGame)
+        {
+            // There is nothing to pause before the game has started
+            foreach (var happened in events) entity.Events.Remove(happened);
+            return;
+        }
+
+        // Numbers cannot change, so each pause is moved into the place of the event before it
+        for (var i = 1; i < events.Count; i++)
+        {
+            var (place, pause) = (events[i - 1], events[i]);
+            place.UtcTime = pause.UtcTime;
+            place.Kind = pause.Kind;
+            place.PersonIdentifier = pause.PersonIdentifier;
+            place.Value = pause.Value;
+            place.Source = pause.Source;
+            place.Text = pause.Text;
+            place.ObjectiveIdentifier = pause.ObjectiveIdentifier;
+        }
+
+        entity.Events.Remove(events[^1]);
     }
 
     /// <summary>

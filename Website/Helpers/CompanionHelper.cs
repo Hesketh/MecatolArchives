@@ -32,6 +32,9 @@ public static class CompanionHelper
             CompanionEventKind.Vote => $"{name} cast {happened.Value} vote{(happened.Value == 1 ? "" : "s")} for {happened.Text}",
             CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}",
             CompanionEventKind.RevealObjective => $"Objective revealed: {happened.Text}",
+            CompanionEventKind.StartGame => "The game started",
+            CompanionEventKind.PauseGame => "The game was paused",
+            CompanionEventKind.ResumeGame => "The game was resumed",
             _ => happened.Kind.ToString()
         };
     }
@@ -45,6 +48,26 @@ public static class CompanionHelper
             PointSource.Custodians => "Custodians token",
             PointSource.SupportForTheThrone => "Support for the Throne",
             _ => source.ToString()
+        };
+    }
+
+    /// <returns>Such as 4:05 or 1:04:05, as games can take more than a day</returns>
+    public static string Describe(TimeSpan time)
+    {
+        var hours = (int)time.TotalHours;
+        return hours > 0 ? $"{hours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
+    }
+
+    /// <returns>What a timer is for</returns>
+    public static string Describe(CompanionTimer timer, CompanionState state)
+    {
+        return timer.Kind switch
+        {
+            CompanionTimerKind.Player => state.Find(timer.Player).Person.Name,
+            CompanionTimerKind.StrategyCard => StrategyCard.Name(timer.Card),
+            CompanionTimerKind.StatusPhase => "Status phase",
+            CompanionTimerKind.AgendaPhase => "Agenda phase",
+            _ => "Whole game"
         };
     }
 

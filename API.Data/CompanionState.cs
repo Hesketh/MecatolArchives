@@ -127,6 +127,23 @@ public sealed class CompanionState
     public bool HasActed { get; private set; }
 
     /// <summary>
+    /// The strategy card that is being resolved, or null if none is
+    /// </summary>
+    public int? ResolvingCard { get; private set; }
+
+    /// <summary>
+    /// Whether the game has started, before which objectives can only be revealed
+    /// </summary>
+    public bool Started { get; private set; }
+
+    public bool Paused { get; private set; }
+
+    /// <summary>
+    /// Whether time is counting
+    /// </summary>
+    public bool IsRunning => Started && !Paused;
+
+    /// <summary>
     /// Whether the speaker is still to be chosen by whoever just used Politics
     /// </summary>
     public bool IsChoosingSpeaker { get; private set; }
@@ -234,6 +251,19 @@ public sealed class CompanionState
     {
         if (!Enum.IsDefined(next.Kind)) return "There is no such event";
         if (next.Text?.Length > CompanionEvent.MaxTextLength) return "That is too long";
+
+        switch (next.Kind)
+        {
+            case CompanionEventKind.StartGame:
+                return Started ? "The game has already started" : null;
+            case CompanionEventKind.PauseGame when Started:
+                return Paused ? "The game is already paused" : null;
+            case CompanionEventKind.ResumeGame:
+                return Paused ? null : "The game is not paused";
+        }
+
+        if (Paused) return "The game is paused";
+        if (!Started && next.Kind != CompanionEventKind.RevealObjective) return "The game has not started";
 
         if (next.ObjectiveIdentifier != null && next is not ({ Kind: CompanionEventKind.RevealObjective } or
                 { Kind: CompanionEventKind.Score, Source: PointSource.PublicObjective or PointSource.SecretObjective }))
@@ -392,6 +422,9 @@ public sealed class CompanionState
     /// </summary>
     internal void Apply(CompanionEvent happened)
     {
+        // Games from before there was an event for it started with whatever was done first
+        if (happened.Kind != CompanionEventKind.RevealObjective) Started = true;
+
         var player = Players.FirstOrDefault(x => x.Identifier == happened.PersonIdentifier);
         switch (happened.Kind)
         {
@@ -409,9 +442,12 @@ public sealed class CompanionState
             case CompanionEventKind.StrategicAction:
                 player!.UsedCards.Add(happened.Value);
                 IsChoosingSpeaker = happened.Value == StrategyCard.Politics;
-                goto case CompanionEventKind.TacticalAction;
+                ResolvingCard = happened.Value;
+                HasActed = ActionsStarted = true;
+                break;
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
+                ResolvingCard = null;
                 HasActed = ActionsStarted = true;
                 break;
 
@@ -467,6 +503,14 @@ public sealed class CompanionState
 
             case CompanionEventKind.RevealObjective:
                 _objectives.Add(new CompanionObjective(happened.ObjectiveIdentifier!.Value, happened.Text!, happened.Value));
+                break;
+
+            case CompanionEventKind.PauseGame:
+                Paused = true;
+                break;
+
+            case CompanionEventKind.ResumeGame:
+                Paused = false;
                 break;
         }
     }
@@ -538,6 +582,7 @@ public sealed class CompanionState
     private void StartTurn(CompanionPlayerState? player)
     {
         HasActed = IsChoosingSpeaker = false;
+        ResolvingCard = null;
         Current = player;
         if (player == null || player.Eliminated) StartStatus();
     }
