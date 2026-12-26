@@ -111,6 +111,14 @@ public sealed class CompanionStateTests
             return this;
         }
 
+        /// <summary>Chooses somebody else after Politics, and then gives the token back so that nothing changes</summary>
+        public Game ReturnSpeaker()
+        {
+            var speaker = State.Speaker;
+            return Do(CompanionEventKind.BecomeSpeaker, State.Players.First(x => !x.Eliminated && x.Identifier != speaker.Identifier).Person.Name[0])
+                .Do(CompanionEventKind.BecomeSpeaker, speaker.Person.Name[0]);
+        }
+
         /// <summary>Everybody uses their cards and passes</summary>
         public Game FinishActions()
         {
@@ -118,7 +126,8 @@ public sealed class CompanionStateTests
             {
                 var player = current.Person.Name[0];
                 var card = current.Cards.Except(current.UsedCards).FirstOrDefault();
-                if (state.HasActed) Do(CompanionEventKind.EndTurn, player);
+                if (state.IsChoosingSpeaker) ReturnSpeaker();
+                else if (state.HasActed) Do(CompanionEventKind.EndTurn, player);
                 else if (card == 0) Do(CompanionEventKind.Pass, player);
                 else Do(CompanionEventKind.StrategicAction, player, card);
             }
@@ -212,7 +221,7 @@ public sealed class CompanionStateTests
             .Do(CompanionEventKind.ComponentAction, 'B').Do(CompanionEventKind.EndTurn, 'B')
             .Do(CompanionEventKind.StrategicAction, 'C', 7);
         Assert.Equal("They have already taken an action this turn", game.Try(CompanionEventKind.Pass, 'C'));
-        game.Do(CompanionEventKind.EndTurn, 'C').Do(CompanionEventKind.StrategicAction, 'A', 3).Do(CompanionEventKind.EndTurn, 'A')
+        game.Do(CompanionEventKind.EndTurn, 'C').Do(CompanionEventKind.StrategicAction, 'A', 3).ReturnSpeaker().Do(CompanionEventKind.EndTurn, 'A')
             .Do(CompanionEventKind.StrategicAction, 'B', 5).Do(CompanionEventKind.EndTurn, 'B')
             .Do(CompanionEventKind.Pass, 'C')
             .Do(CompanionEventKind.StrategicAction, 'A', 8).Do(CompanionEventKind.EndTurn, 'A')
@@ -240,9 +249,39 @@ public sealed class CompanionStateTests
         game.Do(CompanionEventKind.BecomeSpeaker, 'D');
         Assert.Equal((false, "D", 'A'), (game.State.IsChoosingSpeaker, game.State.Speaker.Person.Name, game.Current!.Value));
 
-        // It can be left as it was
-        game.Undo().Do(CompanionEventKind.EndTurn, 'A');
-        Assert.Equal((false, "A"), (game.State.IsChoosingSpeaker, game.State.Speaker.Person.Name));
+        // Nothing else can be done in the turn until somebody is chosen
+        game.Undo();
+        foreach (var kind in new[] { CompanionEventKind.EndTurn, CompanionEventKind.TacticalAction, CompanionEventKind.ComponentAction })
+            Assert.Equal("The new speaker must be chosen first", game.Try(kind, 'A'));
+        game.Do(CompanionEventKind.BecomeSpeaker, 'D').Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Equal((false, "D", 'C'), (game.State.IsChoosingSpeaker, game.State.Speaker.Person.Name, game.Current!.Value));
+    }
+
+    [Fact]
+    public void The_last_player_left_does_not_have_to_choose_a_speaker()
+    {
+        var game = new Game("ABC").Pick(3, 1, 2, 4, 5, 6).Do(CompanionEventKind.TacticalAction, 'B').Do(CompanionEventKind.EndTurn, 'B')
+            .Do(CompanionEventKind.TacticalAction, 'C').Do(CompanionEventKind.EndTurn, 'C').Do(CompanionEventKind.StrategicAction, 'A', 3)
+            .Do(CompanionEventKind.Eliminate, 'B');
+        Assert.True(game.State.IsChoosingSpeaker);
+
+        game.Do(CompanionEventKind.Eliminate, 'C');
+
+        Assert.False(game.State.IsChoosingSpeaker);
+        game.Do(CompanionEventKind.EndTurn, 'A');
+    }
+
+    [Fact]
+    public void The_latest_action_is_known_until_the_turn_ends()
+    {
+        var game = new Game("ABCDE").Pick(1, 2, 3, 4, 5);
+        Assert.Null(game.State.Action);
+        game.Do(CompanionEventKind.StrategicAction, 'A', 1);
+        Assert.Equal((CompanionEventKind.StrategicAction, 1), (game.State.Action, game.State.ResolvingCard));
+        game.Do(CompanionEventKind.TacticalAction, 'A');
+        Assert.Equal((CompanionEventKind.TacticalAction, null), (game.State.Action, game.State.ResolvingCard));
+        game.Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Null(game.State.Action);
     }
 
     [Fact]
@@ -296,7 +335,8 @@ public sealed class CompanionStateTests
         {
             var player = game.State.Current!;
             var name = player.Person.Name[0];
-            if (game.State.HasActed) game.Do(CompanionEventKind.EndTurn, name);
+            if (game.State.IsChoosingSpeaker) game.ReturnSpeaker();
+            else if (game.State.HasActed) game.Do(CompanionEventKind.EndTurn, name);
             else if (player.UsedCards.Count == 0) game.Do(CompanionEventKind.StrategicAction, name, player.Cards.Min);
             else game.Do(CompanionEventKind.Pass, name);
         }

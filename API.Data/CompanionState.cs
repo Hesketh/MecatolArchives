@@ -124,7 +124,12 @@ public sealed class CompanionState
     /// <summary>
     /// Whether an action has been taken in the current turn
     /// </summary>
-    public bool HasActed { get; private set; }
+    public bool HasActed => Action != null;
+
+    /// <summary>
+    /// The latest action of the current turn, or null if none has been taken yet
+    /// </summary>
+    public CompanionEventKind? Action { get; private set; }
 
     /// <summary>
     /// The strategy card that is being resolved, or null if none is
@@ -144,9 +149,12 @@ public sealed class CompanionState
     public bool IsRunning => Started && !Paused;
 
     /// <summary>
-    /// Whether the speaker is still to be chosen by whoever just used Politics
+    /// Whether the speaker is still to be chosen by whoever just used Politics, which they must do before anything else
+    /// in their turn
     /// </summary>
-    public bool IsChoosingSpeaker { get; private set; }
+    public bool IsChoosingSpeaker => PoliticsUsed && Players.Any(x => !x.Eliminated && x != Speaker);
+
+    private bool PoliticsUsed { get; set; }
 
     /// <summary>
     /// Whether anything has been done since the strategy cards were picked
@@ -303,15 +311,15 @@ public sealed class CompanionState
 
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
-                return FindTurnProblem(player);
+                return FindTurnProblem(player) ?? FindChoiceProblem();
 
             case CompanionEventKind.StrategicAction:
-                if (FindTurnProblem(player) is { } problem) return problem;
+                if ((FindTurnProblem(player) ?? FindChoiceProblem()) is { } problem) return problem;
                 if (!player.Cards.Contains(next.Value)) return $"{player.Person.Name} does not have that strategy card";
                 return player.UsedCards.Contains(next.Value) ? "That strategy card has already been used" : null;
 
             case CompanionEventKind.EndTurn:
-                return FindTurnProblem(player) ?? (HasActed ? null : "They must take an action or pass");
+                return FindTurnProblem(player) ?? (HasActed ? FindChoiceProblem() : "They must take an action or pass");
 
             case CompanionEventKind.Pass:
                 if (FindTurnProblem(player) is { } passProblem) return passProblem;
@@ -412,6 +420,12 @@ public sealed class CompanionState
         return player == Current ? null : NotTheirTurn();
     }
 
+    /// <returns>What must be chosen before the turn can go on, or null if there is nothing</returns>
+    private string? FindChoiceProblem()
+    {
+        return IsChoosingSpeaker ? "The new speaker must be chosen first" : null;
+    }
+
     private string NotTheirTurn()
     {
         return Current == null ? "It is nobody's turn" : $"It is the turn of {Current.Person.Name}";
@@ -441,14 +455,16 @@ public sealed class CompanionState
 
             case CompanionEventKind.StrategicAction:
                 player!.UsedCards.Add(happened.Value);
-                IsChoosingSpeaker = happened.Value == StrategyCard.Politics;
+                PoliticsUsed = happened.Value == StrategyCard.Politics;
                 ResolvingCard = happened.Value;
-                HasActed = ActionsStarted = true;
+                Action = happened.Kind;
+                ActionsStarted = true;
                 break;
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
                 ResolvingCard = null;
-                HasActed = ActionsStarted = true;
+                Action = happened.Kind;
+                ActionsStarted = true;
                 break;
 
             case CompanionEventKind.Pass:
@@ -460,7 +476,7 @@ public sealed class CompanionState
 
             case CompanionEventKind.BecomeSpeaker:
                 Speaker = player!;
-                IsChoosingSpeaker = false;
+                PoliticsUsed = false;
                 if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 else if (Phase == CompanionPhase.Agenda) NextToVote();
                 break;
@@ -581,7 +597,8 @@ public sealed class CompanionState
 
     private void StartTurn(CompanionPlayerState? player)
     {
-        HasActed = IsChoosingSpeaker = false;
+        PoliticsUsed = false;
+        Action = null;
         ResolvingCard = null;
         Current = player;
         if (player == null || player.Eliminated) StartStatus();

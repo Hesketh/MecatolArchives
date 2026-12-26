@@ -124,6 +124,13 @@ public sealed class CompanionTimesTests
         var game = new Game().At(0, CompanionEventKind.StartGame).Pick(0).At(0, CompanionEventKind.Score, 'A', 1, source: PointSource.Custodians);
         while (game.State is { Phase: CompanionPhase.Action, Current: { } current } state)
         {
+            if (state.IsChoosingSpeaker)
+            {
+                // Given back to A, who is the speaker
+                game.At(0, CompanionEventKind.BecomeSpeaker, 'B').At(0, CompanionEventKind.BecomeSpeaker, 'A');
+                continue;
+            }
+
             var card = current.Cards.Except(current.UsedCards).FirstOrDefault();
             var kind = state.HasActed ? CompanionEventKind.EndTurn : card == 0 ? CompanionEventKind.Pass : CompanionEventKind.StrategicAction;
             game.At(0, kind, current.Person.Name[0], state.HasActed ? 0 : card);

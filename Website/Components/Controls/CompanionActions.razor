@@ -4,33 +4,51 @@
 @if (CanChange && State.Current is { } current)
 {
     var unused = current.Cards.Except(current.UsedCards).ToList();
-    @if (State.IsChoosingSpeaker)
+    @if (State.HasActed)
     {
-        <MudText Class="mb-2">Politics: who is the new speaker?</MudText>
-        <div class="d-flex flex-wrap gap-2 mb-4">
-            @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.Speaker))
+        <div class="companion-pressed mb-3" role="status">
+            <MudText Typo="Typo.h5">@Pressed pressed</MudText>
+            @if (State.IsChoosingSpeaker)
             {
-                <MudButton @key="player.Identifier" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary"
-                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.BecomeSpeaker, player.Identifier)))">@player.Person.Name</MudButton>
+                <MudText Class="mt-2 mb-2">Who is the new speaker?</MudText>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.Speaker))
+                    {
+                        <MudButton @key="player.Identifier" Variant="MudBlazor.Variant.Filled" Color="Color.Primary"
+                                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.BecomeSpeaker, player.Identifier)))">@player.Person.Name</MudButton>
+                    }
+                </div>
+            }
+            else
+            {
+                <MudText>Confirm once @current.Person.Name is done.</MudText>
             }
         </div>
     }
     <div class="companion-buttons">
         @if (State.HasActed)
         {
-            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">End turn</MudButton>
-            <MudText Typo="Typo.caption">Or, if something lets @current.Person.Name take another action:</MudText>
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Disabled="State.IsChoosingSpeaker"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">
+                @(State.IsChoosingSpeaker ? "End turn (after choosing the speaker)" : "Confirm end turn")
+            </MudButton>
         }
-        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.TacticalAction, current.Identifier)))">Tactical action</MudButton>
-        @foreach (var card in unused)
+        @if (State.HasActed && !_showActions)
         {
-            <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.StrategicAction, current.Identifier, card)))">Use @card @StrategyCard.Name(card)</MudButton>
+            <MudButton FullWidth="true" Disabled="State.IsChoosingSpeaker" OnClick="@(() => _showActions = true)">Take another action</MudButton>
         }
-        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ComponentAction, current.Identifier)))">Component action</MudButton>
+        else
+        {
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                       OnClick="@(() => TakeAction(CompanionEventKind.TacticalAction))">Tactical action</MudButton>
+            @foreach (var card in unused)
+            {
+                <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                           OnClick="@(() => TakeAction(CompanionEventKind.StrategicAction, card))">Use @card @StrategyCard.Name(card)</MudButton>
+            }
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                       OnClick="@(() => TakeAction(CompanionEventKind.ComponentAction))">Component action</MudButton>
+        }
         @if (!State.HasActed)
         {
             <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" Disabled="@(unused.Count > 0)"
@@ -64,4 +82,21 @@
     [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    // Whether to offer the actions again after one has been taken, as only a few things allow another
+    private bool _showActions;
+
+    private string Pressed => State.ResolvingCard is { } card ? StrategyCard.Name(card)
+        : State.Action == CompanionEventKind.TacticalAction ? "Tactical action" : "Component action";
+
+    protected override void OnParametersSet()
+    {
+        if (!State.HasActed || State.IsChoosingSpeaker) _showActions = false;
+    }
+
+    private Task TakeAction(CompanionEventKind kind, int card = 0)
+    {
+        _showActions = false;
+        return Act(new CompanionEvent(0, kind, State.Current!.Identifier, card));
+    }
 }
