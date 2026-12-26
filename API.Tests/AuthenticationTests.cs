@@ -105,9 +105,11 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .Where(x => x.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Any(y => y != "GET") == true)
-            // Players do not log in, so are only held to it being their turn
+            // Players do not log in, so only need the link and to follow the rules
             .Where(x => x.Metadata.GetMetadata<ControllerActionDescriptor>() is not
-                { ControllerTypeInfo.Name: nameof(DraftController), ActionName: nameof(DraftController.PostPick) })
+                ({ ControllerTypeInfo.Name: nameof(DraftController), ActionName: nameof(DraftController.PostPick) }
+                or { ControllerTypeInfo.Name: nameof(CompanionController), ActionName: nameof(CompanionController.PostEvent) }
+                or { ControllerTypeInfo.Name: nameof(CompanionController), ActionName: nameof(CompanionController.DeleteEvent) }))
             .ToList();
 
         Assert.NotEmpty(endpoints);

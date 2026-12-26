@@ -1,0 +1,295 @@
+@page "/companion/{Link:guid}"
+@using System.Net
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
+@using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+@implements IDisposable
+@inject CompanionClient CompanionClient
+@inject IPreferenceStore Preferences
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<PageTitle>Companion</PageTitle>
+
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning">This link does not lead to a game. An admin may have replaced it with a new one.</MudAlert>
+}
+else if (_companion == null || _state == null)
+{
+    <MudProgressLinear Indeterminate="true"/>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4">
+        <div class="d-flex align-center flex-wrap gap-2 mb-2">
+            <MudText Typo="Typo.h6">ROUND @_state.Round</MudText>
+            <MudText>@CompanionHelper.Describe(_state.Phase)</MudText>
+            <MudSpacer/>
+            @if (_me != null)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.SwitchAccount" title="Change player" aria-label="@($"Change player, currently {NameViewer(_me)}")"
+                           OnClick="@(() => ChooseWhoAsync(true))">@NameViewer(_me)</MudButton>
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.QrCode2" title="Share" aria-label="Share" OnClick="Share"/>
+        </div>
+
+        @if (_companion.Status != PlayStatus.InProgress)
+        {
+            <MudAlert Severity="Severity.Success">
+                The game is over. <MudLink Href="@($"games/{_companion.PlayIdentifier}")">See the game</MudLink>
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="@(IsMyTurn ? Severity.Success : Severity.Info)" Class="mb-4">@Prompt</MudAlert>
+            @switch (_state.Phase)
+            {
+                case CompanionPhase.Strategy:
+                    <CompanionStrategy State="_state" CanChange="CanChange" Act="Act"/>
+                    break;
+                case CompanionPhase.Action:
+                    <CompanionActions State="_state" CanChange="CanChange" Act="Act"/>
+                    break;
+            }
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4">
+        <CompanionPlayers State="_state" InProgress="@(_companion.Status == PlayStatus.InProgress)"/>
+        @if (IsPlaying)
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <MudMenu Label="Speaker" StartIcon="@Icons.Material.Filled.Gavel" Disabled="@(_busy || !_state.CanChangeSpeaker)">
+                    @foreach (var player in _state.Players.Where(x => !x.Eliminated && x != _state.Speaker))
+                    {
+                        <MudMenuItem @key="player.Identifier" OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.BecomeSpeaker, player.Identifier)))">@player.Person.Name</MudMenuItem>
+                    }
+                </MudMenu>
+                <MudMenu Label="Eliminate" StartIcon="@Icons.Material.Filled.PersonOff" Disabled="_busy">
+                    @foreach (var player in _state.Players.Where(x => !x.Eliminated))
+                    {
+                        <MudMenuItem @key="player.Identifier" OnClick="@(() => Eliminate(player))">@player.Person.Name</MudMenuItem>
+                    }
+                </MudMenu>
+            </div>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4">
+        @if (_companion.Events.Count > 0)
+        {
+            <div class="d-flex align-center gap-2 mb-2">
+                <MudText Typo="Typo.body2">Last: @CompanionHelper.Describe(_companion.Events[^1], _companion)</MudText>
+                <MudSpacer/>
+                @if (IsPlaying)
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.Undo" Disabled="_busy" OnClick="Undo">Undo</MudButton>
+                }
+            </div>
+        }
+        <CompanionHistory Companion="_companion"/>
+    </MudPaper>
+}
+
+@code
+{
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
+
+    [Parameter] public Guid Link { get; set; }
+
+    private readonly CancellationTokenSource _closed = new();
+    private Companion? _companion;
+    private CompanionState? _state;
+    private bool _notFound;
+    private bool _busy;
+    private Task _loading = Task.CompletedTask;
+
+    // Who is using the page, which is kept by their browser. Null until they have chosen.
+    private Guid? _me;
+
+    /// <summary>
+    /// Where a browser keeps who is using it, by the game as the link can be replaced
+    /// </summary>
+    public static string PreferenceKey(Guid playIdentifier) => $"Companion-{playIdentifier}";
+
+    // Anybody playing can record what anybody does, so that one person can do it for the whole table
+    private bool IsPlaying => _companion?.Status == PlayStatus.InProgress && _companion.Players.Any(x => x.Person.Identifier == _me);
+
+    private bool CanChange => IsPlaying && !_busy;
+
+    private bool IsMyTurn => _state?.Current?.Identifier is { } current && current == _me;
+
+    private string Prompt
+    {
+        get
+        {
+            var name = _state!.Current?.Person.Name;
+            var turn = IsMyTurn ? $"{name}, it is your turn" : $"It is {name}'s turn";
+            return _state.Phase switch
+            {
+                CompanionPhase.Strategy => $"{turn} to pick a strategy card",
+                _ => turn
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = Snackbar.TryAsync(Load, "Could not load the game");
+        await _loading;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The browser's storage can only be reached once the page is shown
+        if (!firstRender) return;
+
+        await _loading;
+        if (_companion != null)
+            _me = await Preferences.GetPreferenceAsync<Guid?>(PreferenceKey(_companion.PlayIdentifier), null);
+        StateHasChanged();
+        // The game goes on being shown while waiting for an answer
+        await Task.WhenAll(AskWhoAsync(), WatchAsync());
+    }
+
+    /// <summary>
+    /// Has whoever opened the page say who they are, unless their browser already knows or the game is over
+    /// </summary>
+    private async Task AskWhoAsync()
+    {
+        if (_me != null || _companion?.Status != PlayStatus.InProgress) return;
+
+        await ChooseWhoAsync(false);
+        StateHasChanged();
+    }
+
+    /// <param name="canClose">Whether they can go back without choosing, as they have before</param>
+    private async Task ChooseWhoAsync(bool canClose)
+    {
+        var parameters = new DialogParameters<ChooseDrafterDialog>
+        {
+            { x => x.Players, _companion!.Players.Select(x => x.Person).ToList() },
+            { x => x.Explanation, "Choose your name to be able to record what happens, or watch as a spectator." }
+        };
+        var dialog = await DialogService.ShowAsync<ChooseDrafterDialog>("Who are you?", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, DisableBackdropClick = !canClose, CloseOnEscapeKey = canClose, CloseButton = canClose });
+        // There is no answer if they close it, or leave the page
+        if ((await dialog.Result).Data is not Guid chosen) return;
+
+        _me = chosen;
+        await Preferences.SetPreferenceAsync<Guid?>(PreferenceKey(_companion!.PlayIdentifier), chosen);
+    }
+
+    private string? NameViewer(Guid? identifier)
+    {
+        return identifier == ChooseDrafterDialog.Spectator
+            ? "Spectator"
+            : _companion?.Players.FirstOrDefault(x => x.Person.Identifier == identifier)?.Person.Name;
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    /// <summary>
+    /// Shows what others record soon after they do
+    /// </summary>
+    private async Task WatchAsync()
+    {
+        using var timer = new PeriodicTimer(CheckInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                try
+                {
+                    if (_busy || _notFound || await CompanionClient.GetRevisionAsync(Link) == _companion?.Revision) continue;
+                    await Load();
+                }
+                catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+                {
+                    _notFound = true;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+                {
+                    // Tried again before long
+                    continue;
+                }
+
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page has been closed
+        }
+    }
+
+    private async Task Load()
+    {
+        try
+        {
+            Show(await CompanionClient.GetAsync(Link));
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            _notFound = true;
+        }
+    }
+
+    private void Show(Companion companion)
+    {
+        // An answer that was slow to arrive must not undo a later one
+        if (companion.Revision < _companion?.Revision) return;
+
+        _companion = companion;
+        _state = companion.Replay();
+    }
+
+    private async Task Act(CompanionEvent next)
+    {
+        // A second click can arrive before the buttons are disabled
+        if (_busy || _companion == null) return;
+
+        next = next with { Number = _companion.Events.Count + 1 };
+        await Change(async () => Show(await CompanionClient.AddAsync(Link, next)), "Could not record that");
+    }
+
+    private async Task Undo()
+    {
+        if (_busy || _companion is not { Events.Count: > 0 }) return;
+
+        var last = _companion.Events[^1].Number;
+        await Change(() => CompanionClient.UndoAsync(Link, last), "Could not undo that");
+    }
+
+    private async Task Eliminate(CompanionPlayerState player)
+    {
+        if (await DialogService.ShowMessageBox("Eliminate", $"Is {player.Person.Name} out of the game?", "Yes", "No") == true)
+            await Act(new CompanionEvent(0, CompanionEventKind.Eliminate, player.Identifier));
+    }
+
+    private async Task Change(Func<Task> action, string failureMessage)
+    {
+        _busy = true;
+        StateHasChanged();
+        await Snackbar.TryAsync(action, failureMessage);
+        // Also after a failure, as that is most likely from somebody else having changed it
+        await Snackbar.TryAsync(Load, "Could not refresh the game");
+        _busy = false;
+        StateHasChanged();
+    }
+
+    private Task Share()
+    {
+        var parameters = new DialogParameters<ShareCompanionDialog> { { x => x.Link, NavigationManager.Uri } };
+        return DialogService.ShowAsync<ShareCompanionDialog>("Share", parameters);
+    }
+}

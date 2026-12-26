@@ -14,6 +14,8 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 [Authorize(Policy = AuthPolicies.Admin)]
 public sealed class PlayController : ControllerBase
 {
+    private const string MovedOn = "The game has moved on since then";
+
     private readonly MecatolArchivesDbContext _db;
     private readonly CrudControllerHelper<Play, Data.Play, Data.Put.Play, Data.Post.Play> _crud;
 
@@ -214,8 +216,7 @@ public sealed class PlayController : ControllerBase
                 player.Colour = found;
             }
 
-            await _db.SaveChangesAsync();
-            return Ok(entity.ToTransfer());
+            return await TrySaveAsync(entity) ? Ok(entity.ToTransfer()) : Conflict(MovedOn);
         }
 
         entity.Players.Clear();
@@ -266,8 +267,7 @@ public sealed class PlayController : ControllerBase
         foreach (var player in play.Players)
             player.Winner = model.WinnerIdentifiers.Contains(player.Person.Identifier);
         play.Status = (int)Data.PlayStatus.Finished;
-        await _db.SaveChangesAsync();
-        return Ok();
+        return await TrySaveAsync(play) ? Ok() : Conflict(MovedOn);
     }
 
     /// <summary>
@@ -281,8 +281,48 @@ public sealed class PlayController : ControllerBase
         if (play.Status != (int)Data.PlayStatus.InProgress) return Conflict("The game is not in progress");
 
         play.Status = (int)Data.PlayStatus.Abandoned;
-        await _db.SaveChangesAsync();
-        return Ok();
+        return await TrySaveAsync(play) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Carries on with a game that was finished or abandoned by mistake
+    /// </summary>
+    [HttpPost("{identifier}/reopen")]
+    public async Task<IActionResult> Reopen(Guid identifier)
+    {
+        var play = await LoadWithPlayersAsync(identifier);
+        if (play == null) return NotFound();
+        if (play.Status == (int)Data.PlayStatus.InProgress) return Conflict("The game is already in progress");
+
+        var companion = await _db.Companions.Include(x => x.Seats).FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
+        if (companion == null) return Conflict("Only games that came from a draft can be in progress");
+        if (!companion.Seats.Select(x => x.PersonIdentifier).ToHashSet()
+                .SetEquals(play.Players.Select(x => x.Person.Identifier)))
+            return Conflict("The players have been changed since the game was in progress");
+
+        foreach (var player in play.Players)
+            player.Winner = false;
+        play.Status = (int)Data.PlayStatus.InProgress;
+        return await TrySaveAsync(play) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Saves a change to a game that has a companion, which is told about it
+    /// </summary>
+    /// <returns>False if the companion was changed at the same time, in which case nothing is saved</returns>
+    private async Task<bool> TrySaveAsync(Play play)
+    {
+        var companion = await _db.Companions.FirstOrDefaultAsync(x => x.PlayIdentifier == play.Identifier);
+        if (companion != null) companion.Revision++;
+        try
+        {
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
     }
 
     private Task<Play?> LoadWithPlayersAsync(Guid identifier)

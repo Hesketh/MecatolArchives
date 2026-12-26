@@ -72,6 +72,11 @@ public sealed class Draft : IEntity
     /// </summary>
     public Guid? PlayIdentifier { get; set; }
 
+    /// <summary>
+    /// Leads to the companion of the game, unless an admin has hidden it
+    /// </summary>
+    public Guid? CompanionLink { get; set; }
+
     public Guid Identifier { get; set; }
 
     [JsonIgnore]

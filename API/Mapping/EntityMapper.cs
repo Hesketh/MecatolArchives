@@ -167,6 +167,26 @@ public static class EntityMapper
     }
     #endregion
 
+    #region Companion
+    /// <remarks>The play with its players, the seats and the events must have been loaded</remarks>
+    public static DTM.Companion ToTransfer(this DBM.Companion entity) => new()
+    {
+        PlayIdentifier = entity.PlayIdentifier,
+        Status = (DTM.PlayStatus)entity.Play.Status,
+        PointGoal = entity.Play.PointGoal,
+        Revision = entity.Revision,
+        Players = entity.Seats.OrderBy(x => x.Seat).Select(x =>
+        {
+            // Who was in a game can be corrected after it is finished
+            var player = entity.Play.Players.FirstOrDefault(y => y.Person.Identifier == x.PersonIdentifier);
+            return new DTM.CompanionPlayer(x.Person.ToTransfer(), player?.Faction.ToTransfer(),
+                player?.Colour.ToTransfer(), x.SpeakerOrder);
+        }).ToList(),
+        Events = entity.Events.OrderBy(x => x.Number).Select(x => new DTM.CompanionEvent(x.Number,
+            (DTM.CompanionEventKind)x.Kind, x.PersonIdentifier, x.Value, x.Text, x.UtcTime)).ToList()
+    };
+    #endregion
+
     #region DraftPlan
     public static DTM.DraftPlan ToTransfer(this DBM.DraftPlan entity) => new()
     {

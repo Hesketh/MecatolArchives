@@ -49,6 +49,11 @@ else
             <MudAlert Severity="Severity.Success">
                 The game has started. <MudLink Href="@($"games/{_draft.PlayIdentifier}")">See the game</MudLink>
             </MudAlert>
+            @if (_draft.CompanionLink != null)
+            {
+                <MudButton Class="mt-3" Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                           OnClick="OpenCompanion">Open companion</MudButton>
+            }
         }
         else if (_draft.CurrentPlayer is { } current)
         {
@@ -368,9 +373,18 @@ else
                 "This starts a game from the draft, after which picks can no longer be undone.", "Start", "Cancel") != true)
             return;
 
-        Play? play = null;
-        await Change(async () => play = await DraftClient.StartAsync(Identifier), "Could not start the game");
-        if (play != null) NavigationManager.NavigateTo($"games/{play.Identifier}");
+        await Change(() => DraftClient.StartAsync(Identifier), "Could not start the game");
+    }
+
+    /// <summary>
+    /// Goes on to the game, as the same player as in the draft
+    /// </summary>
+    private async Task OpenCompanion()
+    {
+        var key = Games.CompanionPage.PreferenceKey(_draft!.PlayIdentifier!.Value);
+        if (_me != null && await Preferences.GetPreferenceAsync<Guid?>(key, null) == null)
+            await Preferences.SetPreferenceAsync(key, _me);
+        NavigationManager.NavigateTo($"companion/{_draft.CompanionLink}");
     }
 
     private async Task Change(Func<Task> action, string failureMessage)

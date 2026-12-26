@@ -1,0 +1,43 @@
+@using Hesketh.MecatolArchives.Website.Helpers
+@using QRCoder
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3">Anybody with this link can record what happens in the game.</MudText>
+        <div class="companion-qr" role="img" aria-label="QR code of the link">@((MarkupString)_code)</div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="Copy">Copy link</MudButton>
+        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Link { get; set; } = null!;
+
+    private string _code = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        using var data = QRCodeGenerator.GenerateQrCode(Link, QRCodeGenerator.ECCLevel.M);
+        _code = new SvgQRCode(data).GetGraphic(8, "#000000", "#ffffff", sizingMode: SvgQRCode.SizingMode.ViewBoxAttribute);
+    }
+
+    private async Task Copy()
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", Link);
+            Snackbar.Add("Copied the link", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Your browser did not allow the link to be copied", Severity.Warning);
+        }
+    }
+}

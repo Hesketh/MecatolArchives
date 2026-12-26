@@ -1,0 +1,34 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@* The strategy phase, in which players take strategy cards *@
+<div class="companion-cards">
+    @foreach (var card in StrategyCard.All)
+    {
+        var holder = State.HolderOf(card);
+        var tradeGoods = State.TradeGoodsOn(card);
+        <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Class="companion-card"
+                   Disabled="@(holder != null || !CanChange)"
+                   aria-label="@($"Pick {StrategyCard.Name(card)}")"
+                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.PickCard, State.Current?.Identifier, card)))">
+            <span class="companion-initiative">@card</span>
+            <span>
+                @StrategyCard.Name(card)
+                @if (holder != null)
+                {
+                    <small>@holder.Person.Name</small>
+                }
+                else if (tradeGoods > 0)
+                {
+                    <small>+@tradeGoods trade good@(tradeGoods == 1 ? "" : "s")</small>
+                }
+            </span>
+        </MudButton>
+    }
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+}

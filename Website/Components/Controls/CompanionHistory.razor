@@ -1,0 +1,23 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<MudExpansionPanels Elevation="0" DisableGutters="true">
+    <MudExpansionPanel Text="@($"History ({Companion.Events.Count})")">
+        @if (Companion.Events.Count == 0)
+        {
+            <MudText Typo="Typo.body2">Nothing has happened yet</MudText>
+        }
+        @foreach (var happened in Companion.Events.Reverse())
+        {
+            <div @key="happened.Number" class="companion-event">
+                <span class="companion-time">@happened.UtcTime.ToLocalTime().ToString("HH:mm")</span>
+                <span>@CompanionHelper.Describe(happened, Companion)</span>
+            </div>
+        }
+    </MudExpansionPanel>
+</MudExpansionPanels>
+
+@code
+{
+    [Parameter, EditorRequired] public Companion Companion { get; set; } = null!;
+}

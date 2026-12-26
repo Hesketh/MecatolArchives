@@ -1,0 +1,54 @@
+namespace Hesketh.MecatolArchives.API.Data;
+
+/// <param name="SpeakerOrder">When they pick a strategy card in the first round, with 1 being the speaker</param>
+public sealed record CompanionPlayer(Person Person, Faction? Faction, Colour? Colour, int SpeakerOrder);
+
+/// <summary>
+/// What has happened so far in a game
+/// </summary>
+/// <remarks>The link that lets it be changed is left out, as anybody can see this</remarks>
+public sealed class Companion
+{
+    public Guid PlayIdentifier { get; set; }
+    public PlayStatus Status { get; set; }
+    public uint PointGoal { get; set; }
+
+    /// <summary>
+    /// Clockwise, in the order that they sit
+    /// </summary>
+    public IReadOnlyList<CompanionPlayer> Players { get; set; } = [];
+
+    /// <summary>
+    /// In the order that they happened
+    /// </summary>
+    public IReadOnlyList<CompanionEvent> Events { get; set; } = [];
+
+    /// <summary>
+    /// Different after every change
+    /// </summary>
+    public int Revision { get; set; }
+
+    /// <returns>Where the game is after everything that has happened</returns>
+    public CompanionState Replay()
+    {
+        var state = new CompanionState(Players);
+        foreach (var happened in Events)
+            state.Apply(happened);
+        return state;
+    }
+
+    /// <returns>Why something cannot happen next, or null if it can</returns>
+    public string? FindProblem(CompanionEvent next)
+    {
+        if (Status != PlayStatus.InProgress) return "The game is not in progress";
+        if (next.Number != Events.Count + 1) return "The game has moved on since then";
+        return Replay().FindProblem(next);
+    }
+}
+
+/// <summary>
+/// What an admin can see and change about the companion of a game
+/// </summary>
+/// <param name="Link">Identifies the companion to those that can change it</param>
+/// <param name="ShownOnDraft">Whether the page of the draft leads to it</param>
+public sealed record CompanionAccess(Guid Link, bool ShownOnDraft);

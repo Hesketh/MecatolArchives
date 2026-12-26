@@ -499,3 +499,62 @@
 .tile-zoom.tile-zoom-tapped img {
     width: min(500px, 92vw);
 }
+
+/* The companion, which is mostly used on phones */
+.companion-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.companion-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+}
+
+.companion-card .mud-button-label {
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    text-align: start;
+    text-transform: none;
+}
+
+.companion-card small {
+    display: block;
+}
+
+.companion-initiative {
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.companion-colour {
+    flex-shrink: 0;
+    width: 6px;
+    height: 28px;
+    border-radius: 3px;
+}
+
+.companion-used {
+    opacity: 0.5;
+    text-decoration: line-through;
+}
+
+.companion-event {
+    display: flex;
+    gap: 12px;
+    padding: 4px 0;
+}
+
+.companion-time {
+    opacity: 0.6;
+}
+
+.companion-qr svg {
+    display: block;
+    width: 100%;
+    max-width: 280px;
+    margin: 0 auto;
+}

@@ -42,5 +42,13 @@ namespace Hesketh.MecatolArchives.API.Client.Clients
         {
             return PostAsync($"{Endpoint}/{identifier}/abandon", new { });
         }
+
+        /// <summary>
+        /// Carries on with a game that was finished or abandoned by mistake
+        /// </summary>
+        public Task ReopenAsync(Guid identifier)
+        {
+            return PostAsync($"{Endpoint}/{identifier}/reopen", new { });
+        }
     }
 }

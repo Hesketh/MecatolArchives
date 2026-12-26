@@ -17,6 +17,7 @@
 		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="Bromix.MudBlazor.MaterialDesignIcons" Version="7.4.47.56" />
 		<PackageReference Include="MudBlazor" Version="6.*" />
+		<PackageReference Include="QRCoder" Version="1.10.0" />
 	</ItemGroup>
 
 

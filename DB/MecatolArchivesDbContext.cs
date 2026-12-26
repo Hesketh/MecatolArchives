@@ -12,6 +12,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     }
 
     public DbSet<Colour> Colours { get; set; } = null!;
+    public DbSet<Companion> Companions { get; set; } = null!;
     public DbSet<Draft> Drafts { get; set; } = null!;
     public DbSet<DraftPlan> DraftPlans { get; set; } = null!;
     public DbSet<Expansion> Expansions { get; set; } = null!;
@@ -109,6 +110,37 @@ public sealed class MecatolArchivesDbContext : DbContext
             pick.HasOne<Faction>().WithMany()
                 .HasForeignKey(x => x.FactionIdentifier)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Companion>(companion =>
+        {
+            companion.HasKey(x => x.PlayIdentifier);
+            companion.Property(x => x.PlayIdentifier).ValueGeneratedNever();
+            companion.HasIndex(x => x.Link).IsUnique();
+            companion.Property(x => x.Revision).IsConcurrencyToken();
+            companion.HasOne(x => x.Play).WithOne()
+                .HasForeignKey<Companion>(x => x.PlayIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            companion.HasMany(x => x.Seats).WithOne()
+                .HasForeignKey(x => x.PlayIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            companion.HasMany(x => x.Events).WithOne()
+                .HasForeignKey(x => x.PlayIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompanionSeat>(seat =>
+        {
+            seat.HasKey(x => new { x.PlayIdentifier, x.Seat });
+            seat.HasOne(x => x.Person).WithMany()
+                .HasForeignKey(x => x.PersonIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CompanionEvent>(happened =>
+        {
+            happened.HasKey(x => new { x.PlayIdentifier, x.Number });
+            happened.Property(x => x.Text).HasMaxLength(100);
         });
 
         modelBuilder.Entity<PlayImage>(image =>

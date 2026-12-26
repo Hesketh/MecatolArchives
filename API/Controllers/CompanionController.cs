@@ -1,0 +1,166 @@
+using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Data;
+using Hesketh.MecatolArchives.API.Mapping;
+using Hesketh.MecatolArchives.DB;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hesketh.MecatolArchives.API.Controllers;
+
+/// <remarks>
+/// Players do not log in, so anybody that has been given the link of a companion can change it. Anybody at all can see
+/// it by its game, so that must never give away the link.
+/// </remarks>
+[ApiController]
+[Authorize(Policy = AuthPolicies.Admin)]
+public sealed class CompanionController : ControllerBase
+{
+    private const string MovedOn = "The game has moved on since then";
+
+    private readonly MecatolArchivesDbContext _db;
+
+    public CompanionController(MecatolArchivesDbContext db)
+    {
+        _db = db;
+    }
+
+    [HttpGet("companions/{link}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Data.Companion>> Get(Guid link)
+    {
+        var companion = await LoadAsync(link);
+        return companion == null ? NotFound() : companion.ToTransfer();
+    }
+
+    /// <returns>A number that is different after every change, to find out cheaply whether there has been one</returns>
+    [HttpGet("companions/{link}/revision")]
+    [AllowAnonymous]
+    public async Task<ActionResult<int>> GetRevision(Guid link)
+    {
+        var revision = await _db.Companions.Where(x => x.Link == link)
+            .Select(x => (int?)x.Revision).FirstOrDefaultAsync();
+        return revision == null ? NotFound() : revision.Value;
+    }
+
+    [HttpPost("companions/{link}/events")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Data.Companion>> PostEvent(Guid link, CompanionEvent next)
+    {
+        var entity = await LoadAsync(link);
+        if (entity == null) return NotFound();
+
+        next = next with { Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim() };
+        if (entity.ToTransfer().FindProblem(next) is { } problem) return Conflict(problem);
+
+        entity.Events.Add(new DBM.CompanionEvent
+        {
+            Number = next.Number,
+            UtcTime = DateTime.UtcNow,
+            Kind = (int)next.Kind,
+            PersonIdentifier = next.PersonIdentifier,
+            Value = next.Value,
+            Text = next.Text
+        });
+
+        return await TrySaveAsync(entity) ? entity.ToTransfer() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Takes back an event, which must be the latest so that nothing that followed from it is left behind
+    /// </summary>
+    [HttpDelete("companions/{link}/events/{number:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> DeleteEvent(Guid link, int number)
+    {
+        var entity = await LoadAsync(link);
+        if (entity == null) return NotFound();
+        if (entity.Play.Status != (int)PlayStatus.InProgress) return Conflict("The game is not in progress");
+
+        var latest = entity.Events.MaxBy(x => x.Number);
+        if (latest == null || latest.Number != number) return Conflict(MovedOn);
+
+        entity.Events.Remove(latest);
+        return await TrySaveAsync(entity) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// What has happened in a game, without the link that lets it be changed
+    /// </summary>
+    [HttpGet("plays/{identifier}/companion")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Data.Companion>> GetByPlay(Guid identifier)
+    {
+        var link = await _db.Companions.Where(x => x.PlayIdentifier == identifier)
+            .Select(x => (Guid?)x.Link).FirstOrDefaultAsync();
+        return link == null ? NotFound() : await Get(link.Value);
+    }
+
+    [HttpGet("plays/{identifier}/companion/access")]
+    public async Task<ActionResult<CompanionAccess>> GetAccess(Guid identifier)
+    {
+        var companion = await _db.Companions.FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
+        return companion == null ? NotFound() : new CompanionAccess(companion.Link, companion.ShownOnDraft);
+    }
+
+    /// <summary>
+    /// Replaces the link, so that those who only have the old one can no longer change the game
+    /// </summary>
+    [HttpPost("plays/{identifier}/companion/reset-link")]
+    public async Task<IActionResult> ResetLink(Guid identifier)
+    {
+        var companion = await _db.Companions.FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
+        if (companion == null) return NotFound();
+
+        companion.Link = Guid.NewGuid();
+        return await TrySaveAsync(companion) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Chooses whether the page of the draft leads to the companion
+    /// </summary>
+    [HttpPut("plays/{identifier}/companion/shown-on-draft")]
+    public async Task<IActionResult> PutShownOnDraft(Guid identifier, [FromBody] bool shown)
+    {
+        var companion = await _db.Companions.FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
+        if (companion == null) return NotFound();
+
+        companion.ShownOnDraft = shown;
+        return await TrySaveAsync(companion) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <returns>False if somebody else changed the game at the same time, in which case nothing is saved</returns>
+    private async Task<bool> TrySaveAsync(DBM.Companion entity)
+    {
+        entity.Revision++;
+        try
+        {
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException) when (HasChanged(entity))
+        {
+            return false;
+        }
+    }
+
+    private bool HasChanged(DBM.Companion entity)
+    {
+        var known = _db.Entry(entity).Property(x => x.Revision).OriginalValue;
+        return !_db.Companions.AsNoTracking().Any(x => x.PlayIdentifier == entity.PlayIdentifier && x.Revision == known);
+    }
+
+    private async Task<DBM.Companion?> LoadAsync(Guid link)
+    {
+        var companion = await _db.Companions.Include(x => x.Play).FirstOrDefaultAsync(x => x.Link == link);
+        if (companion == null) return null;
+
+        // One at a time, as together they would give a row for every combination
+        var entry = _db.Entry(companion);
+        await entry.Collection(x => x.Seats).Query().Include(x => x.Person).LoadAsync();
+        await entry.Collection(x => x.Events).LoadAsync();
+        await _db.Entry(companion.Play).Collection(x => x.Players).Query()
+            .Include(x => x.Person).Include(x => x.Faction).Include(x => x.Colour).LoadAsync();
+        return companion;
+    }
+}

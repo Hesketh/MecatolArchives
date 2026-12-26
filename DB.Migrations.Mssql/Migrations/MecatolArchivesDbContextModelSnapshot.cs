@@ -217,6 +217,82 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
+                {
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Link")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ShownOnDraft")
+                        .HasColumnType("bit");
+
+                    b.HasKey("PlayIdentifier");
+
+                    b.HasIndex("Link")
+                        .IsUnique();
+
+                    b.ToTable("Companions");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionEvent", b =>
+                {
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PersonIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UtcTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("int");
+
+                    b.HasKey("PlayIdentifier", "Number");
+
+                    b.ToTable("CompanionEvent");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionSeat", b =>
+                {
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Seat")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PersonIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SpeakerOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("PlayIdentifier", "Seat");
+
+                    b.HasIndex("PersonIdentifier");
+
+                    b.ToTable("CompanionSeat");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -1069,6 +1145,43 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
+                        .WithOne()
+                        .HasForeignKey("Hesketh.MecatolArchives.DB.Models.Companion", "PlayIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Play");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionEvent", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Companion", null)
+                        .WithMany("Events")
+                        .HasForeignKey("PlayIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionSeat", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Person", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Companion", null)
+                        .WithMany("Seats")
+                        .HasForeignKey("PlayIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
@@ -1222,6 +1335,13 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("VariantsIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Seats");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>

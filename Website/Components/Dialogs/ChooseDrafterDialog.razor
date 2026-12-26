@@ -2,7 +2,7 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mb-3">Choose your name to be able to pick, or watch as a spectator.</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">@Explanation</MudText>
         <div class="d-flex flex-column gap-2 pb-4">
             @foreach (var player in Players)
             {
@@ -24,6 +24,8 @@
     public static readonly Guid Spectator = Guid.Empty;
 
     [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string Explanation { get; set; } = "Choose your name to be able to pick, or watch as a spectator.";
 
     [Parameter] public IReadOnlyList<Person> Players { get; set; } = [];
 

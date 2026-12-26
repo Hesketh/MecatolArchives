@@ -51,7 +51,13 @@ public sealed class DraftController : ControllerBase
     public async Task<ActionResult<Data.Draft>> Get(Guid identifier)
     {
         var draft = await LoadAsync(identifier);
-        return draft == null ? NotFound() : draft.ToTransfer();
+        if (draft == null) return NotFound();
+
+        var transfer = draft.ToTransfer();
+        transfer.CompanionLink = await _db.Companions
+            .Where(x => x.PlayIdentifier == draft.PlayIdentifier && x.ShownOnDraft)
+            .Select(x => (Guid?)x.Link).FirstOrDefaultAsync();
+        return transfer;
     }
 
     /// <returns>A number that is different after every change, to find out cheaply whether there has been one</returns>
@@ -219,6 +225,17 @@ public sealed class DraftController : ControllerBase
         }
 
         _db.Plays.Add(play);
+        _db.Companions.Add(new DBM.Companion
+        {
+            Play = play,
+            Link = Guid.NewGuid(),
+            Seats = entity.Players.Select(x => new DBM.CompanionSeat
+            {
+                Seat = draft.PickOf(x.PersonIdentifier, DraftCategory.Position)!.Value,
+                SpeakerOrder = draft.PickOf(x.PersonIdentifier, DraftCategory.SpeakerOrder)!.Value,
+                Person = x.Person
+            }).ToList()
+        });
         entity.Play = play;
         return await TrySaveAsync(entity) ? play.ToTransfer() : Conflict(MovedOn);
     }

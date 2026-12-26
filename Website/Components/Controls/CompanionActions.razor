@@ -1,0 +1,49 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@* The action phase, in which players take turns until they pass *@
+@if (CanChange && State.Current is { } current)
+{
+    var unused = current.Cards.Except(current.UsedCards).ToList();
+    <div class="companion-buttons">
+        @if (State.HasActed)
+        {
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">End turn</MudButton>
+            <MudText Typo="Typo.caption">Or, if something lets @current.Person.Name take another action:</MudText>
+        }
+        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.TacticalAction, current.Identifier)))">Tactical action</MudButton>
+        @foreach (var card in unused)
+        {
+            <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.StrategicAction, current.Identifier, card)))">Use @card @StrategyCard.Name(card)</MudButton>
+        }
+        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ComponentAction, current.Identifier)))">Component action</MudButton>
+        @if (!State.HasActed)
+        {
+            <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" Disabled="@(unused.Count > 0)"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Pass, current.Identifier)))">
+                @(unused.Count > 0 ? "Pass (after using their strategy cards)" : "Pass")
+            </MudButton>
+        }
+    </div>
+    @if (State.CanChangeFirst)
+    {
+        <MudText Typo="Typo.caption" Class="mt-3" Style="display: block">First in initiative order, if the Naalu gave that away</MudText>
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.First))
+            {
+                <MudButton @key="player.Identifier" Size="Size.Small"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.GoFirst, player.Identifier)))">@player.Person.Name</MudButton>
+            }
+        </div>
+    }
+}
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+}

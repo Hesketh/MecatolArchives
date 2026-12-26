@@ -1,0 +1,52 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<MudSimpleTable Dense="true" Style="overflow-x: auto">
+    <thead>
+    <tr><th>Player</th><th>Strategy cards</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var player in State.Phase == CompanionPhase.Strategy ? State.Players : State.InitiativeOrder.Concat(State.Players.Where(x => x.Eliminated)))
+    {
+        <tr @key="player.Identifier" class="@(InProgress && player == State.Current ? "draft-current" : player.Passed || player.Eliminated ? "draft-taken" : null)">
+            <td>
+                <div class="d-flex align-center gap-2">
+                    <span class="companion-colour" style="@ColourStyleHelper.GetBackgroundStyle(player.Player.Colour?.Hex ?? "transparent")"></span>
+                    @if (player.Player.Faction is { } faction)
+                    {
+                        <img src="@FactionIconHelper.GetFactionIcon(faction.Identifier)" alt="@faction.Name" title="@faction.Name" width="28" height="28" style="object-fit: contain"/>
+                    }
+                    <span>@player.Person.Name</span>
+                    @if (player == State.Speaker)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Small" Title="Speaker"/>
+                    }
+                </div>
+            </td>
+            <td>
+                @if (player.Eliminated)
+                {
+                    <text>Eliminated</text>
+                }
+                else
+                {
+                    @foreach (var card in player.Cards)
+                    {
+                        <span class="@(player.UsedCards.Contains(card) ? "companion-used" : null)">@card @StrategyCard.Name(card)</span><br/>
+                    }
+                    @if (player.Passed)
+                    {
+                        <text>Passed</text>
+                    }
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</MudSimpleTable>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter] public bool InProgress { get; set; }
+}
