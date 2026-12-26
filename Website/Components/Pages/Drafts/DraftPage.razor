@@ -33,7 +33,8 @@ else
             <MudSpacer/>
             @if (_me != null && _draft is { PlayIdentifier: null, IsFinished: false })
             {
-                <MudButton StartIcon="@Icons.Material.Filled.SwitchAccount" OnClick="@(() => ChooseWhoAsync(true))">Change player (@NameViewer(_me))</MudButton>
+                <MudButton StartIcon="@Icons.Material.Filled.SwitchAccount" title="Change player" aria-label="@($"Change player, currently {NameViewer(_me)}")"
+                           OnClick="@(() => ChooseWhoAsync(true))">@NameViewer(_me)</MudButton>
             }
             <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => Copy(NavigationManager.Uri, "link"))">Copy link</MudButton>
             @if (Authenticated && _draft.PlayIdentifier == null)
