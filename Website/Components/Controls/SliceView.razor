@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Helpers
 
@@ -6,12 +7,35 @@
     {
         <img data-tile-zoom src="@TileImageHelper.GetTileImage(number)" alt="" title="Tile @number" style="@Places[index]" loading="lazy" decoding="async"/>
     }
-    <div class="slice-map-home" style="left: 30%; top: 66.667%">Home</div>
+    <div class="slice-map-home" style="left: 30%; top: 66.667%" title="Home system"></div>
 </div>
-<MudText Typo="Typo.body2" Align="Align.Center">
-    @_value.Resources resources (@_value.OptimalResources optimal) · @_value.Influence influence (@_value.OptimalInfluence optimal)
-</MudText>
-<MudText Typo="Typo.caption" Align="Align.Center" Class="d-block">@_features</MudText>
+
+<div class="slice-heading">
+    <span class="slice-title">Slice @Number</span>
+    @ChildContent
+</div>
+
+<div class="slice-features">
+    @foreach (var specialty in _specialties)
+    {
+        <img src="@Assets[$"images/icons/{specialty.ToString().ToLowerInvariant()}.png"]" alt="@specialty technology" title="@specialty technology"/>
+    }
+    @foreach (var name in _legendary)
+    {
+        <img src="@Assets["images/icons/legendary.png"]" alt="@name, legendary planet" title="@name, legendary planet"/>
+    }
+    @foreach (var wormhole in _wormholes)
+    {
+        <span class="slice-wormhole" role="img" aria-label="@($"{wormhole} wormhole")" title="@($"{wormhole} wormhole")">@Symbol(wormhole)</span>
+    }
+</div>
+
+<div class="slice-values">
+    <span>Total:</span>
+    @Values(_value.Resources, _value.Influence)
+    <span title="Counts each planet only for the higher of its resources and influence">Optimal:</span>
+    @Values(_value.OptimalResources, _value.OptimalInfluence)
+</div>
 
 @code
 {
@@ -22,11 +46,19 @@
         "left: 30%; top: 0"
     ];
 
+    [Parameter, EditorRequired] public int Number { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<string> Tiles { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, TileDetails> Details { get; set; } = null!;
 
+    /// <summary>
+    /// Shown beside the name of the slice
+    /// </summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
     private SliceValue _value = SliceValue.None;
-    private string _features = string.Empty;
+    private List<TechSpecialties> _specialties = [];
+    private List<string> _legendary = [];
+    private List<Wormholes> _wormholes = [];
 
     protected override void OnParametersSet()
     {
@@ -34,22 +66,39 @@
         _value = details.Aggregate(SliceValue.None, (total, x) => total.Add(SliceValue.Of(x), 1));
 
         var planets = details.SelectMany(x => x.Planets).ToList();
-        _features = string.Join(" · ", new[]
+        _specialties = Split(planets.Select(x => x.TechSpecialties));
+        _legendary = planets.Where(x => x.Legendary).Select(x => x.Name).ToList();
+        _wormholes = Split(details.Select(x => x.Wormholes));
+    }
+
+    /// <returns>Every one of the flags, with those of the same kind together</returns>
+    private static List<T> Split<T>(IEnumerable<T> flags) where T : struct, Enum
+    {
+        return flags.SelectMany(x => TileDetailsHelper.Choices<T>().Where(y => x.HasFlag(y))).Order().ToList();
+    }
+
+    private static string Symbol(Wormholes wormhole)
+    {
+        return wormhole switch
         {
-            Name("wormhole", details.SelectMany(x => Split(x.Wormholes))),
-            Name("technology", planets.SelectMany(x => Split(x.TechSpecialties))),
-            Name("legendary", planets.Where(x => x.Legendary).Select(x => x.Name))
-        }.OfType<string>());
+            Wormholes.Alpha => "α",
+            Wormholes.Beta => "β",
+            Wormholes.Gamma => "γ",
+            Wormholes.Delta => "δ",
+            _ => "ε"
+        };
     }
 
-    private static string? Name(string label, IEnumerable<string> found)
+    private static RenderFragment Values(double resources, double influence)
     {
-        var names = found.ToList();
-        return names.Count == 0 ? null : $"{string.Join(", ", names)} {label}";
+        return @<span class="slice-pill">
+            <span class="slice-resources" title="Resources" aria-label="@($"{Format(resources)} resources")">@Format(resources)</span>
+            <span class="slice-influence" title="Influence" aria-label="@($"{Format(influence)} influence")">@Format(influence)</span>
+        </span>;
     }
 
-    private static IEnumerable<string> Split<T>(T flags) where T : struct, Enum
+    private static string Format(double value)
     {
-        return Enum.GetValues<T>().Where(x => Convert.ToInt32(x) != 0 && flags.HasFlag(x)).Select(x => x.ToString());
+        return value.ToString("0.##", CultureInfo.CurrentCulture);
     }
 }

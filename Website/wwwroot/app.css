@@ -347,13 +347,79 @@
 }
 
 .slice-map-home {
+    background: radial-gradient(circle at 45% 45%, #3fae5a, #14572f 45%, #0a2a1c);
+    clip-path: polygon(25% 1%, 75% 1%, 99% 50%, 75% 99%, 25% 99%, 1% 50%);
+}
+
+.slice-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    margin-top: 8px;
+}
+
+.slice-title {
+    color: #4a7fb5;
+    font-size: 1.25rem;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.slice-features {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    /* So that the values line up between slices that have any and those that do not */
+    min-height: 34px;
+    margin: 6px 0 10px;
+}
+
+.slice-features img, .slice-wormhole {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+
+.slice-wormhole {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
-    background: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
-    clip-path: polygon(25% 1%, 75% 1%, 99% 50%, 75% 99%, 25% 99%, 1% 50%);
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+
+.slice-values {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.slice-pill {
+    display: flex;
+    gap: 3px;
+    border-radius: 16px;
+    overflow: hidden;
+    color: #14202b;
+    font-weight: bold;
+}
+
+.slice-pill > span {
+    min-width: 48px;
+    padding: 4px 12px;
+    text-align: center;
+}
+
+.slice-resources {
+    background: #e8e600;
+}
+
+.slice-influence {
+    background: #5cc5ec;
 }
 
 .draft-taken {
