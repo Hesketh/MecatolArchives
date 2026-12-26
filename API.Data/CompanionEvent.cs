@@ -34,7 +34,33 @@ public enum CompanionEventKind
     EndScoring,
 
     /// <summary>Everybody has done the step of the status phase in the value</summary>
-    CompleteStep
+    CompleteStep,
+
+    /// <summary>
+    /// An agenda is read out, with its name as the text and what is voted for as the value. Another one replaces it if
+    /// nobody has voted yet.
+    /// </summary>
+    RevealAgenda,
+
+    /// <summary>Casts as many votes as the value for the outcome in the text, or abstains with neither</summary>
+    Vote,
+
+    /// <summary>The outcome in the text is the result of the agenda</summary>
+    ResolveAgenda
+}
+
+/// <summary>
+/// What players can vote for
+/// </summary>
+/// <remarks>Kept in the database by number, so new ones go at the end</remarks>
+[JsonConverter(typeof(JsonStringEnumConverter<AgendaChoice>))]
+public enum AgendaChoice
+{
+    ForOrAgainst,
+    Player,
+
+    /// <summary>Such as a planet or a strategy card</summary>
+    Other
 }
 
 /// <summary>

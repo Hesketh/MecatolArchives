@@ -69,6 +69,9 @@ else
                 case CompanionPhase.Status:
                     <CompanionStatus State="_state" CanChange="CanChange" Act="Act"/>
                     break;
+                case CompanionPhase.Agenda:
+                    <CompanionVoting State="_state" CanChange="CanChange" Act="Act"/>
+                    break;
             }
         }
     </MudPaper>
@@ -151,6 +154,9 @@ else
                 CompanionPhase.Strategy => $"{turn} to pick a strategy card",
                 CompanionPhase.Status when _state.IsScoring => $"{turn} to score objectives",
                 CompanionPhase.Status => StatusStep.Name(_state.Step),
+                CompanionPhase.Agenda when _state.Agenda == null => $"Reveal agenda {_state.AgendaNumber} of 2",
+                CompanionPhase.Agenda when _state.Current == null => "Everybody has voted",
+                CompanionPhase.Agenda => $"{turn} to vote",
                 _ => turn
             };
         }

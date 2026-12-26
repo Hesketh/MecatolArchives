@@ -4,8 +4,15 @@ public enum CompanionPhase
 {
     Strategy,
     Action,
-    Status
+    Status,
+    Agenda
 }
+
+/// <param name="Name">Null if nobody typed it in</param>
+public sealed record CompanionAgenda(string? Name, AgendaChoice Choice);
+
+/// <param name="Outcome">Null if they abstained</param>
+public sealed record CompanionVote(CompanionPlayerState Player, int Votes, string? Outcome);
 
 /// <summary>
 /// Where one player is in the current round
@@ -37,12 +44,15 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
 /// </summary>
 public sealed class CompanionState
 {
+    public const int MaxVotes = 999;
+
     // Goes first in the initiative order, unless they give that away
     private static readonly Guid Naalu = Guid.Parse("2002e0b3-603f-4b66-8268-2ca8ab2bfce4");
 
     private readonly int[] _tradeGoods = new int[StrategyCard.All.Count() + 1];
 
     private readonly uint _pointGoal;
+    private readonly List<CompanionVote> _votes = [];
 
     public CompanionState(IReadOnlyList<CompanionPlayer> players, uint pointGoal)
     {
@@ -91,6 +101,32 @@ public sealed class CompanionState
     /// The step of the status phase that is being done
     /// </summary>
     public int Step { get; private set; }
+
+    /// <summary>
+    /// Whether the first or second agenda of the agenda phase is being done
+    /// </summary>
+    public int AgendaNumber { get; private set; }
+
+    /// <summary>
+    /// The agenda that is being voted on, or null if it has not been revealed yet
+    /// </summary>
+    public CompanionAgenda? Agenda { get; private set; }
+
+    public IReadOnlyList<CompanionVote> Votes => _votes;
+
+    /// <summary>
+    /// Clockwise from the left of the speaker, who is last
+    /// </summary>
+    public IReadOnlyList<CompanionPlayerState> VotingOrder =>
+        ClockwiseFrom(Speaker).Skip(1).Append(Speaker).Where(x => !x.Eliminated).ToList();
+
+    /// <summary>
+    /// How many votes each outcome has, with the most first
+    /// </summary>
+    public IReadOnlyList<(string Outcome, int Votes)> Tally => _votes.Where(x => x.Outcome != null)
+        .GroupBy(x => x.Outcome!, StringComparer.OrdinalIgnoreCase)
+        .Select(x => (x.Key, x.Sum(y => y.Votes)))
+        .OrderByDescending(x => x.Item2).ToList();
 
     /// <summary>
     /// Who got to the point goal before anybody else, which wins them the game
@@ -145,6 +181,7 @@ public sealed class CompanionState
     public bool CanChangeSpeaker => Phase switch
     {
         CompanionPhase.Strategy => Round > 1 && Players.All(x => x.Cards.Count == 0),
+        CompanionPhase.Agenda => _votes.Count == 0,
         _ => true
     };
 
@@ -160,6 +197,9 @@ public sealed class CompanionState
             if (Step == StatusStep.ScoreObjectives) return "Not everybody has scored their objectives";
             return next.Value == Step ? null : "That is not the current step";
         }
+
+        if (next.Kind is CompanionEventKind.RevealAgenda or CompanionEventKind.ResolveAgenda)
+            return FindAgendaProblem(next);
 
         var player = Players.FirstOrDefault(x => x.Identifier == next.PersonIdentifier);
         if (player == null) return "They are not in this game";
@@ -208,6 +248,14 @@ public sealed class CompanionState
                 if (!IsScoring) return "Objectives are not being scored";
                 return player == Current ? null : NotTheirTurn();
 
+            case CompanionEventKind.Vote:
+                if (Phase != CompanionPhase.Agenda) return "It is not the agenda phase";
+                if (Agenda == null) return "The agenda has not been revealed";
+                // Some have abilities that let them vote before others
+                if (_votes.Any(x => x.Player == player)) return $"{player.Person.Name} has already voted";
+                if (next.Value is < 0 or > MaxVotes) return "That is not a possible number of votes";
+                return next.Value > 0 == (next.Text != null) ? null : "Votes must be for something";
+
             default:
                 return "There is no such event";
         }
@@ -217,6 +265,20 @@ public sealed class CompanionState
     /// Whether players are taking turns to score objectives
     /// </summary>
     public bool IsScoring => Phase == CompanionPhase.Status && Step == StatusStep.ScoreObjectives;
+
+    private string? FindAgendaProblem(CompanionEvent next)
+    {
+        if (Phase != CompanionPhase.Agenda) return "It is not the agenda phase";
+        if (next.Kind == CompanionEventKind.RevealAgenda)
+        {
+            if (_votes.Count > 0) return "Votes have already been cast";
+            return Enum.IsDefined((AgendaChoice)next.Value) ? null : "There is no such kind of agenda";
+        }
+
+        if (Agenda == null) return "The agenda has not been revealed";
+        if (Current != null) return "Not everybody has voted";
+        return next.Text == null ? "There must be an outcome" : null;
+    }
 
     private string? FindScoreProblem(CompanionPlayerState player, CompanionEvent next)
     {
@@ -292,6 +354,7 @@ public sealed class CompanionState
             case CompanionEventKind.BecomeSpeaker:
                 Speaker = player!;
                 if (Phase == CompanionPhase.Strategy) UpdatePicking();
+                else if (Phase == CompanionPhase.Agenda) NextToVote();
                 break;
 
             case CompanionEventKind.Eliminate:
@@ -309,7 +372,24 @@ public sealed class CompanionState
 
             case CompanionEventKind.CompleteStep:
                 Step++;
-                if (Step > StatusStep.Last) StartRound();
+                if (Step <= StatusStep.Last) break;
+                if (CustodiansTaken) StartAgenda(1);
+                else StartRound();
+                break;
+
+            case CompanionEventKind.RevealAgenda:
+                Agenda = new CompanionAgenda(happened.Text, (AgendaChoice)happened.Value);
+                NextToVote();
+                break;
+
+            case CompanionEventKind.Vote:
+                _votes.Add(new CompanionVote(player!, happened.Value, happened.Text));
+                NextToVote();
+                break;
+
+            case CompanionEventKind.ResolveAgenda:
+                if (AgendaNumber == 1) StartAgenda(2);
+                else StartRound();
                 break;
         }
     }
@@ -344,6 +424,8 @@ public sealed class CompanionState
             StartTurn(next);
         else if (IsScoring)
             NextToScore();
+        else if (Phase == CompanionPhase.Agenda)
+            NextToVote();
     }
 
     private void UpdatePicking()
@@ -394,6 +476,20 @@ public sealed class CompanionState
     {
         Current = InitiativeOrder.FirstOrDefault(x => !x.FinishedScoring);
         if (Current == null) Step++;
+    }
+
+    private void StartAgenda(int number)
+    {
+        Phase = CompanionPhase.Agenda;
+        AgendaNumber = number;
+        Agenda = null;
+        _votes.Clear();
+        NextToVote();
+    }
+
+    private void NextToVote()
+    {
+        Current = Agenda == null ? null : VotingOrder.FirstOrDefault(x => _votes.All(y => y.Player != x));
     }
 
     private void StartRound()

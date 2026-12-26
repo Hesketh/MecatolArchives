@@ -27,6 +27,10 @@ public static class CompanionHelper
             CompanionEventKind.Score => DescribeScore(happened, name),
             CompanionEventKind.EndScoring => $"{name} finished scoring",
             CompanionEventKind.CompleteStep => $"Done: {StatusStep.Name(happened.Value).ToLowerInvariant()}",
+            CompanionEventKind.RevealAgenda => $"Agenda: {happened.Text ?? "not named"}",
+            CompanionEventKind.Vote when happened.Text == null => $"{name} abstained",
+            CompanionEventKind.Vote => $"{name} cast {happened.Value} vote{(happened.Value == 1 ? "" : "s")} for {happened.Text}",
+            CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}",
             _ => happened.Kind.ToString()
         };
     }

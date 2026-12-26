@@ -318,6 +318,70 @@ public sealed class CompanionStateTests
         Assert.Equal("It is not the action phase", new Game("ABC").TryScore('A', PointSource.Custodians));
     }
 
+    /// <summary>
+    /// A game that has got to its first agenda, with C as the speaker
+    /// </summary>
+    private static Game StartAgenda()
+    {
+        return new Game("CABD").Pick(1, 2, 3, 4, 5, 6, 7, 8).Score('A', PointSource.Custodians).FinishActions().FinishStatus();
+    }
+
+    [Fact]
+    public void There_are_two_agendas_in_each_round_once_the_custodians_token_is_taken()
+    {
+        var game = StartAgenda();
+        Assert.Equal((1, CompanionPhase.Agenda, 1), (game.State.Round, game.State.Phase, game.State.AgendaNumber));
+        Assert.Equal("The agenda has not been revealed", game.Try(CompanionEventKind.Vote, 'D'));
+        Assert.Equal("There is no such kind of agenda", game.Try(CompanionEventKind.RevealAgenda, value: 7));
+
+        // The first one is replaced
+        game.Do(CompanionEventKind.RevealAgenda, text: "Mutiny")
+            .Do(CompanionEventKind.RevealAgenda, value: (int)AgendaChoice.Player, text: "Minister of War");
+        Assert.Equal(new CompanionAgenda("Minister of War", AgendaChoice.Player), game.State.Agenda);
+        Assert.Equal("DABC", Names(game.State.VotingOrder));
+
+        Assert.Equal("Votes must be for something", game.Try(CompanionEventKind.Vote, 'D', 3));
+        Assert.Equal("Votes must be for something", game.Try(CompanionEventKind.Vote, 'D', 0, "A"));
+        Assert.Equal("That is not a possible number of votes", game.Try(CompanionEventKind.Vote, 'D', -1, "A"));
+        game.Do(CompanionEventKind.Vote, 'D', 3, "A");
+        Assert.Equal("Votes have already been cast", game.Try(CompanionEventKind.RevealAgenda));
+        Assert.Equal("The speaker cannot change now", game.Try(CompanionEventKind.BecomeSpeaker, 'A'));
+        Assert.Equal('A', game.Current);
+
+        // Out of turn, as some abilities allow
+        game.Do(CompanionEventKind.Vote, 'B', 4, "B");
+        Assert.Equal("B has already voted", game.Try(CompanionEventKind.Vote, 'B'));
+        Assert.Equal('A', game.Current);
+        game.Do(CompanionEventKind.Vote, 'A');
+        Assert.Equal("Not everybody has voted", game.Try(CompanionEventKind.ResolveAgenda, text: "A"));
+        game.Do(CompanionEventKind.Vote, 'C', 2, "a");
+        Assert.Equal([("A", 5), ("B", 4)], game.State.Tally);
+        Assert.Equal("There must be an outcome", game.Try(CompanionEventKind.ResolveAgenda));
+
+        game.Do(CompanionEventKind.ResolveAgenda, text: "A");
+        Assert.Equal((2, null, 0), (game.State.AgendaNumber, game.State.Agenda, game.State.Votes.Count));
+        // Such as from the outcome of the first
+        game.Do(CompanionEventKind.BecomeSpeaker, 'A').Do(CompanionEventKind.RevealAgenda);
+        Assert.Equal("BCDA", Names(game.State.VotingOrder));
+        foreach (var player in "BCDA") game.Do(CompanionEventKind.Vote, player);
+        game.Do(CompanionEventKind.ResolveAgenda, text: "Against");
+
+        Assert.Equal((2, CompanionPhase.Strategy, 'A'), (game.State.Round, game.State.Phase, game.Current!.Value));
+        Assert.Equal("It is not the agenda phase", game.Try(CompanionEventKind.RevealAgenda));
+        game.Pick(1, 2, 3, 4, 5, 6, 7, 8).FinishActions().FinishStatus();
+        Assert.Equal(CompanionPhase.Agenda, game.State.Phase);
+    }
+
+    [Fact]
+    public void Eliminated_players_do_not_vote()
+    {
+        var game = StartAgenda().Do(CompanionEventKind.RevealAgenda).Do(CompanionEventKind.Eliminate, 'D');
+        Assert.Equal('A', game.Current);
+        game.Do(CompanionEventKind.Vote, 'A').Do(CompanionEventKind.Vote, 'B').Do(CompanionEventKind.Eliminate, 'C');
+        Assert.Null(game.Current);
+        game.Do(CompanionEventKind.ResolveAgenda, text: "For");
+    }
+
     [Fact]
     public void Whoever_reaches_the_point_goal_first_wins()
     {

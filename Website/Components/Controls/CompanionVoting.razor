@@ -1,0 +1,120 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@* The agenda phase, in which players vote on two agendas *@
+@if (State.Agenda == null)
+{
+    @if (CanChange)
+    {
+        <MudTextField T="string" Label="Name of the agenda (optional)" @bind-Value="_name" MaxLength="CompanionEvent.MaxTextLength" Class="mb-3"/>
+        <div class="companion-buttons">
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="@(() => Reveal(AgendaChoice.ForOrAgainst))">Vote for or against</MudButton>
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="@(() => Reveal(AgendaChoice.Player))">Elect a player</MudButton>
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="@(() => Reveal(AgendaChoice.Other))">Elect something else</MudButton>
+        </div>
+    }
+}
+else
+{
+    <MudText Typo="Typo.h6" Class="mb-2">@(State.Agenda.Name ?? $"Agenda {State.AgendaNumber}")</MudText>
+
+    @if (CanChange && _voter is { } voter && State.Current != null)
+    {
+        <div class="companion-buttons mb-4">
+            <MudSelect T="CompanionPlayerState" Label="Voting" Value="voter" ValueChanged="@(x => _voter = x)" ToStringFunc="@(x => x?.Person.Name)">
+                @foreach (var player in State.VotingOrder.Where(x => State.Votes.All(y => y.Player != x)))
+                {
+                    <MudSelectItem T="CompanionPlayerState" Value="player">@player.Person.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudNumericField T="int" Label="Votes" @bind-Value="_votes" Min="0" Max="CompanionState.MaxVotes" Immediate="true"/>
+            @OutcomePicker
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                       Disabled="@(_votes < 1 || string.IsNullOrWhiteSpace(_outcome))"
+                       OnClick="@(() => Vote(_votes, _outcome))">Cast votes</MudButton>
+            <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" OnClick="@(() => Vote(0, null))">Abstain</MudButton>
+        </div>
+    }
+    else if (CanChange)
+    {
+        <div class="companion-buttons mb-4">
+            @if (IsTied)
+            {
+                <MudText Typo="Typo.body2">
+                    @(State.Tally.Count == 0 ? "Nobody voted" : "The vote is tied"), so @State.Speaker.Person.Name decides as the speaker.
+                </MudText>
+            }
+            @OutcomePicker
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                       Disabled="@string.IsNullOrWhiteSpace(_outcome)"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: _outcome)))">Confirm outcome</MudButton>
+        </div>
+    }
+
+    @foreach (var (outcome, votes) in State.Tally)
+    {
+        <div class="d-flex"><MudText><b>@outcome</b></MudText><MudSpacer/><MudText><b>@votes</b></MudText></div>
+    }
+    @foreach (var vote in State.Votes)
+    {
+        <MudText Typo="Typo.body2">@vote.Player.Person.Name: @(vote.Outcome == null ? "abstained" : $"{vote.Votes} for {vote.Outcome}")</MudText>
+    }
+}
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    private string? _name;
+    private int _votes;
+    private string? _outcome;
+    private CompanionPlayerState? _voter;
+
+    // What the fields were last filled in for, so that nothing typed is lost when the page is shown again
+    private (int Round, int Agenda, CompanionAgenda? Revealed, int Votes, Guid? Speaker) _filledFor;
+
+    private bool IsTied => State.Tally.Count == 0 || State.Tally.Count(x => x.Votes == State.Tally[0].Votes) > 1;
+
+    protected override void OnParametersSet()
+    {
+        // Each change comes with new objects for the same players
+        _voter = State.Players.FirstOrDefault(x => x.Identifier == _voter?.Identifier && !x.Eliminated && State.Votes.All(y => y.Player != x))
+                 ?? State.Current;
+
+        var fillFor = (State.Round, State.AgendaNumber, State.Agenda, State.Votes.Count, (Guid?)State.Speaker.Identifier);
+        if (fillFor == _filledFor) return;
+
+        _filledFor = fillFor;
+        _voter = State.Current;
+        _votes = 0;
+        _outcome = State.Agenda != null && State.Current == null && !IsTied ? State.Tally[0].Outcome : null;
+        if (State.Agenda == null) _name = null;
+    }
+
+    private RenderFragment OutcomePicker => State.Agenda!.Choice == AgendaChoice.Other
+        ? @<div>
+            <MudTextField T="string" Label="Outcome" @bind-Value="_outcome" Immediate="true" MaxLength="CompanionEvent.MaxTextLength"/>
+            @foreach (var (outcome, _) in State.Tally)
+            {
+                <MudButton @key="outcome" Size="Size.Small" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>
+            }
+        </div>
+        : @<div class="d-flex flex-wrap gap-2">
+            @foreach (var outcome in State.Agenda!.Choice == AgendaChoice.Player ? State.Players.Where(x => !x.Eliminated).Select(x => x.Person.Name).Distinct() : ["For", "Against"])
+            {
+                <MudButton @key="outcome" Color="Color.Primary" Variant="@(_outcome == outcome ? MudBlazor.Variant.Filled : MudBlazor.Variant.Outlined)"
+                           aria-pressed="@(_outcome == outcome ? "true" : "false")" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>
+            }
+        </div>;
+
+    private Task Reveal(AgendaChoice choice)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.RevealAgenda, Value: (int)choice, Text: _name));
+    }
+
+    private Task Vote(int votes, string? outcome)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.Vote, _voter!.Identifier, votes, outcome));
+    }
+}
