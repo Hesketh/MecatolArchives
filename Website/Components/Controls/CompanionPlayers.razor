@@ -3,7 +3,7 @@
 
 <MudSimpleTable Dense="true" Style="overflow-x: auto">
     <thead>
-    <tr><th>Player</th><th>Strategy cards</th></tr>
+    <tr><th>Player</th><th style="text-align: end">VP</th><th>Strategy cards</th></tr>
     </thead>
     <tbody>
     @foreach (var player in State.Phase == CompanionPhase.Strategy ? State.Players : State.InitiativeOrder.Concat(State.Players.Where(x => x.Eliminated)))
@@ -23,6 +23,7 @@
                     }
                 </div>
             </td>
+            <td class="companion-points">@player.Points</td>
             <td>
                 @if (player.Eliminated)
                 {

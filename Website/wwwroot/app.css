@@ -542,6 +542,12 @@
     text-decoration: line-through;
 }
 
+.companion-points {
+    font-size: 1.25rem !important;
+    font-weight: bold;
+    text-align: end !important;
+}
+
 .companion-event {
     display: flex;
     gap: 12px;

@@ -195,6 +195,39 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Points_are_copied_to_the_game()
+    {
+        var (draft, link) = await StartGame();
+        var play = draft.PlayIdentifier!.Value;
+        var companion = await PickCards(link);
+        var (first, second) = (draft.Players[0].Identifier, draft.Players[1].Identifier);
+        async Task<(uint, bool)> Result(Guid person)
+        {
+            var player = (await Plays.GetAsync(play)).Players.Single(x => x.Person.Identifier == person);
+            return (player.Points, player.Eliminated);
+        }
+
+        var number = companion.Events.Count + 1;
+        companion = await Player.AddAsync(link, new CompanionEvent(number, CompanionEventKind.Score, first, 2, " Expand Borders ",
+            PointSource.PublicObjective));
+        Assert.Equal(("Expand Borders", PointSource.PublicObjective), (companion.Events[^1].Text, companion.Events[^1].Source));
+        await Do(link, CompanionEventKind.Eliminate, second);
+        Assert.Equal(((2u, false), (0u, true)), (await Result(first), await Result(second)));
+
+        await Player.UndoAsync(link, number + 1);
+        Assert.Equal((0u, false), await Result(second));
+
+        // What was changed by hand is put back if the game goes on
+        await Plays.FinishAsync(play, [first]);
+        Assert.Equal((2u, false), await Result(first));
+        var change = new Hesketh.MecatolArchives.API.Data.Put.Play(await Plays.GetAsync(play));
+        change.Players.First().Points = 9;
+        await Plays.UpdateAsync(change);
+        await Plays.ReopenAsync(play);
+        Assert.Equal((2u, false), await Result(first));
+    }
+
+    [Fact]
     public async Task Only_games_from_a_draft_with_the_same_players_can_be_reopened()
     {
         var recorded = await CreatePlay([await CreatePlayer(winner: true)]);

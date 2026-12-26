@@ -3,7 +3,8 @@ namespace Hesketh.MecatolArchives.API.Data;
 public enum CompanionPhase
 {
     Strategy,
-    Action
+    Action,
+    Status
 }
 
 /// <summary>
@@ -23,6 +24,12 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
 
     public bool Passed { get; internal set; }
     public bool Eliminated { get; internal set; }
+    public int Points { get; internal set; }
+
+    // What they have done in the current status phase
+    public bool ScoredPublic { get; internal set; }
+    public bool ScoredSecret { get; internal set; }
+    internal bool FinishedScoring { get; set; }
 }
 
 /// <summary>
@@ -35,8 +42,11 @@ public sealed class CompanionState
 
     private readonly int[] _tradeGoods = new int[StrategyCard.All.Count() + 1];
 
-    public CompanionState(IReadOnlyList<CompanionPlayer> players)
+    private readonly uint _pointGoal;
+
+    public CompanionState(IReadOnlyList<CompanionPlayer> players, uint pointGoal)
     {
+        _pointGoal = pointGoal;
         Players = players.Select(x => new CompanionPlayerState(x)).ToList();
         Speaker = Players.MinBy(x => x.Player.SpeakerOrder)!;
         First = DefaultFirst;
@@ -58,7 +68,7 @@ public sealed class CompanionState
     public CompanionPlayerState? First { get; private set; }
 
     /// <summary>
-    /// Whose turn it is in the strategy and action phases
+    /// Whose turn it is, or null when there is something for everybody to do
     /// </summary>
     public CompanionPlayerState? Current { get; private set; }
 
@@ -71,6 +81,21 @@ public sealed class CompanionState
     /// Whether anything has been done since the strategy cards were picked
     /// </summary>
     private bool ActionsStarted { get; set; }
+
+    /// <summary>
+    /// Whether the custodians token has been taken from Mecatol Rex, after which every round has an agenda phase
+    /// </summary>
+    public bool CustodiansTaken { get; private set; }
+
+    /// <summary>
+    /// The step of the status phase that is being done
+    /// </summary>
+    public int Step { get; private set; }
+
+    /// <summary>
+    /// Who got to the point goal before anybody else, which wins them the game
+    /// </summary>
+    public CompanionPlayerState? ReachedGoal { get; private set; }
 
     /// <summary>
     /// Still counts those that have been eliminated, as the rules do
@@ -129,6 +154,13 @@ public sealed class CompanionState
         if (!Enum.IsDefined(next.Kind)) return "There is no such event";
         if (next.Text?.Length > CompanionEvent.MaxTextLength) return "That is too long";
 
+        if (next.Kind == CompanionEventKind.CompleteStep)
+        {
+            if (Phase != CompanionPhase.Status) return "It is not the status phase";
+            if (Step == StatusStep.ScoreObjectives) return "Not everybody has scored their objectives";
+            return next.Value == Step ? null : "That is not the current step";
+        }
+
         var player = Players.FirstOrDefault(x => x.Identifier == next.PersonIdentifier);
         if (player == null) return "They are not in this game";
         if (player.Eliminated) return $"{player.Person.Name} has been eliminated";
@@ -169,9 +201,47 @@ public sealed class CompanionState
             case CompanionEventKind.Eliminate:
                 return Players.Count(x => !x.Eliminated) == 1 ? "They are the only player left" : null;
 
+            case CompanionEventKind.Score:
+                return FindScoreProblem(player, next);
+
+            case CompanionEventKind.EndScoring:
+                if (!IsScoring) return "Objectives are not being scored";
+                return player == Current ? null : NotTheirTurn();
+
             default:
                 return "There is no such event";
         }
+    }
+
+    /// <summary>
+    /// Whether players are taking turns to score objectives
+    /// </summary>
+    public bool IsScoring => Phase == CompanionPhase.Status && Step == StatusStep.ScoreObjectives;
+
+    private string? FindScoreProblem(CompanionPlayerState player, CompanionEvent next)
+    {
+        var allowed = next.Source switch
+        {
+            PointSource.PublicObjective => next.Value is 1 or 2,
+            PointSource.SecretObjective or PointSource.Custodians or PointSource.Imperial => next.Value == 1,
+            PointSource.SupportForTheThrone => next.Value is 1 or -1,
+            PointSource.Agenda or PointSource.Other => next.Value is >= -3 and <= 3 and not 0,
+            _ => false
+        };
+        if (!allowed) return "That is not worth that many points";
+        if (player.Points + next.Value < 0) return $"{player.Person.Name} does not have that many points to lose";
+
+        if (next.Source == PointSource.Custodians)
+        {
+            if (CustodiansTaken) return "The custodians token has already been taken";
+            return Phase == CompanionPhase.Action ? null : "It is not the action phase";
+        }
+
+        if (!IsScoring || next.Source is not (PointSource.PublicObjective or PointSource.SecretObjective)) return null;
+        if (player != Current) return NotTheirTurn();
+        return (next.Source == PointSource.PublicObjective ? player.ScoredPublic : player.ScoredSecret)
+            ? "Only one public and one secret objective can be scored in the status phase"
+            : null;
     }
 
     private string? FindTurnProblem(CompanionPlayerState player)
@@ -227,7 +297,33 @@ public sealed class CompanionState
             case CompanionEventKind.Eliminate:
                 Eliminate(player!);
                 break;
+
+            case CompanionEventKind.Score:
+                Score(player!, happened);
+                break;
+
+            case CompanionEventKind.EndScoring:
+                player!.FinishedScoring = true;
+                NextToScore();
+                break;
+
+            case CompanionEventKind.CompleteStep:
+                Step++;
+                if (Step > StatusStep.Last) StartRound();
+                break;
         }
+    }
+
+    private void Score(CompanionPlayerState player, CompanionEvent happened)
+    {
+        player.Points += happened.Value;
+        if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
+        if (IsScoring && happened.Source == PointSource.PublicObjective) player.ScoredPublic = true;
+        if (IsScoring && happened.Source == PointSource.SecretObjective) player.ScoredSecret = true;
+
+        // Somebody else may still be there when whoever was first loses points
+        if (ReachedGoal?.Points < _pointGoal) ReachedGoal = null;
+        ReachedGoal ??= player.Points >= _pointGoal ? player : InitiativeOrder.FirstOrDefault(x => x.Points >= _pointGoal);
     }
 
     private void Eliminate(CompanionPlayerState player)
@@ -240,11 +336,14 @@ public sealed class CompanionState
         player.UsedCards.Clear();
         if (player == Speaker) Speaker = ClockwiseFrom(player).First(x => !x.Eliminated);
         if (player == First) First = null;
+        if (player == ReachedGoal) ReachedGoal = InitiativeOrder.FirstOrDefault(x => x.Points >= _pointGoal);
 
         if (Phase == CompanionPhase.Strategy)
             UpdatePicking();
         else if (Phase == CompanionPhase.Action && player == Current)
             StartTurn(next);
+        else if (IsScoring)
+            NextToScore();
     }
 
     private void UpdatePicking()
@@ -279,7 +378,22 @@ public sealed class CompanionState
     {
         HasActed = false;
         Current = player;
-        if (player == null || player.Eliminated) StartRound();
+        if (player == null || player.Eliminated) StartStatus();
+    }
+
+    private void StartStatus()
+    {
+        Phase = CompanionPhase.Status;
+        Step = StatusStep.ScoreObjectives;
+        foreach (var player in Players)
+            player.ScoredPublic = player.ScoredSecret = player.FinishedScoring = false;
+        NextToScore();
+    }
+
+    private void NextToScore()
+    {
+        Current = InitiativeOrder.FirstOrDefault(x => !x.FinishedScoring);
+        if (Current == null) Step++;
     }
 
     private void StartRound()

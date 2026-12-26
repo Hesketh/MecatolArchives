@@ -37,17 +37,17 @@ public sealed class CompanionStateTests
 
         public static Guid Id(char player) => new(player, 0, 0, new byte[8]);
 
-        public string? Try(CompanionEventKind kind, char? player = null, int value = 0, string? text = null)
+        public string? Try(CompanionEventKind kind, char? player = null, int value = 0, string? text = null, PointSource? source = null)
         {
-            var next = new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value, text);
+            var next = new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value, text, source);
             var problem = _companion.FindProblem(next);
             if (problem == null) _events.Add(next);
             return problem;
         }
 
-        public Game Do(CompanionEventKind kind, char? player = null, int value = 0, string? text = null)
+        public Game Do(CompanionEventKind kind, char? player = null, int value = 0, string? text = null, PointSource? source = null)
         {
-            Assert.Null(Try(kind, player, value, text));
+            Assert.Null(Try(kind, player, value, text, source));
             return this;
         }
 
@@ -62,6 +62,26 @@ public sealed class CompanionStateTests
         {
             foreach (var card in cards)
                 Do(CompanionEventKind.PickCard, Current, card);
+            return this;
+        }
+
+        public Game Score(char player, PointSource source, int points = 1)
+        {
+            return Do(CompanionEventKind.Score, player, points, source: source);
+        }
+
+        public string? TryScore(char player, PointSource source, int points = 1)
+        {
+            return Try(CompanionEventKind.Score, player, points, source: source);
+        }
+
+        /// <summary>Nobody scores anything else, and the rest of the steps are done</summary>
+        public Game FinishStatus()
+        {
+            while (State is { IsScoring: true, Current: { } current })
+                Do(CompanionEventKind.EndScoring, current.Person.Name[0]);
+            while (State.Phase == CompanionPhase.Status)
+                Do(CompanionEventKind.CompleteStep, value: State.Step);
             return this;
         }
 
@@ -94,7 +114,7 @@ public sealed class CompanionStateTests
         game.Pick(1, 2, 3, 4, 5);
         Assert.Equal(CompanionPhase.Action, game.State.Phase);
 
-        game.FinishActions();
+        game.FinishActions().FinishStatus();
 
         Assert.Equal((2, CompanionPhase.Strategy), (game.State.Round, game.State.Phase));
         Assert.Equal("CDEAB", Names(game.State.PickOrder));
@@ -129,7 +149,7 @@ public sealed class CompanionStateTests
         var game = new Game("ABCDEF").Pick(1, 2, 3, 4, 5, 6);
         Assert.Equal((0, 1, 1), (game.State.TradeGoodsOn(1), game.State.TradeGoodsOn(7), game.State.TradeGoodsOn(8)));
 
-        game.FinishActions().Pick(7, 1, 2, 3, 4, 5);
+        game.FinishActions().FinishStatus().Pick(7, 1, 2, 3, 4, 5);
 
         Assert.Equal((1, 0, 2), (game.State.TradeGoodsOn(6), game.State.TradeGoodsOn(7), game.State.TradeGoodsOn(8)));
     }
@@ -177,7 +197,7 @@ public sealed class CompanionStateTests
         game.Do(CompanionEventKind.TacticalAction, 'B').Do(CompanionEventKind.EndTurn, 'B');
         Assert.Equal((1, 'B'), (game.State.Round, game.Current!.Value));
         game.Do(CompanionEventKind.Pass, 'B');
-        Assert.NotEqual(CompanionPhase.Action, game.State.Phase);
+        Assert.Equal(CompanionPhase.Status, game.State.Phase);
         game.Undo();
         Assert.Equal((CompanionPhase.Action, 'B'), (game.State.Phase, game.Current!.Value));
     }
@@ -194,7 +214,7 @@ public sealed class CompanionStateTests
         Assert.Equal("That can only be done before anybody takes an action", game.Try(CompanionEventKind.GoFirst, 'A'));
 
         // Only for that round
-        game.FinishActions().Pick(1, 2, 3, 4, 5);
+        game.FinishActions().FinishStatus().Pick(1, 2, 3, 4, 5);
         Assert.Equal('E', game.Current);
 
         Assert.False(new Game("ABCDE").Pick(1, 2, 3, 4, 5).State.CanChangeFirst);
@@ -216,7 +236,7 @@ public sealed class CompanionStateTests
         Assert.Equal(("C", 'C'), (game.State.Speaker.Person.Name, game.Current!.Value));
 
         // There is still only one card for each, as five players started
-        game.FinishActions();
+        game.FinishActions().FinishStatus();
         Assert.Equal((2, "CDE", 1), (game.State.Round, Names(game.State.PickOrder), game.State.CardsPerPlayer));
 
         game.Do(CompanionEventKind.Eliminate, 'C');
@@ -240,6 +260,76 @@ public sealed class CompanionStateTests
 
         game.Do(CompanionEventKind.Eliminate, game.Current);
 
-        Assert.NotEqual(CompanionPhase.Action, game.State.Phase);
+        Assert.Equal(CompanionPhase.Status, game.State.Phase);
+    }
+
+    [Fact]
+    public void Objectives_are_scored_in_initiative_order_and_then_the_steps_are_done()
+    {
+        var game = new Game("CAB").Pick(1, 2, 3, 4, 5, 6).FinishActions();
+        Assert.Equal((CompanionPhase.Status, 'C'), (game.State.Phase, game.Current!.Value));
+        Assert.Equal("It is the turn of C", game.TryScore('A', PointSource.PublicObjective));
+        Assert.Equal("Not everybody has scored their objectives", game.Try(CompanionEventKind.CompleteStep, value: 1));
+
+        game.Score('C', PointSource.PublicObjective, 2).Score('C', PointSource.SecretObjective);
+        foreach (var source in new[] { PointSource.PublicObjective, PointSource.SecretObjective })
+            Assert.Equal("Only one public and one secret objective can be scored in the status phase", game.TryScore('C', source));
+        Assert.Equal("It is the turn of C", game.Try(CompanionEventKind.EndScoring, 'A'));
+        game.Do(CompanionEventKind.EndScoring, 'C').Do(CompanionEventKind.EndScoring, 'A')
+            .Do(CompanionEventKind.EndScoring, 'B');
+
+        Assert.Null(game.Current);
+        Assert.Equal("That is not the current step", game.Try(CompanionEventKind.CompleteStep, value: 3));
+        foreach (var step in StatusStep.All.Skip(1))
+            game.Do(CompanionEventKind.CompleteStep, value: step);
+        Assert.Equal((2, CompanionPhase.Strategy, 3), (game.State.Round, game.State.Phase, game.State.Find(Game.Id('C')).Points));
+
+        // They can score again in the next one
+        game.Pick(1, 2, 3, 4, 5, 6).FinishActions().Score('C', PointSource.PublicObjective);
+    }
+
+    [Fact]
+    public void Eliminated_players_do_not_score_objectives()
+    {
+        var game = new Game("ABC").Pick(1, 2, 3, 4, 5, 6).FinishActions().Do(CompanionEventKind.Eliminate, 'A');
+        Assert.Equal('B', game.Current);
+        game.Do(CompanionEventKind.EndScoring, 'B').Do(CompanionEventKind.Eliminate, 'C');
+        Assert.Equal((2, null), (game.State.Step, game.Current));
+    }
+
+    [Fact]
+    public void Points_must_be_possible()
+    {
+        var game = new Game("ABC").Pick(1, 2, 3, 4, 5, 6);
+        const string wrong = "That is not worth that many points";
+        Assert.Equal(wrong, game.TryScore('A', PointSource.PublicObjective, 3));
+        Assert.Equal(wrong, game.TryScore('A', PointSource.SecretObjective, 2));
+        Assert.Equal(wrong, game.TryScore('A', PointSource.Other, 0));
+        Assert.Equal(wrong, game.Try(CompanionEventKind.Score, 'A', 1));
+        Assert.Equal("A does not have that many points to lose", game.TryScore('A', PointSource.Agenda, -1));
+
+        // Anybody can gain these at any time, such as when it is not their turn
+        game.Score('B', PointSource.SupportForTheThrone).Score('B', PointSource.SupportForTheThrone, -1);
+        Assert.Equal(0, game.State.Find(Game.Id('B')).Points);
+
+        game.Score('C', PointSource.Custodians);
+        Assert.True(game.State.CustodiansTaken);
+        Assert.Equal("The custodians token has already been taken", game.TryScore('A', PointSource.Custodians));
+        Assert.Equal("It is not the action phase", new Game("ABC").TryScore('A', PointSource.Custodians));
+    }
+
+    [Fact]
+    public void Whoever_reaches_the_point_goal_first_wins()
+    {
+        var game = new Game("ABC");
+        for (var i = 0; i < 3; i++) game.Score('A', PointSource.Other, 3).Score('B', PointSource.Other, 3);
+        Assert.Null(game.State.ReachedGoal);
+
+        game.Score('B', PointSource.Imperial).Score('A', PointSource.Other, 3);
+        Assert.Equal("B", game.State.ReachedGoal!.Person.Name);
+        game.Score('B', PointSource.Agenda, -1);
+        Assert.Equal("A", game.State.ReachedGoal!.Person.Name);
+        game.Do(CompanionEventKind.Eliminate, 'A');
+        Assert.Null(game.State.ReachedGoal);
     }
 }

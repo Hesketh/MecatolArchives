@@ -294,7 +294,8 @@ public sealed class PlayController : ControllerBase
         if (play == null) return NotFound();
         if (play.Status == (int)Data.PlayStatus.InProgress) return Conflict("The game is already in progress");
 
-        var companion = await _db.Companions.Include(x => x.Seats).FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
+        var companion = await _db.Companions.Include(x => x.Seats).Include(x => x.Events)
+            .AsSplitQuery().FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
         if (companion == null) return Conflict("Only games that came from a draft can be in progress");
         if (!companion.Seats.Select(x => x.PersonIdentifier).ToHashSet()
                 .SetEquals(play.Players.Select(x => x.Person.Identifier)))
@@ -302,6 +303,8 @@ public sealed class PlayController : ControllerBase
 
         foreach (var player in play.Players)
             player.Winner = false;
+        // They may have been changed by hand since
+        companion.ApplyToPlay();
         play.Status = (int)Data.PlayStatus.InProgress;
         return await TrySaveAsync(play) ? Ok() : Conflict(MovedOn);
     }
@@ -327,7 +330,10 @@ public sealed class PlayController : ControllerBase
 
     private Task<Play?> LoadWithPlayersAsync(Guid identifier)
     {
-        return _db.Plays.Include(x => x.Players).ThenInclude(x => x.Person)
+        return _db.Plays
+            .Include(x => x.Players).ThenInclude(x => x.Person)
+            .Include(x => x.Players).ThenInclude(x => x.Faction)
+            .Include(x => x.Players).ThenInclude(x => x.Colour)
             .FirstOrDefaultAsync(x => x.Identifier == identifier);
     }
 

@@ -31,7 +31,7 @@ public sealed class Companion
     /// <returns>Where the game is after everything that has happened</returns>
     public CompanionState Replay()
     {
-        var state = new CompanionState(Players);
+        var state = new CompanionState(Players, PointGoal);
         foreach (var happened in Events)
             state.Apply(happened);
         return state;

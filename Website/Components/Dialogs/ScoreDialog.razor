@@ -1,0 +1,75 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<MudDialog>
+    <DialogContent>
+        <MudSelect T="Guid" Label="Player" @bind-Value="_player">
+            @foreach (var player in Players)
+            {
+                <MudSelectItem T="Guid" Value="@player.Identifier">@player.Person.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="PointSource" Label="For" Value="_source" ValueChanged="ChangeSource">
+            @foreach (var source in Sources)
+            {
+                <MudSelectItem T="PointSource" Value="@source">@CompanionHelper.Describe(source)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="int" Label="Points" @bind-Value="_points">
+            @foreach (var points in Choices)
+            {
+                <MudSelectItem T="int" Value="@points">@points.ToString("+0;-0")</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Label="Note (optional)" @bind-Value="_note" MaxLength="CompanionEvent.MaxTextLength"/>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Confirm">Record</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    // The custodians token has a button of its own
+    private static readonly PointSource[] Sources =
+        Enum.GetValues<PointSource>().Where(x => x != PointSource.Custodians).ToArray();
+
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public IReadOnlyList<CompanionPlayerState> Players { get; set; } = [];
+
+    /// <summary>
+    /// Who to have chosen to begin with
+    /// </summary>
+    [Parameter] public Guid Player { get; set; }
+
+    private Guid _player;
+    private PointSource _source = PointSource.PublicObjective;
+    private int _points = 1;
+    private string? _note;
+
+    private int[] Choices => _source switch
+    {
+        PointSource.PublicObjective => [1, 2],
+        PointSource.SecretObjective or PointSource.Imperial => [1],
+        PointSource.SupportForTheThrone => [1, -1],
+        _ => [1, 2, 3, -1, -2, -3]
+    };
+
+    protected override void OnInitialized()
+    {
+        _player = Player;
+    }
+
+    private void ChangeSource(PointSource source)
+    {
+        _source = source;
+        if (!Choices.Contains(_points)) _points = 1;
+    }
+
+    private void Confirm()
+    {
+        MudDialog.Close(DialogResult.Ok(new CompanionEvent(0, CompanionEventKind.Score, _player, _points, _note, _source)));
+    }
+}

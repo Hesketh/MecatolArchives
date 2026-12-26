@@ -25,17 +25,43 @@ public enum CompanionEventKind
     BecomeSpeaker,
 
     /// <summary>Is out of the game</summary>
-    Eliminate
+    Eliminate,
+
+    /// <summary>Gains as many points as the value, or loses them if it is negative</summary>
+    Score,
+
+    /// <summary>Has scored all that they can in the status phase</summary>
+    EndScoring,
+
+    /// <summary>Everybody has done the step of the status phase in the value</summary>
+    CompleteStep
+}
+
+/// <summary>
+/// What points were for
+/// </summary>
+/// <remarks>Kept in the database by number, so new ones go at the end</remarks>
+[JsonConverter(typeof(JsonStringEnumConverter<PointSource>))]
+public enum PointSource
+{
+    PublicObjective,
+    SecretObjective,
+    Custodians,
+    Imperial,
+    SupportForTheThrone,
+    Agenda,
+    Other
 }
 
 /// <summary>
 /// Something that happened in a game
 /// </summary>
 /// <param name="Number">The first of the game is 1</param>
-/// <param name="PersonIdentifier">Who did it, or who it happened to</param>
+/// <param name="PersonIdentifier">Who did it, or who it happened to, unless it was everybody</param>
+/// <param name="Source">Only for points</param>
 /// <param name="UtcTime">Set by the API</param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
-    string? Text = null, DateTime UtcTime = default)
+    string? Text = null, PointSource? Source = null, DateTime UtcTime = default)
 {
     public const int MaxTextLength = 100;
 }

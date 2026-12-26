@@ -1,0 +1,34 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PlayClient PlayClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" OnClick="Finish">Finish game</MudButton>
+
+@code
+{
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
+
+    /// <summary>
+    /// Who seems to have won, if anybody has yet
+    /// </summary>
+    [Parameter] public Guid? Winner { get; set; }
+
+    [Parameter] public EventCallback Finished { get; set; }
+
+    private async Task Finish()
+    {
+        // The points may have changed since the page was opened
+        API.Data.Play? play = null;
+        if (!await Snackbar.TryAsync(async () => play = await PlayClient.GetAsync(PlayIdentifier), "Could not load the game")) return;
+
+        var parameters = new DialogParameters<FinishGameDialog> { { x => x.Players, play!.Players }, { x => x.Winner, Winner } };
+        var dialog = await DialogService.ShowAsync<FinishGameDialog>("Finish game", parameters);
+        if ((await dialog.Result).Data is not HashSet<Guid> winners) return;
+
+        await Snackbar.TryAsync(() => PlayClient.FinishAsync(PlayIdentifier, winners), "Could not finish the game");
+        await Finished.InvokeAsync();
+    }
+}

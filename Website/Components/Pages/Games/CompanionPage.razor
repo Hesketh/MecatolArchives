@@ -46,6 +46,17 @@ else
         }
         else
         {
+            @if (_state.ReachedGoal is { } winner)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-2">
+                    @winner.Person.Name has reached @_companion.PointGoal points and wins.
+                    @(Authenticated ? null : "An admin can now finish the game.")
+                </MudAlert>
+            }
+            @if (Authenticated)
+            {
+                <div class="mb-2"><FinishGameButton PlayIdentifier="_companion.PlayIdentifier" Winner="_state.ReachedGoal?.Identifier" Finished="Load"/></div>
+            }
             <MudAlert Severity="@(IsMyTurn ? Severity.Success : Severity.Info)" Class="mb-4">@Prompt</MudAlert>
             @switch (_state.Phase)
             {
@@ -54,6 +65,9 @@ else
                     break;
                 case CompanionPhase.Action:
                     <CompanionActions State="_state" CanChange="CanChange" Act="Act"/>
+                    break;
+                case CompanionPhase.Status:
+                    <CompanionStatus State="_state" CanChange="CanChange" Act="Act"/>
                     break;
             }
         }
@@ -64,6 +78,7 @@ else
         @if (IsPlaying)
         {
             <div class="d-flex flex-wrap gap-2 mt-3">
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Stars" Disabled="_busy" OnClick="Score">Points</MudButton>
                 <MudMenu Label="Speaker" StartIcon="@Icons.Material.Filled.Gavel" Disabled="@(_busy || !_state.CanChangeSpeaker)">
                     @foreach (var player in _state.Players.Where(x => !x.Eliminated && x != _state.Speaker))
                     {
@@ -101,6 +116,7 @@ else
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
 
     [Parameter] public Guid Link { get; set; }
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
 
     private readonly CancellationTokenSource _closed = new();
     private Companion? _companion;
@@ -133,6 +149,8 @@ else
             return _state.Phase switch
             {
                 CompanionPhase.Strategy => $"{turn} to pick a strategy card",
+                CompanionPhase.Status when _state.IsScoring => $"{turn} to score objectives",
+                CompanionPhase.Status => StatusStep.Name(_state.Step),
                 _ => turn
             };
         }
@@ -268,6 +286,18 @@ else
 
         var last = _companion.Events[^1].Number;
         await Change(() => CompanionClient.UndoAsync(Link, last), "Could not undo that");
+    }
+
+    private async Task Score()
+    {
+        var players = _state!.Players.Where(x => !x.Eliminated).ToList();
+        var parameters = new DialogParameters<ScoreDialog>
+        {
+            { x => x.Players, players },
+            { x => x.Player, (_state.Current ?? players.FirstOrDefault(x => x.Identifier == _me) ?? players[0]).Identifier }
+        };
+        var dialog = await DialogService.ShowAsync<ScoreDialog>("Points", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        if ((await dialog.Result).Data is CompanionEvent scored) await Act(scored);
     }
 
     private async Task Eliminate(CompanionPlayerState player)

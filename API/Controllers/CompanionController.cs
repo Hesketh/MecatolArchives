@@ -1,5 +1,6 @@
 using Hesketh.MecatolArchives.API.Auth;
 using Hesketh.MecatolArchives.API.Data;
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.API.Mapping;
 using Hesketh.MecatolArchives.DB;
 using Microsoft.AspNetCore.Authorization;
@@ -60,8 +61,10 @@ public sealed class CompanionController : ControllerBase
             Kind = (int)next.Kind,
             PersonIdentifier = next.PersonIdentifier,
             Value = next.Value,
+            Source = (int?)next.Source,
             Text = next.Text
         });
+        entity.ApplyToPlay();
 
         return await TrySaveAsync(entity) ? entity.ToTransfer() : Conflict(MovedOn);
     }
@@ -81,6 +84,7 @@ public sealed class CompanionController : ControllerBase
         if (latest == null || latest.Number != number) return Conflict(MovedOn);
 
         entity.Events.Remove(latest);
+        entity.ApplyToPlay();
         return await TrySaveAsync(entity) ? Ok() : Conflict(MovedOn);
     }
 

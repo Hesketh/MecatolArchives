@@ -28,6 +28,13 @@
             </MudButton>
         }
     </div>
+    @if (!State.CustodiansTaken)
+    {
+        <MudButton Class="mt-3" Size="Size.Small" StartIcon="@Icons.Material.Filled.AccountBalance"
+                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.Custodians)))">
+            @current.Person.Name takes the custodians token (1 VP)
+        </MudButton>
+    }
     @if (State.CanChangeFirst)
     {
         <MudText Typo="Typo.caption" Class="mt-3" Style="display: block">First in initiative order, if the Naalu gave that away</MudText>

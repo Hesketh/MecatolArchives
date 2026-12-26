@@ -38,7 +38,7 @@ else
                 @if (Authenticated)
                 {
                     <div class="d-flex flex-wrap gap-2 mx-sm-4 mt-2">
-                        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" OnClick="Finish">Finish game</MudButton>
+                        <FinishGameButton PlayIdentifier="PlayIdentifier" Winner="_state?.ReachedGoal?.Identifier" Finished="Load"/>
                         <MudButton Color="Color.Error" OnClick="Abandon">Abandon game</MudButton>
                     </div>
                     @if (_access != null)
@@ -169,19 +169,6 @@ else
         });
         await res.Result;
 
-        await Snackbar.TryAsync(Load, "Could not refresh the game");
-    }
-
-    private async Task Finish()
-    {
-        // The points may have changed since the page was opened
-        if (!await Snackbar.TryAsync(Load, "Could not refresh the game") || _play == null) return;
-
-        var parameters = new DialogParameters<FinishGameDialog> { { x => x.Players, _play.Players } };
-        var dialog = await DialogService.ShowAsync<FinishGameDialog>("Finish game", parameters);
-        if ((await dialog.Result).Data is not HashSet<Guid> winners) return;
-
-        await Snackbar.TryAsync(() => PlayClient.FinishAsync(PlayIdentifier, winners), "Could not finish the game");
         await Snackbar.TryAsync(Load, "Could not refresh the game");
     }
 

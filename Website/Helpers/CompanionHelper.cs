@@ -24,7 +24,29 @@ public static class CompanionHelper
             CompanionEventKind.Pass => $"{name} passed",
             CompanionEventKind.BecomeSpeaker => $"{name} became the speaker",
             CompanionEventKind.Eliminate => $"{name} was eliminated",
+            CompanionEventKind.Score => DescribeScore(happened, name),
+            CompanionEventKind.EndScoring => $"{name} finished scoring",
+            CompanionEventKind.CompleteStep => $"Done: {StatusStep.Name(happened.Value).ToLowerInvariant()}",
             _ => happened.Kind.ToString()
         };
+    }
+
+    public static string Describe(PointSource source)
+    {
+        return source switch
+        {
+            PointSource.PublicObjective => "Public objective",
+            PointSource.SecretObjective => "Secret objective",
+            PointSource.Custodians => "Custodians token",
+            PointSource.SupportForTheThrone => "Support for the Throne",
+            _ => source.ToString()
+        };
+    }
+
+    private static string DescribeScore(CompanionEvent happened, string? name)
+    {
+        var points = Math.Abs(happened.Value);
+        var note = happened.Text == null ? null : $" ({happened.Text})";
+        return $"{name} {(happened.Value > 0 ? "gained" : "lost")} {points} point{(points == 1 ? "" : "s")}: {Describe(happened.Source!.Value)}{note}";
     }
 }

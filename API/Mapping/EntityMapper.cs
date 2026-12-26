@@ -183,7 +183,8 @@ public static class EntityMapper
                 player?.Colour.ToTransfer(), x.SpeakerOrder);
         }).ToList(),
         Events = entity.Events.OrderBy(x => x.Number).Select(x => new DTM.CompanionEvent(x.Number,
-            (DTM.CompanionEventKind)x.Kind, x.PersonIdentifier, x.Value, x.Text, x.UtcTime)).ToList()
+            (DTM.CompanionEventKind)x.Kind, x.PersonIdentifier, x.Value, x.Text,
+            (DTM.PointSource?)x.Source, x.UtcTime)).ToList()
     };
     #endregion
 
