@@ -400,3 +400,37 @@
 .hyperlane-editor button.hyperlane-picked {
     background: var(--mud-palette-primary);
 }
+
+/* A large copy of the tile that the mouse is over, or that has been tapped */
+.tile-zoom {
+    display: none;
+    position: fixed;
+    z-index: 2000;
+    width: min(364px, 90vw);
+    pointer-events: none;
+}
+
+.tile-zoom.tile-zoom-open {
+    display: block;
+}
+
+.tile-zoom img {
+    display: block;
+    width: 100%;
+    filter: drop-shadow(0 4px 12px black);
+}
+
+/* Covers the page, so that tapping anywhere closes it */
+.tile-zoom.tile-zoom-open.tile-zoom-tapped {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inset: 0;
+    width: auto;
+    background: rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+}
+
+.tile-zoom.tile-zoom-tapped img {
+    width: min(500px, 92vw);
+}

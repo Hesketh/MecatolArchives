@@ -74,7 +74,7 @@
                     var number = open ? placed?.Number : slot.Number;
                     var rotation = placed?.Rotation ?? slot.Rotation;
 
-                    <div @key="slot.Index"
+                    <div @key="slot.Index" data-tile-zoom="hover"
                          class="@SlotClass(slot, number)" style="@SlotStyle(slot)" title="@SlotTitle(slot, number, rotation)"
                          draggable="@(open && number != null ? "true" : "false")"
                          @ondragstart="@(() => StartDrag(number, slot.Index))"
@@ -139,7 +139,7 @@
             <div class="map-palette" @ondragover:preventDefault="true" @ondrop="DropOnPalette">
                 @foreach (var number in _palette)
                 {
-                    <button type="button" @key="number" draggable="true" title="@Describe(number)" aria-label="@($"Tile {number}")"
+                    <button type="button" @key="number" data-tile-zoom="hover" draggable="true" title="@Describe(number)" aria-label="@($"Tile {number}")"
                             class="@(_picked?.Number == number ? "map-palette-tile map-picked" : "map-palette-tile")"
                             @ondragstart="@(() => StartDrag(number, null))"
                             @onclick="@(() => Pick(number))">

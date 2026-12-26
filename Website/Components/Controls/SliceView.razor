@@ -4,7 +4,7 @@
 <div class="slice-map" role="img" aria-label="@($"Slice with tiles {string.Join(", ", Tiles)}")">
     @foreach (var (number, index) in Tiles.Select((x, i) => (x, i)))
     {
-        <img src="@TileImageHelper.GetTileImage(number)" alt="" title="Tile @number" style="@Places[index]" loading="lazy" decoding="async"/>
+        <img data-tile-zoom src="@TileImageHelper.GetTileImage(number)" alt="" title="Tile @number" style="@Places[index]" loading="lazy" decoding="async"/>
     }
     <div class="slice-map-home" style="left: 30%; top: 66.667%">Home</div>
 </div>

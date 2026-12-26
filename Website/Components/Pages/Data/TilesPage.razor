@@ -61,7 +61,7 @@
         @foreach (var number in _numbers)
         {
             <div class="d-flex flex-column align-center ma-2" style="width: 130px">
-                <img src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy" decoding="async" fetchpriority="low"/>
+                <img data-tile-zoom src="@($"{TileImageHelper.GetTileImage(number)}?v={_version}")" alt="Tile @number" width="104" height="90" loading="lazy" decoding="async" fetchpriority="low"/>
                 <div class="d-flex align-center">
                     @if (Authenticated)
                     {

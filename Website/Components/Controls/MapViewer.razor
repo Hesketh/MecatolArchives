@@ -13,7 +13,7 @@ else if (_tiles.Count > 0)
     <div class="map-viewer" style="@_mapStyle" role="group" aria-label="Map of the game">
         @foreach (var tile in _tiles)
         {
-            <div class="map-tile" style="@GetStyle(tile)" title="@GetTitle(tile)">
+            <div class="map-tile" data-tile-zoom style="@GetStyle(tile)" title="@GetTitle(tile)">
                 @if (tile.Number != null && _images.Contains(tile.Number))
                 {
                     <img src="@TileImageHelper.GetTileImage(tile.Number)" alt="" loading="lazy" decoding="async" fetchpriority="low"
