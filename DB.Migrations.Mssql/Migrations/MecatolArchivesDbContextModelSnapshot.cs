@@ -52,6 +52,51 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("DraftFaction");
                 });
 
+            modelBuilder.Entity("DraftGalacticEvent", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GalacticEventsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "GalacticEventsIdentifier");
+
+                    b.HasIndex("GalacticEventsIdentifier");
+
+                    b.ToTable("DraftGalacticEvent");
+                });
+
+            modelBuilder.Entity("DraftHouseRule", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("HouseRulesIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "HouseRulesIdentifier");
+
+                    b.HasIndex("HouseRulesIdentifier");
+
+                    b.ToTable("DraftHouseRule");
+                });
+
+            modelBuilder.Entity("DraftVariant", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VariantsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "VariantsIdentifier");
+
+                    b.HasIndex("VariantsIdentifier");
+
+                    b.ToTable("DraftVariant");
+                });
+
             modelBuilder.Entity("ExpansionFaction", b =>
                 {
                     b.Property<Guid>("ExpansionsIdentifier")
@@ -314,9 +359,15 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<Guid?>("PlayIdentifier")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("PointGoal")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
+
+                    b.Property<double>("RulesVersion")
+                        .HasColumnType("float");
 
                     b.Property<string>("Slices")
                         .HasMaxLength(2000)
@@ -1051,6 +1102,51 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", null)
                         .WithMany()
                         .HasForeignKey("FactionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DraftGalacticEvent", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany()
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.GalacticEvent", null)
+                        .WithMany()
+                        .HasForeignKey("GalacticEventsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DraftHouseRule", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany()
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.HouseRule", null)
+                        .WithMany()
+                        .HasForeignKey("HouseRulesIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DraftVariant", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany()
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantsIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

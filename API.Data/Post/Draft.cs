@@ -27,4 +27,17 @@ public sealed class Draft
 
     public ICollection<Guid> FactionIdentifiers { get; set; } = [];
     public ICollection<Guid> ExpansionIdentifiers { get; set; } = [];
+
+    // For the game that is made from the draft
+    [Range(1d, uint.MaxValue, ErrorMessage = "The point goal must be at least 1")]
+    public uint PointGoal { get; set; } = 10;
+
+    public double RulesVersion { get; set; } = 1.0;
+    public ICollection<Guid> VariantIdentifiers { get; set; } = [];
+    public ICollection<Guid> HouseRuleIdentifiers { get; set; } = [];
+
+    /// <summary>
+    /// Each of these must come with one of the chosen expansions
+    /// </summary>
+    public ICollection<Guid> GalacticEventIdentifiers { get; set; } = [];
 }

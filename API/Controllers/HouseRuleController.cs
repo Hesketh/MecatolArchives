@@ -51,6 +51,7 @@ public sealed class HouseRuleController : ControllerBase
     public async Task<IActionResult> Delete(Guid identifier)
     {
         return await _crud.DeleteAsync(identifier,
-            play => play.HouseRules.Any(x => x.Identifier == identifier));
+            play => play.HouseRules.Any(x => x.Identifier == identifier),
+            draft => draft.HouseRules.Any(x => x.Identifier == identifier));
     }
 }

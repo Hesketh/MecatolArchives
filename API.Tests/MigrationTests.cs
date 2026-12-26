@@ -237,6 +237,26 @@ public sealed class MigrationTests
         Assert.All(numbers, x => Assert.Equal(x != "19", tiles[x].HasDetails));
     }
 
+    [Fact]
+    public async Task Drafts_that_were_already_there_are_given_the_usual_settings()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+        await using var db = new MecatolArchivesDbContext(options);
+        await db.GetService<IMigrator>().MigrateAsync("Companions", cancel);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO Drafts (Identifier, Name, UtcCreated, Kind, Revision) VALUES ({Guid.NewGuid()}, 'Draft', {DateTime.UtcNow}, 0, 0)",
+            cancel);
+
+        await db.Database.MigrateAsync(cancel);
+
+        var draft = await db.Drafts.SingleAsync(cancel);
+        Assert.Equal((10u, 1.0), (draft.PointGoal, draft.RulesVersion));
+    }
+
     /// <summary>
     /// Adds an expansion with SQL, as later columns are not there yet
     /// </summary>

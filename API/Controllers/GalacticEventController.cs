@@ -73,7 +73,8 @@ public sealed class GalacticEventController : ControllerBase
     public async Task<IActionResult> Delete(Guid identifier)
     {
         return await _crud.DeleteAsync(identifier,
-            play => play.GalacticEvents.Any(x => x.Identifier == identifier));
+            play => play.GalacticEvents.Any(x => x.Identifier == identifier),
+            draft => draft.GalacticEvents.Any(x => x.Identifier == identifier));
     }
 
     /// <returns>Null if there are none, or any of them do not exist</returns>

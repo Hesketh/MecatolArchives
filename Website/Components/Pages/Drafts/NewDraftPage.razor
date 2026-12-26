@@ -7,6 +7,9 @@
 @inject PersonClient PersonClient
 @inject FactionClient FactionClient
 @inject ExpansionClient ExpansionClient
+@inject VariantClient VariantClient
+@inject HouseRuleClient HouseRuleClient
+@inject GalacticEventClient GalacticEventClient
 @inject MapClient MapClient
 @inject TileClient TileClient
 @inject NavigationManager NavigationManager
@@ -52,6 +55,40 @@
                 <MudSelectItem @key="faction.Identifier" T="Guid" Value="@faction.Identifier">@faction.Name</MudSelectItem>
             }
         </MudSelect>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-6">GAME</MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="6">
+                <MudNumericField T="uint" @bind-Value="_pointGoal" Min="1" Label="Point goal" Immediate="true"/>
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_rulesVersion" Min="0" Step="0.1" Label="Rules version"/>
+            </MudItem>
+        </MudGrid>
+        <MudSelect T="Guid" MultiSelection="true" Label="Variants" SelectedValues="_chosenVariants"
+                   SelectedValuesChanged="@(x => _chosenVariants = x.ToList())" ToStringFunc="@(x => _variants.FirstOrDefault(y => y.Identifier == x)?.Name)">
+            @foreach (var item in _variants)
+            {
+                <MudSelectItem @key="item.Identifier" T="Guid" Value="@item.Identifier">@item.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid" MultiSelection="true" Label="House rules" SelectedValues="_chosenHouseRules"
+                   SelectedValuesChanged="@(x => _chosenHouseRules = x.ToList())" ToStringFunc="@(x => _houseRules.FirstOrDefault(y => y.Identifier == x)?.Name)">
+            @foreach (var item in _houseRules)
+            {
+                <MudSelectItem @key="item.Identifier" T="Guid" Value="@item.Identifier">@item.Name</MudSelectItem>
+            }
+        </MudSelect>
+        @if (AvailableGalacticEvents.Any())
+        {
+            <MudSelect T="Guid" MultiSelection="true" Label="Galactic events" SelectedValues="_chosenGalacticEvents"
+                       SelectedValuesChanged="@(x => _chosenGalacticEvents = x.ToList())" ToStringFunc="@(x => _galacticEvents.FirstOrDefault(y => y.Identifier == x)?.Name)">
+                @foreach (var item in AvailableGalacticEvents)
+                {
+                    <MudSelectItem @key="item.Identifier" T="Guid" Value="@item.Identifier">@item.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
 
         <MudText Typo="Typo.subtitle2" Class="mt-6">MAP</MudText>
         @if (!HasEnoughPlayers)
@@ -122,6 +159,9 @@
     private List<Person> _people = [];
     private List<Faction> _factions = [];
     private List<Expansion> _expansions = [];
+    private List<API.Data.Variant> _variants = [];
+    private List<HouseRule> _houseRules = [];
+    private List<GalacticEvent> _galacticEvents = [];
     private List<Map> _maps = [];
     private IReadOnlyDictionary<string, ICollection<Guid>> _tileExpansions = new Dictionary<string, ICollection<Guid>>();
     private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
@@ -130,6 +170,11 @@
     private IReadOnlyCollection<Guid> _players = [];
     private List<Guid> _chosen = [];
     private IReadOnlyCollection<Guid> _picked = [];
+    private uint _pointGoal = 10;
+    private double _rulesVersion = 1.0;
+    private IReadOnlyCollection<Guid> _chosenVariants = [];
+    private IReadOnlyCollection<Guid> _chosenHouseRules = [];
+    private IReadOnlyCollection<Guid> _chosenGalacticEvents = [];
     private DraftKind _kind = DraftKind.Premade;
     private Guid? _map;
     private IReadOnlyList<IReadOnlyList<string>> _slices = [];
@@ -146,6 +191,9 @@
     private IEnumerable<Faction> AvailableFactions => _factions.Where(x =>
         ExpansionRules.IsAvailable(x.ExpansionIdentifiers, _chosen));
 
+    private IEnumerable<GalacticEvent> AvailableGalacticEvents => _galacticEvents.Where(x =>
+        x.ExpansionIdentifiers.Any(_chosen.Contains));
+
     private IEnumerable<Map> AvailableMaps => _maps.Where(x =>
         x.PlayerCount == _players.Count && ExpansionRules.IsAvailable(x.Tiles, _tileExpansions, _chosen));
 
@@ -159,6 +207,7 @@
             if (string.IsNullOrWhiteSpace(_name)) return "Give the draft a name";
             if (!HasEnoughPlayers) return $"Choose {MapLayout.MinPlayers} to {MapLayout.MaxPlayers} players";
             if (_picked.Count < _players.Count) return "Choose at least as many factions as there are players";
+            if (_pointGoal == 0) return "The point goal must be at least 1";
             if (_kind == DraftKind.Premade && _map == null) return "Choose a map";
             return null;
         }
@@ -171,6 +220,9 @@
             _people = (await PersonClient.GetAsync()).Where(x => x.Identifier != Person.UnknownIdentifier).ToList();
             _factions = (await FactionClient.GetAsync()).Where(x => x.Identifier != Faction.UnknownIdentifier).ToList();
             _expansions = (await ExpansionClient.GetAsync()).Where(x => !x.Hidden).ToList();
+            _variants = (await VariantClient.GetAsync()).ToList();
+            _houseRules = (await HouseRuleClient.GetAsync()).ToList();
+            _galacticEvents = (await GalacticEventClient.GetAsync()).ToList();
             _maps = (await MapClient.GetAsync()).ToList();
             _tileExpansions = await TileClient.GetExpansionsAsync();
             _details = await TileClient.GetDetailsAsync();
@@ -191,6 +243,7 @@
         _chosen = identifiers.ToList();
         _picked = AvailableFactions.Select(x => x.Identifier)
             .Where(x => !before.Contains(x) || _picked.Contains(x)).ToList();
+        _chosenGalacticEvents = AvailableGalacticEvents.Select(x => x.Identifier).Where(_chosenGalacticEvents.Contains).ToList();
         return Refresh();
     }
 
@@ -254,7 +307,12 @@
                 Slices = _kind == DraftKind.Milty ? _slices.Select(ICollection<string> (x) => x.ToList()).ToList() : [],
                 PersonIdentifiers = _players.ToList(),
                 FactionIdentifiers = _picked.ToList(),
-                ExpansionIdentifiers = _chosen
+                ExpansionIdentifiers = _chosen,
+                PointGoal = _pointGoal,
+                RulesVersion = _rulesVersion,
+                VariantIdentifiers = _chosenVariants.ToList(),
+                HouseRuleIdentifiers = _chosenHouseRules.ToList(),
+                GalacticEventIdentifiers = _chosenGalacticEvents.ToList()
             });
             NavigationManager.NavigateTo($"drafts/{draft.Identifier}");
         }, "Could not start the draft");

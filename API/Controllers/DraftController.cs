@@ -95,6 +95,17 @@ public sealed class DraftController : ControllerBase
                                   model.ExpansionIdentifiers)))
             return BadRequest("Some of the factions cannot be used with the chosen expansions");
 
+        var variants = await _db.Variants.Where(x => model.VariantIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (variants.Count != model.VariantIdentifiers.Count) return NotFound("Variants could not be located");
+
+        var houseRules = await _db.HouseRules.Where(x => model.HouseRuleIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (houseRules.Count != model.HouseRuleIdentifiers.Count) return NotFound("House rules could not be located");
+
+        var galacticEvents = await _db.GalacticEvents.Where(x => model.GalacticEventIdentifiers.Contains(x.Identifier)).ToListAsync();
+        if (galacticEvents.Count != model.GalacticEventIdentifiers.Count) return NotFound("Galactic events could not be located");
+        if (galacticEvents.Any(x => !x.Expansions.Any(y => model.ExpansionIdentifiers.Contains(y.Identifier))))
+            return BadRequest("Some of the galactic events cannot be used with the chosen expansions");
+
         var entity = new DBM.Draft
         {
             // Knowing this is all that it takes to pick, so it must not be guessable from that of another draft
@@ -103,7 +114,12 @@ public sealed class DraftController : ControllerBase
             UtcCreated = DateTime.UtcNow,
             Kind = (int)model.Kind,
             Factions = factions,
-            Expansions = expansions
+            Expansions = expansions,
+            PointGoal = model.PointGoal,
+            RulesVersion = model.RulesVersion,
+            Variants = variants,
+            HouseRules = houseRules,
+            GalacticEvents = galacticEvents
         };
 
         var tileExpansions = await _db.GetTileExpansionsAsync();
@@ -202,9 +218,11 @@ public sealed class DraftController : ControllerBase
             Status = (int)PlayStatus.InProgress,
             Map = draft.BuildMap(),
             Expansions = entity.Expansions.ToList(),
-            Variants = [],
-            HouseRules = [],
-            GalacticEvents = [],
+            PointGoal = entity.PointGoal,
+            RulesVersion = entity.RulesVersion,
+            Variants = entity.Variants.ToList(),
+            HouseRules = entity.HouseRules.ToList(),
+            GalacticEvents = entity.GalacticEvents.ToList(),
             DraftPlan = await _db.DraftPlans.FirstOrDefaultAsync(x => x.Identifier == plan),
             Players = []
         };
@@ -285,6 +303,9 @@ public sealed class DraftController : ControllerBase
         await entry.Collection(x => x.Picks).LoadAsync();
         await entry.Collection(x => x.Factions).LoadAsync();
         await entry.Collection(x => x.Expansions).LoadAsync();
+        await entry.Collection(x => x.Variants).LoadAsync();
+        await entry.Collection(x => x.HouseRules).LoadAsync();
+        await entry.Collection(x => x.GalacticEvents).LoadAsync();
         return draft;
     }
 }

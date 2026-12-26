@@ -93,6 +93,22 @@ else
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" Class="mb-2">GAME</MudText>
+        <MudText>Played to @_draft.PointGoal points, with version @_draft.RulesVersion.ToString("0.0##") of the rules</MudText>
+        @foreach (var (heading, names) in new[]
+                  {
+                      ("Variants", _draft.Variants.Select(x => x.Name)), ("House rules", _draft.HouseRules.Select(x => x.Name)),
+                      ("Galactic events", _draft.GalacticEvents.Select(x => x.Name))
+                  })
+        {
+            @if (names.Any())
+            {
+                <MudText @key="heading">@heading: @string.Join(", ", names)</MudText>
+            }
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4">
         <MudText Typo="Typo.h6" Class="mb-2">MAP</MudText>
         <MapViewer Map="@_mapText" Labels="_labels"/>
         @if (_clashes.Count > 0)

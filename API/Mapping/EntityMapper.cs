@@ -142,7 +142,7 @@ public static class EntityMapper
     #endregion
 
     #region Draft
-    /// <remarks>The players, picks, factions and expansions must have been loaded</remarks>
+    /// <remarks>Everything other than the play must have been loaded</remarks>
     public static DTM.Draft ToTransfer(this DBM.Draft entity)
     {
         var draft = new DTM.Draft
@@ -156,6 +156,11 @@ public static class EntityMapper
             Players = entity.Players.OrderBy(x => x.Order).Select(x => x.Person.ToTransfer()).ToList(),
             Factions = entity.Factions.OrderBy(x => x.Name).Select(x => x.ToTransfer()).ToList(),
             ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList(),
+            PointGoal = entity.PointGoal,
+            RulesVersion = entity.RulesVersion,
+            Variants = entity.Variants.OrderBy(x => x.Name).Select(x => x.ToTransfer()).ToList(),
+            HouseRules = entity.HouseRules.OrderBy(x => x.Name).Select(x => x.ToTransfer()).ToList(),
+            GalacticEvents = entity.GalacticEvents.OrderBy(x => x.Name).Select(x => x.ToTransfer()).ToList(),
             Revision = entity.Revision,
             PlayIdentifier = entity.PlayIdentifier
         };

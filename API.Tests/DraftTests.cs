@@ -247,6 +247,43 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task The_settings_of_a_draft_are_used_for_its_game()
+    {
+        var setup = await NewDraft();
+        var expansion = await Expansions.CreateAsync(new Post.Expansion { Name = "Events" });
+        var galacticEvent = await AdminClients.GetRequiredService<GalacticEventClient>().CreateAsync(
+            new Post.GalacticEvent { Name = "Event", ExpansionIdentifiers = [expansion.Identifier] });
+        var variant = await Variants.CreateAsync(new Post.Variant { Name = "Variant" });
+        var houseRule = await HouseRules.CreateAsync(new Post.HouseRule { Name = "House rule" });
+        (setup.PointGoal, setup.RulesVersion) = (14, 2.1);
+        setup.VariantIdentifiers = [variant.Identifier];
+        setup.HouseRuleIdentifiers = [houseRule.Identifier];
+        setup.GalacticEventIdentifiers = [galacticEvent.Identifier];
+        await AssertFails(HttpStatusCode.BadRequest, "Some of the galactic events cannot be used with the chosen expansions",
+            () => Drafts.CreateAsync(setup));
+        setup.ExpansionIdentifiers = [expansion.Identifier];
+
+        var draft = await PickEverything(await Drafts.CreateAsync(setup));
+
+        // They would otherwise go missing from the game without anybody noticing
+        await AssertFails(HttpStatusCode.Conflict, "It is used in 1 draft", () => Variants.DeleteAsync(variant.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "It is used in 1 draft", () => HouseRules.DeleteAsync(houseRule.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "It is used in 1 draft",
+            () => AdminClients.GetRequiredService<GalacticEventClient>().DeleteAsync(galacticEvent.Identifier));
+
+        var play = await Plays.GetAsync((await Drafts.StartAsync(draft.Identifier)).Identifier);
+        Assert.Equal((14u, 2.1), (draft.PointGoal, draft.RulesVersion));
+        Assert.Equal((14u, 2.1), (play.PointGoal, play.RulesVersion));
+        Assert.Equal((variant.Identifier, variant.Identifier), (Assert.Single(draft.Variants).Identifier, Assert.Single(play.Variants).Identifier));
+        Assert.Equal((houseRule.Identifier, houseRule.Identifier), (Assert.Single(draft.HouseRules).Identifier, Assert.Single(play.HouseRules).Identifier));
+        Assert.Equal((galacticEvent.Identifier, galacticEvent.Identifier),
+            (Assert.Single(draft.GalacticEvents).Identifier, Assert.Single(play.GalacticEvents).Identifier));
+
+        setup.PointGoal = 0;
+        await AssertFails(HttpStatusCode.BadRequest, null, () => Drafts.CreateAsync(setup));
+    }
+
+    [Fact]
     public async Task Games_in_progress_only_count_once_they_are_finished()
     {
         var draft = await PickEverything(await Drafts.CreateAsync(await NewDraft()));

@@ -35,6 +35,13 @@ public class Draft : IEntity, INamed
     public virtual ICollection<Faction> Factions { get; set; } = [];
     public virtual ICollection<Expansion> Expansions { get; set; } = [];
 
+    // For the game that is made from the draft
+    public uint PointGoal { get; set; } = 10;
+    public double RulesVersion { get; set; } = 1.0;
+    public virtual ICollection<Variant> Variants { get; set; } = [];
+    public virtual ICollection<HouseRule> HouseRules { get; set; } = [];
+    public virtual ICollection<GalacticEvent> GalacticEvents { get; set; } = [];
+
     /// <summary>
     /// The game that was made from the draft
     /// </summary>

@@ -57,6 +57,13 @@ public sealed class Draft : IEntity
     public ICollection<Faction> Factions { get; set; } = [];
     public ICollection<Guid> ExpansionIdentifiers { get; set; } = [];
 
+    // For the game that is made from the draft
+    public uint PointGoal { get; set; } = 10;
+    public double RulesVersion { get; set; } = 1.0;
+    public ICollection<Variant> Variants { get; set; } = [];
+    public ICollection<HouseRule> HouseRules { get; set; } = [];
+    public ICollection<GalacticEvent> GalacticEvents { get; set; } = [];
+
     /// <summary>
     /// In the order that they were made
     /// </summary>

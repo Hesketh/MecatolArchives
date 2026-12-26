@@ -85,6 +85,9 @@ public sealed class MecatolArchivesDbContext : DbContext
             draft.Property(x => x.Revision).IsConcurrencyToken();
             draft.HasMany(x => x.Factions).WithMany();
             draft.HasMany(x => x.Expansions).WithMany();
+            draft.HasMany(x => x.Variants).WithMany();
+            draft.HasMany(x => x.HouseRules).WithMany();
+            draft.HasMany(x => x.GalacticEvents).WithMany();
             draft.HasOne(x => x.Play).WithMany()
                 .HasForeignKey(x => x.PlayIdentifier)
                 .OnDelete(DeleteBehavior.SetNull);
