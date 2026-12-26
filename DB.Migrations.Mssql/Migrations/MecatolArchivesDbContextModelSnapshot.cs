@@ -296,6 +296,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ObjectiveIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("PersonIdentifier")
                         .HasColumnType("uniqueidentifier");
 

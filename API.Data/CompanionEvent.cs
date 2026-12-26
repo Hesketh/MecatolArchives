@@ -46,7 +46,10 @@ public enum CompanionEventKind
     Vote,
 
     /// <summary>The outcome in the text is the result of the agenda</summary>
-    ResolveAgenda
+    ResolveAgenda,
+
+    /// <summary>A public objective, worth as many points as the value, can be scored from now on</summary>
+    RevealObjective
 }
 
 /// <summary>
@@ -85,9 +88,14 @@ public enum PointSource
 /// <param name="Number">The first of the game is 1</param>
 /// <param name="PersonIdentifier">Who did it, or who it happened to, unless it was everybody</param>
 /// <param name="Source">Only for points</param>
+/// <param name="ObjectiveIdentifier">
+/// The public objective that was revealed, or the public or secret one that was scored. The API sets the text to its
+/// name, so that it is still known if the objective is deleted.
+/// </param>
 /// <param name="UtcTime">Set by the API</param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
-    string? Text = null, PointSource? Source = null, DateTime UtcTime = default)
+    string? Text = null, PointSource? Source = null, Guid? ObjectiveIdentifier = null,
+    DateTime UtcTime = default)
 {
     public const int MaxTextLength = 100;
 }

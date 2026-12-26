@@ -228,6 +228,40 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Objectives_are_kept_with_the_game()
+    {
+        var (_, link) = await StartGame();
+        var publics = AdminClients.GetRequiredService<PublicObjectiveClient>();
+        var secrets = AdminClients.GetRequiredService<SecretObjectiveClient>();
+        var name = new string('a', CompanionEvent.MaxTextLength + 1);
+        var revealed = await publics.CreateAsync(new Post.PublicObjective { Name = name, Points = 2 });
+        var secret = await secrets.CreateAsync(new Post.SecretObjective { Name = "Secret" });
+        var player = (await Player.GetAsync(link)).Players[0].Person.Identifier;
+        async Task<Companion> Add(CompanionEvent next) =>
+            await Player.AddAsync(link, next with { Number = (await Player.GetAsync(link)).Events.Count + 1 });
+
+        await AssertFails(HttpStatusCode.Conflict, "There is no such objective", () => Add(
+            new CompanionEvent(0, CompanionEventKind.RevealObjective, Value: 1, Text: "Made up", ObjectiveIdentifier: Guid.NewGuid())));
+        await AssertFails(HttpStatusCode.Conflict, "There is no such objective", () => Add(
+            new CompanionEvent(0, CompanionEventKind.Score, player, 1, "Made up", PointSource.SecretObjective, Guid.NewGuid())));
+
+        // The name and points are not up to whoever sends it
+        var companion = await Add(new CompanionEvent(0, CompanionEventKind.RevealObjective, Value: 9, Text: "Wrong",
+            ObjectiveIdentifier: revealed.Identifier));
+        var objective = Assert.Single(companion.Replay().Objectives);
+        Assert.Equal((revealed.Identifier, name[..^1], 2), (objective.Identifier, objective.Name, objective.Points));
+
+        await publics.DeleteAsync(revealed.Identifier);
+        await Add(new CompanionEvent(0, CompanionEventKind.Score, player, 2, null, PointSource.PublicObjective, revealed.Identifier));
+        companion = await Add(new CompanionEvent(0, CompanionEventKind.Score, player, 1, null, PointSource.SecretObjective, secret.Identifier));
+
+        Assert.Equal("Secret", companion.Events[^1].Text);
+        Assert.Equal(player, Assert.Single(companion.Replay().Objectives[0].ScoredBy).Identifier);
+        Assert.Equal(3, companion.Replay().Find(player).Points);
+        Assert.Equivalent(companion, await Player.GetAsync(link), strict: true);
+    }
+
+    [Fact]
     public async Task Only_games_from_a_draft_with_the_same_players_can_be_reopened()
     {
         var recorded = await CreatePlay([await CreatePlayer(winner: true)]);

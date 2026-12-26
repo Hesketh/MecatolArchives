@@ -45,8 +45,10 @@ The companion follows a game as it is played, and is opened from the page of the
 
 - **Strategy phase:** players take strategy cards in the drafted speaker order in the first round, and then clockwise from the speaker. With three or four players, each takes two. Cards that nobody takes gain a trade good.
 - **Action phase:** turns go in initiative order until everybody has passed, which players can only do once they have used their strategy cards. The Naalu Collective go first, unless they give that away before the first action.
-- **Status phase:** players score objectives in initiative order, followed by the other steps.
+- **Status phase:** players score the revealed public objectives and their secret ones in initiative order, followed by the other steps.
 - **Agenda phase:** once the custodians token has been taken, players vote on two agendas, clockwise from the left of the speaker.
+
+Public objectives are chosen from those under Data as they are revealed, out of the ones from the base game and the expansions of the game, including the ones at the start of the game. They are shown around a point track, with those worth 1 point above it and the rest below, along with who has scored each of them. Each player can score a public objective once, and a secret objective can only be scored by one player. Names are kept with the game, so objectives can still be changed or deleted.
 
 Points say what they were for, and can also be recorded outside of the status phase. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
 

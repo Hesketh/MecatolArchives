@@ -1,0 +1,71 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PublicObjectiveClient PublicObjectiveClient
+@inject PlayClient PlayClient
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_objectives == null)
+        {
+            <MudProgressLinear Indeterminate="true"/>
+        }
+        else if (_objectives.Count == 0)
+        {
+            <MudText>There are no more public objectives for this game. An admin can add them under Data > Public Objectives, or change the expansions of the game.</MudText>
+        }
+        else
+        {
+            <MudAutocomplete T="PublicObjective" Label="Public objective" @bind-Value="_chosen" SearchFunc="Search" ToStringFunc="Describe"
+                             MaxItems="null" ResetValueOnEmptyText="true" CoerceText="true"/>
+            <MudText Typo="Typo.body2" Class="mt-3" Style="white-space: pre-line">@_chosen?.Description</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Disabled="@(_chosen == null)" OnClick="Confirm">Reveal</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
+
+    // Those that can still be revealed, or null until they are loaded
+    private List<PublicObjective>? _objectives;
+    private PublicObjective? _chosen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Snackbar.TryAsync(async () =>
+            {
+                var play = await PlayClient.GetAsync(PlayIdentifier);
+                _objectives = (await PublicObjectiveClient.GetAsync())
+                    .Where(x => CompanionHelper.IsInGame(x.ExpansionIdentifier, play) && State.FindObjective(x.Identifier) == null)
+                    .OrderBy(x => x.Points).ThenBy(x => x.Name).ToList();
+            }, "Could not load the objectives"))
+            MudDialog.Cancel();
+    }
+
+    private static string? Describe(PublicObjective? objective)
+    {
+        return objective == null ? null : $"{objective.Name} ({objective.Points} VP)";
+    }
+
+    private Task<IEnumerable<PublicObjective>> Search(string? text)
+    {
+        // All of them are offered until something else is typed
+        var all = string.IsNullOrWhiteSpace(text) || text == Describe(_chosen);
+        return Task.FromResult(_objectives!.Where(x => all || Describe(x)!.Contains(text!.Trim(), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private void Confirm()
+    {
+        MudDialog.Close(DialogResult.Ok(new CompanionEvent(0, CompanionEventKind.RevealObjective, ObjectiveIdentifier: _chosen!.Identifier)));
+    }
+}

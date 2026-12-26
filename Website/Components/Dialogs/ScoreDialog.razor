@@ -1,10 +1,14 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Helpers
+@inject SecretObjectiveClient SecretObjectiveClient
+@inject PlayClient PlayClient
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <DialogContent>
-        <MudSelect T="Guid" Label="Player" @bind-Value="_player">
-            @foreach (var player in Players)
+        <MudSelect T="Guid" Label="Player" Value="_player" ValueChanged="ChangePlayer">
+            @foreach (var player in State.Players.Where(x => !x.Eliminated))
             {
                 <MudSelectItem T="Guid" Value="@player.Identifier">@player.Person.Name</MudSelectItem>
             }
@@ -15,39 +19,71 @@
                 <MudSelectItem T="PointSource" Value="@source">@CompanionHelper.Describe(source)</MudSelectItem>
             }
         </MudSelect>
-        <MudSelect T="int" Label="Points" @bind-Value="_points">
-            @foreach (var points in Choices)
-            {
-                <MudSelectItem T="int" Value="@points">@points.ToString("+0;-0")</MudSelectItem>
-            }
-        </MudSelect>
-        <MudTextField T="string" Label="Note (optional)" @bind-Value="_note" MaxLength="CompanionEvent.MaxTextLength"/>
+        @if (IsObjective)
+        {
+            <MudSelect T="Guid?" Label="Objective" Value="_objective" ValueChanged="ChangeObjective" ToStringFunc="NameObjective">
+                @foreach (var objective in Objectives)
+                {
+                    <MudSelectItem @key="objective.Identifier" T="Guid?" Value="@objective.Identifier">@NameObjective(objective.Identifier)</MudSelectItem>
+                }
+                <MudSelectItem T="Guid?" Value="@Unlisted">@NameObjective(Unlisted)</MudSelectItem>
+            </MudSelect>
+        }
+        @if (!IsObjective || _objective == Unlisted)
+        {
+            <MudSelect T="int" Label="Points" @bind-Value="_points">
+                @foreach (var points in Choices)
+                {
+                    <MudSelectItem T="int" Value="@points">@points.ToString("+0;-0")</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField T="string" Label="Note (optional)" @bind-Value="_note" MaxLength="CompanionEvent.MaxTextLength"/>
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Confirm">Record</MudButton>
+        <MudButton Color="Color.Primary" Disabled="@(IsObjective && _objective == null)" OnClick="Confirm">Record</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code
 {
+    // Chosen for an objective that is not in the list, such as a secret one that an agenda made public
+    private static readonly Guid Unlisted = Guid.Empty;
+
     // The custodians token has a button of its own
     private static readonly PointSource[] Sources =
         Enum.GetValues<PointSource>().Where(x => x != PointSource.Custodians).ToArray();
 
     [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
 
-    [Parameter] public IReadOnlyList<CompanionPlayerState> Players { get; set; } = [];
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
 
     /// <summary>
     /// Who to have chosen to begin with
     /// </summary>
     [Parameter] public Guid Player { get; set; }
 
+    /// <summary>
+    /// What to have chosen to begin with
+    /// </summary>
+    [Parameter] public PointSource Source { get; set; } = PointSource.PublicObjective;
+
+    private List<SecretObjective> _secrets = [];
     private Guid _player;
-    private PointSource _source = PointSource.PublicObjective;
+    private PointSource _source;
+    private Guid? _objective;
     private int _points = 1;
     private string? _note;
+
+    private bool IsObjective => _source is PointSource.PublicObjective or PointSource.SecretObjective;
+
+    // Those that the player can still score
+    private IEnumerable<(Guid Identifier, string Name, int Points)> Objectives => _source == PointSource.PublicObjective
+        ? State.Objectives.Where(x => x.ScoredBy.All(y => y.Identifier != _player)).Select(x => (x.Identifier, x.Name, x.Points))
+        : _secrets.Where(x => !State.ScoredSecrets.Contains(x.Identifier)).Select(x => (x.Identifier, x.Name, 1));
 
     private int[] Choices => _source switch
     {
@@ -57,19 +93,54 @@
         _ => [1, 2, 3, -1, -2, -3]
     };
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _player = Player;
+        _source = Source;
+        await Snackbar.TryAsync(async () =>
+        {
+            var play = await PlayClient.GetAsync(PlayIdentifier);
+            _secrets = (await SecretObjectiveClient.GetAsync())
+                .Where(x => CompanionHelper.IsInGame(x.ExpansionIdentifier, play)).OrderBy(x => x.Name).ToList();
+        }, "Could not load the secret objectives");
+    }
+
+    private string? NameObjective(Guid? identifier)
+    {
+        if (identifier == null) return null;
+        if (identifier == Unlisted) return "Not listed";
+
+        var objective = Objectives.FirstOrDefault(x => x.Identifier == identifier);
+        return $"{objective.Name} ({objective.Points} VP)";
+    }
+
+    private void ChangePlayer(Guid player)
+    {
+        _player = player;
+        // They may have scored it already
+        if (_objective != Unlisted && Objectives.All(x => x.Identifier != _objective)) _objective = null;
     }
 
     private void ChangeSource(PointSource source)
     {
         _source = source;
+        _objective = null;
         if (!Choices.Contains(_points)) _points = 1;
+    }
+
+    private void ChangeObjective(Guid? objective)
+    {
+        _objective = objective;
     }
 
     private void Confirm()
     {
-        MudDialog.Close(DialogResult.Ok(new CompanionEvent(0, CompanionEventKind.Score, _player, _points, _note, _source)));
+        var scored = new CompanionEvent(0, CompanionEventKind.Score, _player, _points, _note, _source);
+        if (IsObjective && _objective != Unlisted)
+            scored = scored with
+            {
+                Value = Objectives.First(x => x.Identifier == _objective).Points, Text = null, ObjectiveIdentifier = _objective
+            };
+        MudDialog.Close(DialogResult.Ok(scored));
     }
 }

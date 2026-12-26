@@ -31,6 +31,7 @@ public static class CompanionHelper
             CompanionEventKind.Vote when happened.Text == null => $"{name} abstained",
             CompanionEventKind.Vote => $"{name} cast {happened.Value} vote{(happened.Value == 1 ? "" : "s")} for {happened.Text}",
             CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}",
+            CompanionEventKind.RevealObjective => $"Objective revealed: {happened.Text}",
             _ => happened.Kind.ToString()
         };
     }
@@ -45,6 +46,12 @@ public static class CompanionHelper
             PointSource.SupportForTheThrone => "Support for the Throne",
             _ => source.ToString()
         };
+    }
+
+    /// <param name="expansion">What something comes with, or null if that is the base game</param>
+    public static bool IsInGame(Guid? expansion, Play play)
+    {
+        return expansion == null || play.Expansions.Any(x => x.Identifier == expansion);
     }
 
     private static string DescribeScore(CompanionEvent happened, string? name)

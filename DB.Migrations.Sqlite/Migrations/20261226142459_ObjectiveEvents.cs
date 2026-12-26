@@ -1,0 +1,29 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
+{
+    /// <inheritdoc />
+    public partial class ObjectiveEvents : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<Guid>(
+                name: "ObjectiveIdentifier",
+                table: "CompanionEvent",
+                type: "TEXT",
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "ObjectiveIdentifier",
+                table: "CompanionEvent");
+        }
+    }
+}

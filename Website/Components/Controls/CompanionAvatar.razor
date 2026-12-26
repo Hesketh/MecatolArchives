@@ -1,0 +1,10 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<MudAvatar Class="@($"companion-avatar {(Player.Eliminated ? "draft-taken" : null)}")" Style="@ColourStyleHelper.GetBackgroundStyle(Player.Player.Colour?.Hex ?? "gray")"
+           role="img" title="@Player.Person.Name" aria-label="@Player.Person.Name">@Player.Person.Initials</MudAvatar>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionPlayerState Player { get; set; } = null!;
+}

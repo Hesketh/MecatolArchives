@@ -72,6 +72,7 @@ else
                 <MudText Typo="Typo.h4" Style="margin: 16px">Round @_state.Round, @CompanionHelper.Describe(_state.Phase)</MudText>
             </MudCardHeader>
             <MudCardContent>
+                <div class="mb-4"><CompanionBoard State="_state"/></div>
                 <CompanionPlayers State="_state" InProgress="@(_play.Status == PlayStatus.InProgress)"/>
                 <CompanionHistory Companion="_companion"/>
             </MudCardContent>

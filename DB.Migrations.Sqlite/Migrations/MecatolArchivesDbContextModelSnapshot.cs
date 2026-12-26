@@ -291,6 +291,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ObjectiveIdentifier")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("PersonIdentifier")
                         .HasColumnType("TEXT");
 

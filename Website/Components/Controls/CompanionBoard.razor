@@ -1,0 +1,73 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PublicObjectiveClient PublicObjectiveClient
+@inject ISnackbar Snackbar
+
+@* The point track, with the revealed objectives around it as they are on the table *@
+<div class="objective-board">
+    @Row(State.Objectives.Where(x => x.Points == 1), "objective-stage-1")
+    <div class="point-track" role="list" aria-label="Points">
+        @for (var i = 0; i <= LastPoint; i++)
+        {
+            var points = i;
+            <div @key="points" class="@($"point-space {(points == State.PointGoal ? "point-goal" : null)}")" role="listitem" aria-label="@($"{points} points")">
+                <span class="point-number">@points</span>
+                <div class="point-players">
+                    @foreach (var player in State.Players.Where(x => x.Points == points))
+                    {
+                        <CompanionAvatar @key="player.Identifier" Player="player"/>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    @Row(State.Objectives.Where(x => x.Points > 1), "objective-stage-2")
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+
+    // Only for what they say, as everything else is known from the game
+    private Dictionary<Guid, string?> _descriptions = [];
+
+    private long LastPoint => Math.Max(State.PointGoal, State.Players.Max(x => x.Points));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Again for any that have been added since, although one that was deleted is not asked for forever
+        var missing = State.Objectives.Where(x => !_descriptions.ContainsKey(x.Identifier)).ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var objective in missing) _descriptions[objective.Identifier] = null;
+        await Snackbar.TryAsync(async () =>
+        {
+            foreach (var objective in await PublicObjectiveClient.GetAsync())
+                _descriptions[objective.Identifier] = objective.Description;
+        }, "Could not load the objectives");
+    }
+
+    private RenderFragment Row(IEnumerable<CompanionObjective> objectives, string stage)
+    {
+        return @<div class="@($"objective-row {stage}")">
+            @foreach (var objective in objectives)
+            {
+                <div @key="objective.Identifier" class="objective">
+                    <div class="objective-card">
+                        <div class="objective-name">@objective.Name</div>
+                        <div class="objective-description">@_descriptions.GetValueOrDefault(objective.Identifier)</div>
+                        <div class="objective-points">@objective.Points</div>
+                        <div class="objective-unit">Victory point@(objective.Points == 1 ? null : "s")</div>
+                    </div>
+                    <div class="objective-scored" role="group" aria-label="@($"Scored {objective.Name}")">
+                        @foreach (var player in objective.ScoredBy)
+                        {
+                            <CompanionAvatar @key="player.Identifier" Player="player"/>
+                        }
+                    </div>
+                </div>
+            }
+        </div>;
+    }
+}

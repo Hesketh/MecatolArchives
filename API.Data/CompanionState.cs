@@ -15,6 +15,29 @@ public sealed record CompanionAgenda(string? Name, AgendaChoice Choice);
 public sealed record CompanionVote(CompanionPlayerState Player, int Votes, string? Outcome);
 
 /// <summary>
+/// A public objective that has been revealed
+/// </summary>
+public sealed class CompanionObjective(Guid identifier, string name, int points)
+{
+    private readonly List<CompanionPlayerState> _scoredBy = [];
+
+    public Guid Identifier { get; } = identifier;
+
+    /// <summary>As it was called when it was revealed</summary>
+    public string Name { get; } = name;
+
+    public int Points { get; } = points;
+
+    /// <summary>In the order that they scored it</summary>
+    public IReadOnlyList<CompanionPlayerState> ScoredBy => _scoredBy;
+
+    internal void Score(CompanionPlayerState player)
+    {
+        _scoredBy.Add(player);
+    }
+}
+
+/// <summary>
 /// Where one player is in the current round
 /// </summary>
 public sealed class CompanionPlayerState(CompanionPlayer player)
@@ -51,12 +74,13 @@ public sealed class CompanionState
 
     private readonly int[] _tradeGoods = new int[StrategyCard.All.Count() + 1];
 
-    private readonly uint _pointGoal;
     private readonly List<CompanionVote> _votes = [];
+    private readonly List<CompanionObjective> _objectives = [];
+    private readonly HashSet<Guid> _scoredSecrets = [];
 
     public CompanionState(IReadOnlyList<CompanionPlayer> players, uint pointGoal)
     {
-        _pointGoal = pointGoal;
+        PointGoal = pointGoal;
         Players = players.Select(x => new CompanionPlayerState(x)).ToList();
         Speaker = Players.MinBy(x => x.Player.SpeakerOrder)!;
         First = DefaultFirst;
@@ -67,6 +91,21 @@ public sealed class CompanionState
     /// Clockwise, in the order that they sit
     /// </summary>
     public IReadOnlyList<CompanionPlayerState> Players { get; }
+
+    /// <summary>
+    /// How many points win the game
+    /// </summary>
+    public uint PointGoal { get; }
+
+    /// <summary>
+    /// The public objectives that can be scored, in the order that they were revealed
+    /// </summary>
+    public IReadOnlyList<CompanionObjective> Objectives => _objectives;
+
+    /// <summary>
+    /// The secret objectives that somebody has scored, which nobody else can as there is only one of each
+    /// </summary>
+    public IReadOnlySet<Guid> ScoredSecrets => _scoredSecrets;
 
     public int Round { get; private set; } = 1;
     public CompanionPhase Phase { get; private set; } = CompanionPhase.Strategy;
@@ -196,6 +235,16 @@ public sealed class CompanionState
         if (!Enum.IsDefined(next.Kind)) return "There is no such event";
         if (next.Text?.Length > CompanionEvent.MaxTextLength) return "That is too long";
 
+        if (next.ObjectiveIdentifier != null && next is not ({ Kind: CompanionEventKind.RevealObjective } or
+                { Kind: CompanionEventKind.Score, Source: PointSource.PublicObjective or PointSource.SecretObjective }))
+            return "That is not for an objective";
+
+        if (next.Kind == CompanionEventKind.RevealObjective)
+        {
+            if (next.ObjectiveIdentifier == null || next.Text == null || next.Value < 1) return "There is no such objective";
+            return FindObjective(next.ObjectiveIdentifier) == null ? null : "That objective has already been revealed";
+        }
+
         if (next.Kind == CompanionEventKind.CompleteStep)
         {
             if (Phase != CompanionPhase.Status) return "It is not the status phase";
@@ -287,8 +336,13 @@ public sealed class CompanionState
 
     private string? FindScoreProblem(CompanionPlayerState player, CompanionEvent next)
     {
+        var objective = next.Source == PointSource.PublicObjective ? FindObjective(next.ObjectiveIdentifier) : null;
+        if (next is { Source: PointSource.PublicObjective, ObjectiveIdentifier: not null } && objective == null)
+            return "That objective has not been revealed";
+
         var allowed = next.Source switch
         {
+            PointSource.PublicObjective when objective != null => next.Value == objective.Points,
             PointSource.PublicObjective => next.Value is 1 or 2,
             PointSource.SecretObjective or PointSource.Custodians or PointSource.Imperial => next.Value == 1,
             PointSource.SupportForTheThrone => next.Value is 1 or -1,
@@ -297,6 +351,11 @@ public sealed class CompanionState
         };
         if (!allowed) return "That is not worth that many points";
         if (player.Points + next.Value < 0) return $"{player.Person.Name} does not have that many points to lose";
+
+        if (next.ObjectiveIdentifier != null && next.Text == null) return "There is no such objective";
+        if (objective?.ScoredBy.Contains(player) == true) return $"{player.Person.Name} has already scored that objective";
+        if (next is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret } && _scoredSecrets.Contains(secret))
+            return "That secret objective has already been scored";
 
         if (next.Source == PointSource.Custodians)
         {
@@ -309,6 +368,12 @@ public sealed class CompanionState
         return (next.Source == PointSource.PublicObjective ? player.ScoredPublic : player.ScoredSecret)
             ? "Only one public and one secret objective can be scored in the status phase"
             : null;
+    }
+
+    /// <returns>A public objective that has been revealed, or null if it has not been</returns>
+    public CompanionObjective? FindObjective(Guid? identifier)
+    {
+        return _objectives.FirstOrDefault(x => x.Identifier == identifier);
     }
 
     private string? FindTurnProblem(CompanionPlayerState player)
@@ -399,6 +464,10 @@ public sealed class CompanionState
                 if (AgendaNumber == 1) StartAgenda(2);
                 else StartRound();
                 break;
+
+            case CompanionEventKind.RevealObjective:
+                _objectives.Add(new CompanionObjective(happened.ObjectiveIdentifier!.Value, happened.Text!, happened.Value));
+                break;
         }
     }
 
@@ -406,12 +475,14 @@ public sealed class CompanionState
     {
         player.Points += happened.Value;
         if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
+        if (happened is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret }) _scoredSecrets.Add(secret);
+        if (happened.Source == PointSource.PublicObjective) FindObjective(happened.ObjectiveIdentifier)?.Score(player);
         if (IsScoring && happened.Source == PointSource.PublicObjective) player.ScoredPublic = true;
         if (IsScoring && happened.Source == PointSource.SecretObjective) player.ScoredSecret = true;
 
         // Somebody else may still be there when whoever was first loses points
-        if (ReachedGoal?.Points < _pointGoal) ReachedGoal = null;
-        ReachedGoal ??= player.Points >= _pointGoal ? player : InitiativeOrder.FirstOrDefault(x => x.Points >= _pointGoal);
+        if (ReachedGoal?.Points < PointGoal) ReachedGoal = null;
+        ReachedGoal ??= player.Points >= PointGoal ? player : InitiativeOrder.FirstOrDefault(x => x.Points >= PointGoal);
     }
 
     private void Eliminate(CompanionPlayerState player)
@@ -424,7 +495,7 @@ public sealed class CompanionState
         player.UsedCards.Clear();
         if (player == Speaker) Speaker = ClockwiseFrom(player).First(x => !x.Eliminated);
         if (player == First) First = null;
-        if (player == ReachedGoal) ReachedGoal = InitiativeOrder.FirstOrDefault(x => x.Points >= _pointGoal);
+        if (player == ReachedGoal) ReachedGoal = InitiativeOrder.FirstOrDefault(x => x.Points >= PointGoal);
 
         if (Phase == CompanionPhase.Strategy)
             UpdatePicking();

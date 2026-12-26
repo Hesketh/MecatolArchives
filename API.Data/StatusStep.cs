@@ -8,6 +8,8 @@ public static class StatusStep
     /// <summary>Done by one player at a time, unlike the others</summary>
     public const int ScoreObjectives = 1;
 
+    public const int RevealObjective = 2;
+
     private static readonly string[] Names =
     [
         "Score objectives", "Reveal a public objective", "Draw action cards", "Remove command tokens from the board",

@@ -67,7 +67,7 @@ else
                     <CompanionActions State="_state" CanChange="CanChange" Act="Act"/>
                     break;
                 case CompanionPhase.Status:
-                    <CompanionStatus State="_state" CanChange="CanChange" Act="Act"/>
+                    <CompanionStatus State="_state" CanChange="CanChange" Act="Act" Score="Score" Reveal="Reveal"/>
                     break;
                 case CompanionPhase.Agenda:
                     <CompanionVoting State="_state" CanChange="CanChange" Act="Act"/>
@@ -77,11 +77,19 @@ else
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-4">
+        <CompanionBoard State="_state"/>
+        @if (IsPlaying)
+        {
+            <MudButton Class="mt-3" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Visibility" Disabled="_busy" OnClick="Reveal">Reveal objective</MudButton>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4">
         <CompanionPlayers State="_state" InProgress="@(_companion.Status == PlayStatus.InProgress)"/>
         @if (IsPlaying)
         {
             <div class="d-flex flex-wrap gap-2 mt-3">
-                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Stars" Disabled="_busy" OnClick="Score">Points</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Stars" Disabled="_busy" OnClick="@(() => Score(PointSource.PublicObjective))">Points</MudButton>
                 <MudMenu Label="Speaker" StartIcon="@Icons.Material.Filled.Gavel" Disabled="@(_busy || !_state.CanChangeSpeaker)">
                     @foreach (var player in _state.Players.Where(x => !x.Eliminated && x != _state.Speaker))
                     {
@@ -294,12 +302,26 @@ else
         await Change(() => CompanionClient.UndoAsync(Link, last), "Could not undo that");
     }
 
-    private async Task Score()
+    private async Task Reveal()
+    {
+        var parameters = new DialogParameters<RevealObjectiveDialog>
+        {
+            { x => x.State, _state! },
+            { x => x.PlayIdentifier, _companion!.PlayIdentifier }
+        };
+        var dialog = await DialogService.ShowAsync<RevealObjectiveDialog>("Reveal objective", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        if ((await dialog.Result).Data is CompanionEvent revealed) await Act(revealed);
+    }
+
+    /// <param name="source">What to have chosen to begin with</param>
+    private async Task Score(PointSource source)
     {
         var players = _state!.Players.Where(x => !x.Eliminated).ToList();
         var parameters = new DialogParameters<ScoreDialog>
         {
-            { x => x.Players, players },
+            { x => x.State, _state },
+            { x => x.PlayIdentifier, _companion!.PlayIdentifier },
+            { x => x.Source, source },
             { x => x.Player, (_state.Current ?? players.FirstOrDefault(x => x.Identifier == _me) ?? players[0]).Identifier }
         };
         var dialog = await DialogService.ShowAsync<ScoreDialog>("Points", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });

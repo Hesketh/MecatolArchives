@@ -26,4 +26,10 @@ public class CompanionEvent
     public int? Source { get; set; }
 
     public string? Text { get; set; }
+
+    /// <summary>
+    /// The public or secret objective that it is about
+    /// </summary>
+    /// <remarks>Not a foreign key, as what happened is kept when an objective is deleted</remarks>
+    public Guid? ObjectiveIdentifier { get; set; }
 }

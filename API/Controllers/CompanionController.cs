@@ -52,7 +52,9 @@ public sealed class CompanionController : ControllerBase
         if (entity == null) return NotFound();
 
         next = next with { Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim() };
-        if (entity.ToTransfer().FindProblem(next) is { } problem) return Conflict(problem);
+        var companion = entity.ToTransfer();
+        if (next.ObjectiveIdentifier != null) next = await DescribeObjectiveAsync(companion, next);
+        if (companion.FindProblem(next) is { } problem) return Conflict(problem);
 
         entity.Events.Add(new DBM.CompanionEvent
         {
@@ -62,7 +64,8 @@ public sealed class CompanionController : ControllerBase
             PersonIdentifier = next.PersonIdentifier,
             Value = next.Value,
             Source = (int?)next.Source,
-            Text = next.Text
+            Text = next.Text,
+            ObjectiveIdentifier = next.ObjectiveIdentifier
         });
         entity.ApplyToPlay();
 
@@ -131,6 +134,33 @@ public sealed class CompanionController : ControllerBase
 
         companion.ShownOnDraft = shown;
         return await TrySaveAsync(companion) ? Ok() : Conflict(MovedOn);
+    }
+
+    /// <summary>
+    /// Fills in what is known about the objective of an event, rather than trusting what was sent
+    /// </summary>
+    /// <returns>The event without its objective's name if there is no such objective</returns>
+    private async Task<CompanionEvent> DescribeObjectiveAsync(Data.Companion companion, CompanionEvent next)
+    {
+        var identifier = next.ObjectiveIdentifier;
+        string? name;
+        switch (next)
+        {
+            case { Kind: CompanionEventKind.RevealObjective }:
+                var objective = await _db.PublicObjectives.FirstOrDefaultAsync(x => x.Identifier == identifier);
+                next = next with { Value = objective?.Points ?? 0 };
+                name = objective?.Name;
+                break;
+            case { Kind: CompanionEventKind.Score, Source: PointSource.SecretObjective }:
+                name = await _db.SecretObjectives.Where(x => x.Identifier == identifier).Select(x => x.Name).FirstOrDefaultAsync();
+                break;
+            default:
+                // Those that have been revealed can be scored even if they have been deleted since
+                name = companion.Replay().FindObjective(identifier)?.Name;
+                break;
+        }
+
+        return next with { Text = name?.Length > CompanionEvent.MaxTextLength ? name[..CompanionEvent.MaxTextLength] : name };
     }
 
     /// <returns>False if somebody else changed the game at the same time, in which case nothing is saved</returns>

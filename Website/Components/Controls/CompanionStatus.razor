@@ -4,12 +4,15 @@
 @if (CanChange && State is { IsScoring: true, Current: { } current })
 {
     <div class="companion-buttons mb-4">
-        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredPublic"
-                   OnClick="@(() => Score(PointSource.PublicObjective, 1))">Stage I public objective (1 VP)</MudButton>
-        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredPublic"
-                   OnClick="@(() => Score(PointSource.PublicObjective, 2))">Stage II public objective (2 VP)</MudButton>
+        @foreach (var objective in State.Objectives.Where(x => !x.ScoredBy.Contains(current)).OrderBy(x => x.Points))
+        {
+            <MudButton @key="objective.Identifier" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredPublic"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, objective.Points, Source: PointSource.PublicObjective, ObjectiveIdentifier: objective.Identifier)))">@objective.Name (@objective.Points VP)</MudButton>
+        }
+        <MudButton FullWidth="true" Disabled="current.ScoredPublic"
+                   OnClick="@(() => Score(PointSource.PublicObjective))">Another public objective</MudButton>
         <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredSecret"
-                   OnClick="@(() => Score(PointSource.SecretObjective, 1))">Secret objective (1 VP)</MudButton>
+                   OnClick="@(() => Score(PointSource.SecretObjective))">Secret objective (1 VP)</MudButton>
         <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
                    OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndScoring, current.Identifier)))">@current.Person.Name is done scoring</MudButton>
     </div>
@@ -23,6 +26,10 @@
         <MudSpacer/>
         @if (CanChange && step == State.Step && !State.IsScoring)
         {
+            @if (step == StatusStep.RevealObjective)
+            {
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" OnClick="Reveal">Reveal</MudButton>
+            }
             <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Name(step)}")"
                        OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: step)))">Done</MudButton>
         }
@@ -35,8 +42,13 @@
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
 
-    private Task Score(PointSource source, int points)
-    {
-        return Act(new CompanionEvent(0, CompanionEventKind.Score, State.Current!.Identifier, points, Source: source));
-    }
+    /// <summary>
+    /// Asks which objective the current player scored
+    /// </summary>
+    [Parameter, EditorRequired] public Func<PointSource, Task> Score { get; set; } = null!;
+
+    /// <summary>
+    /// Asks which public objective was revealed
+    /// </summary>
+    [Parameter, EditorRequired] public Func<Task> Reveal { get; set; } = null!;
 }

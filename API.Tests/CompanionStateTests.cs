@@ -39,16 +39,40 @@ public sealed class CompanionStateTests
 
         public string? Try(CompanionEventKind kind, char? player = null, int value = 0, string? text = null, PointSource? source = null)
         {
-            var next = new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value, text, source);
-            var problem = _companion.FindProblem(next);
-            if (problem == null) _events.Add(next);
-            return problem;
+            return Add(new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value, text, source));
         }
 
         public Game Do(CompanionEventKind kind, char? player = null, int value = 0, string? text = null, PointSource? source = null)
         {
             Assert.Null(Try(kind, player, value, text, source));
             return this;
+        }
+
+        public string? TryReveal(string objective, int points = 1)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.RevealObjective, null, points, objective,
+                ObjectiveIdentifier: ObjectiveId(objective)));
+        }
+
+        public Game Reveal(string objective, int points = 1)
+        {
+            Assert.Null(TryReveal(objective, points));
+            return this;
+        }
+
+        public string? TryObjective(char player, string objective, int points = 1, PointSource source = PointSource.PublicObjective)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.Score, Id(player), points, objective, source,
+                ObjectiveId(objective)));
+        }
+
+        public static Guid ObjectiveId(string objective) => new(objective[0], 1, 0, new byte[8]);
+
+        private string? Add(CompanionEvent next)
+        {
+            var problem = _companion.FindProblem(next);
+            if (problem == null) _events.Add(next);
+            return problem;
         }
 
         public Game Undo()
@@ -333,6 +357,48 @@ public sealed class CompanionStateTests
         Assert.True(game.State.CustodiansTaken);
         Assert.Equal("The custodians token has already been taken", game.TryScore('A', PointSource.Custodians));
         Assert.Equal("It is not the action phase", new Game("ABC").TryScore('A', PointSource.Custodians));
+    }
+
+    [Fact]
+    public void Revealed_objectives_are_scored_once_by_each_player()
+    {
+        var game = new Game("ABC").Reveal("Expand Borders").Reveal("Hold Vast Reserves", 2);
+        Assert.Equal([("Expand Borders", 1), ("Hold Vast Reserves", 2)], game.State.Objectives.Select(x => (x.Name, x.Points)));
+        Assert.Equal("That objective has already been revealed", game.TryReveal("Expand Borders"));
+        Assert.Equal("There is no such objective", game.Try(CompanionEventKind.RevealObjective, value: 1, text: "Unknown"));
+        Assert.Equal("That objective has not been revealed", game.TryObjective('A', "Diversify Research"));
+        Assert.Equal("That is not worth that many points", game.TryObjective('A', "Hold Vast Reserves"));
+        Assert.Equal("That is not for an objective", game.TryObjective('A', "Expand Borders", source: PointSource.Imperial));
+
+        Assert.Null(game.TryObjective('B', "Hold Vast Reserves", 2));
+        Assert.Null(game.TryObjective('A', "Hold Vast Reserves", 2));
+        Assert.Equal("B has already scored that objective", game.TryObjective('B', "Hold Vast Reserves", 2));
+        Assert.Equal(["", "BA"], game.State.Objectives.Select(x => Names(x.ScoredBy)));
+        Assert.Equal(2, game.State.Find(Game.Id('A')).Points);
+
+        game.Undo();
+        Assert.Equal((0, "B"), (game.State.Find(Game.Id('A')).Points, Names(game.State.Objectives[1].ScoredBy)));
+    }
+
+    [Fact]
+    public void Only_one_revealed_objective_is_scored_in_each_status_phase()
+    {
+        var game = new Game("ABC").Reveal("Expand Borders").Reveal("Diversify Research").Pick(1, 2, 3, 4, 5, 6).FinishActions();
+        Assert.Null(game.TryObjective('A', "Expand Borders"));
+        Assert.Equal("Only one public and one secret objective can be scored in the status phase",
+            game.TryObjective('A', "Diversify Research"));
+        Assert.Equal("It is the turn of A", game.TryObjective('B', "Expand Borders"));
+    }
+
+    [Fact]
+    public void Secret_objectives_are_only_scored_by_one_player()
+    {
+        var game = new Game("ABC");
+        Assert.Null(game.TryObjective('A', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        Assert.Equal([Game.ObjectiveId("Become the Gatekeeper")], game.State.ScoredSecrets);
+        Assert.Equal("That secret objective has already been scored",
+            game.TryObjective('B', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        Assert.Null(game.TryObjective('B', "Mine Rare Minerals", source: PointSource.SecretObjective));
     }
 
     /// <summary>
