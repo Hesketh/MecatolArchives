@@ -21,7 +21,7 @@ Factions and tiles can each be part of any number of expansions, set by admins u
 
 Galactic events each belong to one or more expansions, can have a description, and are set by admins under Data > Galactic Events. When adding a game, the events of any of the chosen expansions can be recorded as having been in play.
 
-Public objectives have a name, a description and the points that they are worth, and are set by admins under Data > Public Objectives. Each can belong to an expansion, and those that do not are from the base game.
+Public objectives have a name, a description and the points that they are worth, and are set by admins under Data > Public Objectives. Each can belong to an expansion, and those that do not are from the base game. Secret objectives are set in the same way under Data > Secret Objectives, but have no points, as they are always worth 1.
 
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 

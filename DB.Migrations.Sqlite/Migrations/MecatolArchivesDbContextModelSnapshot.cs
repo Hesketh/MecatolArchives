@@ -962,6 +962,30 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("PublicObjectives");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.SecretObjective", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ExpansionIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("ExpansionIdentifier");
+
+                    b.ToTable("SecretObjectives");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Tile", b =>
                 {
                     b.Property<string>("Number")
@@ -1426,6 +1450,16 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Navigation("Expansion");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.SecretObjective", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", "Expansion")
+                        .WithMany("SecretObjectives")
+                        .HasForeignKey("ExpansionIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Expansion");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.TilePlanet", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Tile", null)
@@ -1487,6 +1521,8 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Expansion", b =>
                 {
                     b.Navigation("PublicObjectives");
+
+                    b.Navigation("SecretObjectives");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>

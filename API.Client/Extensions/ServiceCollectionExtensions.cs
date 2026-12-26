@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHttpClient<PlayClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PlayImageClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PublicObjectiveClient>(client => { client.BaseAddress = apiAddress; });
+        serviceCollection.AddHttpClient<SecretObjectiveClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<TileClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<StatisticClient>(client => { client.BaseAddress = apiAddress; });
 

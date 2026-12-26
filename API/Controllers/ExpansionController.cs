@@ -59,6 +59,9 @@ public sealed class ExpansionController : ControllerBase
         if (await _db.PublicObjectives.AnyAsync(x => x.ExpansionIdentifier == identifier))
             return Conflict("It has public objectives");
 
+        if (await _db.SecretObjectives.AnyAsync(x => x.ExpansionIdentifier == identifier))
+            return Conflict("It has secret objectives");
+
         return await _crud.DeleteAsync(identifier,
             play => play.Expansions.Any(x => x.Identifier == identifier),
             draft => draft.Expansions.Any(x => x.Identifier == identifier));

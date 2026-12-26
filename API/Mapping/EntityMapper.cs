@@ -138,6 +138,30 @@ public static class EntityMapper
     }
     #endregion
 
+    #region SecretObjective
+    public static DTM.SecretObjective ToTransfer(this DBM.SecretObjective entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name,
+        Description = entity.Description,
+        ExpansionIdentifier = entity.ExpansionIdentifier
+    };
+
+    public static DBM.SecretObjective ToEntity(this DTPost.SecretObjective model) => new()
+    {
+        Name = model.Name,
+        Description = model.Description,
+        ExpansionIdentifier = model.ExpansionIdentifier
+    };
+
+    public static void ApplyTo(this DTM.SecretObjective model, DBM.SecretObjective entity)
+    {
+        entity.Name = model.Name;
+        entity.Description = model.Description;
+        entity.ExpansionIdentifier = model.ExpansionIdentifier;
+    }
+    #endregion
+
     #region Map
     public static DTM.Map ToTransfer(this DBM.Map entity) => new()
     {

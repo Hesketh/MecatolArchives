@@ -1,0 +1,17 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Hesketh.MecatolArchives.API.Data.Post;
+
+public sealed class SecretObjective
+{
+    [Required]
+    public string Name { get; set; } = null!;
+
+    [StringLength(2000, ErrorMessage = "The description must be no longer than 2000 characters")]
+    public string? Description { get; set; }
+
+    /// <summary>
+    /// The expansion that the objective comes with. Objectives from the base game have none.
+    /// </summary>
+    public Guid? ExpansionIdentifier { get; set; }
+}

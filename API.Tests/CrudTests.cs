@@ -80,6 +80,7 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
     [InlineData("house-rules")]
     [InlineData("galactic-events")]
     [InlineData("public-objectives")]
+    [InlineData("secret-objectives")]
     [InlineData("draft-plans")]
     [InlineData("factions")]
     [InlineData("people")]

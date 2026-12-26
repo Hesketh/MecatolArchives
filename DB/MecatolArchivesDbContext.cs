@@ -26,6 +26,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<PlayImage> PlayImages { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
     public DbSet<PublicObjective> PublicObjectives { get; set; } = null!;
+    public DbSet<SecretObjective> SecretObjectives { get; set; } = null!;
     public DbSet<Tile> Tiles { get; set; } = null!;
     public DbSet<Variant> Variants { get; set; } = null!;
 
@@ -74,6 +75,14 @@ public sealed class MecatolArchivesDbContext : DbContext
         {
             objective.Property(x => x.Description).HasMaxLength(2000);
             objective.HasOne(x => x.Expansion).WithMany(x => x.PublicObjectives)
+                .HasForeignKey(x => x.ExpansionIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SecretObjective>(objective =>
+        {
+            objective.Property(x => x.Description).HasMaxLength(2000);
+            objective.HasOne(x => x.Expansion).WithMany(x => x.SecretObjectives)
                 .HasForeignKey(x => x.ExpansionIdentifier)
                 .OnDelete(DeleteBehavior.Restrict);
         });
