@@ -46,7 +46,7 @@
             {
                 var play = await PlayClient.GetAsync(PlayIdentifier);
                 _objectives = (await PublicObjectiveClient.GetAsync())
-                    .Where(x => CompanionHelper.IsInGame(x.ExpansionIdentifier, play) && State.FindObjective(x.Identifier) == null)
+                    .Where(x => CompanionHelper.CanReveal(x, play, State))
                     .OrderBy(x => x.Points).ThenBy(x => x.Name).ToList();
             }, "Could not load the objectives"))
             MudDialog.Cancel();

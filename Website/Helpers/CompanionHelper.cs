@@ -54,6 +54,12 @@ public static class CompanionHelper
         return expansion == null || play.Expansions.Any(x => x.Identifier == expansion);
     }
 
+    /// <returns>Whether a public objective is one of those of the game and has not been revealed yet</returns>
+    public static bool CanReveal(PublicObjective objective, Play play, CompanionState state)
+    {
+        return IsInGame(objective.ExpansionIdentifier, play) && state.FindObjective(objective.Identifier) == null;
+    }
+
     private static string DescribeScore(CompanionEvent happened, string? name)
     {
         var points = Math.Abs(happened.Value);

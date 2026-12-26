@@ -8,6 +8,8 @@
 @using Hesketh.MecatolArchives.Website.Services
 @implements IDisposable
 @inject CompanionClient CompanionClient
+@inject PlayClient PlayClient
+@inject PublicObjectiveClient PublicObjectiveClient
 @inject IPreferenceStore Preferences
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
@@ -80,7 +82,11 @@ else
         <CompanionBoard State="_state"/>
         @if (IsPlaying)
         {
-            <MudButton Class="mt-3" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Visibility" Disabled="_busy" OnClick="Reveal">Reveal objective</MudButton>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Visibility" Disabled="_busy" OnClick="Reveal">Reveal objective</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" Disabled="_busy" OnClick="@(() => RevealRandom(1))">Reveal random 1 point objective</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" Disabled="_busy" OnClick="@(() => RevealRandom(2))">Reveal random 2 point objective</MudButton>
+            </div>
         }
     </MudPaper>
 
@@ -311,6 +317,33 @@ else
         };
         var dialog = await DialogService.ShowAsync<RevealObjectiveDialog>("Reveal objective", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
         if ((await dialog.Result).Data is CompanionEvent revealed) await Act(revealed);
+    }
+
+    /// <summary>
+    /// Reveals any one of the objectives of the game that are worth a number of points and have not been revealed yet
+    /// </summary>
+    private async Task RevealRandom(int points)
+    {
+        // A second click can arrive before the buttons are disabled
+        if (_busy || _companion == null) return;
+
+        await Change(async () =>
+        {
+            // Both from before anything is waited for, so that it is refused if somebody else records something meanwhile
+            var state = _state!;
+            var number = _companion.Events.Count + 1;
+            var play = await PlayClient.GetAsync(_companion.PlayIdentifier);
+            var objectives = (await PublicObjectiveClient.GetAsync())
+                .Where(x => x.Points == points && CompanionHelper.CanReveal(x, play, state)).ToArray();
+            if (objectives.Length == 0)
+            {
+                Snackbar.Add($"There are no more {points} point objectives for this game", Severity.Warning);
+                return;
+            }
+
+            var chosen = objectives[Random.Shared.Next(objectives.Length)];
+            Show(await CompanionClient.AddAsync(Link, new CompanionEvent(number, CompanionEventKind.RevealObjective, ObjectiveIdentifier: chosen.Identifier)));
+        }, "Could not reveal an objective");
     }
 
     /// <param name="source">What to have chosen to begin with</param>
