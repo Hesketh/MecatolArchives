@@ -1,0 +1,75 @@
+@using System.Globalization
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<MudText Typo="Typo.body2" Class="mb-2">
+    Choose two sides to join them, or to separate them again. Enter them as they are when the tile is not turned.
+</MudText>
+<div class="hyperlane-editor">
+    <img src="@TileImageHelper.GetTileImage(Number)" alt="Tile @Number"/>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        @foreach (var (from, to) in Connections)
+        {
+            var (start, end) = (Position(from), Position(to));
+            <path @key="(from, to)" d="@Invariant($"M {start.X} {start.Y} Q 50 50 {end.X} {end.Y}")" vector-effect="non-scaling-stroke"/>
+        }
+    </svg>
+    @for (var i = 0; i < Hyperlanes.Sides; i++)
+    {
+        var side = i;
+        var (x, y) = Position(side);
+        <button type="button" @key="side" class="@(_picked == side ? "hyperlane-picked" : null)" style="@Invariant($"left: {x}%; top: {y}%")"
+                aria-label="@TileDetailsHelper.SideName(side)" aria-pressed="@(_picked == side ? "true" : "false")" title="@TileDetailsHelper.SideName(side)"
+                @onclick="@(() => Pick(side))"></button>
+    }
+</div>
+<div class="d-flex flex-wrap justify-center mt-2">
+    @foreach (var connection in Connections)
+    {
+        <MudChip @key="connection" Size="Size.Small" OnClose="@(() => Toggle(connection))">
+            @TileDetailsHelper.SideName(connection.From) – @TileDetailsHelper.SideName(connection.To).ToLowerInvariant()
+        </MudChip>
+    }
+</div>
+
+@code
+{
+    [Parameter] public string Number { get; set; } = null!;
+    [Parameter] public IReadOnlyList<HyperlaneConnection> Connections { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<HyperlaneConnection>> ConnectionsChanged { get; set; }
+
+    private int? _picked;
+
+    private async Task Pick(int side)
+    {
+        if (_picked is not { } first)
+        {
+            _picked = side;
+            return;
+        }
+
+        _picked = null;
+        if (first != side)
+            await Toggle(new HyperlaneConnection(first, side));
+    }
+
+    private Task Toggle(HyperlaneConnection connection)
+    {
+        // The same way around as those already there
+        connection = Hyperlanes.Tidy([connection])[0];
+        return ConnectionsChanged.InvokeAsync(Connections.Contains(connection)
+            ? Connections.Where(x => x != connection).ToList()
+            : Hyperlanes.Tidy(Connections.Append(connection)));
+    }
+
+    /// <returns>The middle of a side, as percentages of the size of the image</returns>
+    private static (double X, double Y) Position(int side)
+    {
+        return side switch { 0 => (50, 0), 1 => (87.5, 25), 2 => (87.5, 75), 3 => (50, 100), 4 => (12.5, 75), _ => (12.5, 25) };
+    }
+
+    private static string Invariant(FormattableString text)
+    {
+        return text.ToString(CultureInfo.InvariantCulture);
+    }
+}

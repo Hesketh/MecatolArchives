@@ -139,36 +139,9 @@ public sealed class SliceGeneratorTests
     /// <returns>The tiles that are adjacent to another, including along hyperlanes</returns>
     private static HashSet<string> Joined(IReadOnlyList<MapTile> map, string number)
     {
-        // Clockwise from the top, with the sides that each hyperlane joins before it is turned
-        (int Q, int R)[] edges = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
-        var lanes = new Dictionary<string, (int, int)[]>
-        {
-            ["83A"] = [(1, 4)], ["85A"] = [(1, 5)], ["87A"] = [(0, 2), (2, 4), (2, 5)],
-            ["83B"] = [(0, 3), (0, 2), (3, 5)], ["84B"] = [(0, 3), (0, 4), (1, 3)], ["89B"] = [(0, 3), (0, 4)]
-        };
-
         var tiles = map.ToDictionary(x => (x.Q, x.R));
-        var found = new HashSet<string>();
-        for (var edge = 0; edge < edges.Length; edge++)
-            Follow(map.Single(x => x.Number == number), edge);
-        return found;
-
-        void Follow(MapTile from, int edge)
-        {
-            if (!tiles.TryGetValue((from.Q + edges[edge].Q, from.R + edges[edge].R), out var next)) return;
-            if (!lanes.TryGetValue(next.Number!, out var joins))
-            {
-                found.Add(next.Number!);
-                return;
-            }
-
-            var entry = (edge + 3) % 6;
-            foreach (var (a, b) in joins)
-            {
-                var (start, end) = ((a + next.Rotation) % 6, (b + next.Rotation) % 6);
-                if (start == entry) Follow(next, end);
-                else if (end == entry) Follow(next, start);
-            }
-        }
+        var from = map.Single(x => x.Number == number);
+        return Hyperlanes.Adjacent((from.Q, from.R), x => tiles.GetValueOrDefault(x), new Dictionary<string, TileDetails>())
+            .Select(x => tiles[x].Number!).ToHashSet();
     }
 }

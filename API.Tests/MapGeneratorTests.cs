@@ -5,6 +5,9 @@ namespace Hesketh.MecatolArchives.API.Tests;
 
 public sealed class MapGeneratorTests
 {
+    // What the hyperlanes of the game join is known without recording it
+    private static readonly Dictionary<string, TileDetails> NoTiles = [];
+
     /// <summary>
     /// Made up tiles in roughly the mix of the base game and Prophecy of Kings
     /// </summary>
@@ -27,7 +30,7 @@ public sealed class MapGeneratorTests
     private static IEnumerable<(string, string)> Adjacent(MapLayout layout, Dictionary<int, string> map)
     {
         return layout.Slots.Where(x => map.ContainsKey(x.Index))
-            .SelectMany(x => layout.Neighbours(x)
+            .SelectMany(x => layout.Neighbours(x, NoTiles)
                 .Where(y => map.ContainsKey(y.Index))
                 .Select(y => (map[x.Index], map[y.Index])));
     }
@@ -71,7 +74,7 @@ public sealed class MapGeneratorTests
     {
         var layout = MapLayout.For(6);
         var tiles = CreateTiles();
-        var balance = new MapBalance(layout);
+        var balance = new MapBalance(layout, tiles);
         double Imbalance(IReadOnlyDictionary<int, string> map) =>
             balance.Imbalance(map.ToDictionary(x => x.Key, x => SliceValue.Of(tiles[x.Value])));
 
@@ -152,11 +155,11 @@ public sealed class MapGeneratorTests
     {
         var layout = MapLayout.For(7);
         foreach (var slot in layout.Slots.Where(x => x.Kind is MapSlotKind.Open or MapSlotKind.Home))
-        foreach (var neighbour in layout.Neighbours(slot))
-            Assert.Contains(slot, layout.Neighbours(neighbour));
+        foreach (var neighbour in layout.Neighbours(slot, NoTiles))
+            Assert.Contains(slot, layout.Neighbours(neighbour, NoTiles));
 
         // Position 37 and 14 are two columns apart, with the hyperlane at 13 between them
-        Assert.Contains(layout.Slots, x => layout.Neighbours(x)
+        Assert.Contains(layout.Slots, x => layout.Neighbours(x, NoTiles)
             .Any(y => Math.Max(Math.Abs(x.Q - y.Q), Math.Abs(x.R - y.R)) > 1));
     }
 }

@@ -101,6 +101,25 @@ public sealed class TileTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task What_a_hyperlane_joins_can_be_changed()
+    {
+        // Those of the game are filled in, and others are not
+        await Tiles.UpdateImageAsync("87A", Png(364, 315));
+        await Tiles.UpdateImageAsync("500", Png(364, 315));
+        var details = await Tiles.GetDetailsAsync();
+        Assert.Equal([new(0, 2), new(2, 4), new(2, 5)], details["87A"].Hyperlanes);
+        Assert.DoesNotContain("500", details);
+
+        foreach (var number in new[] { "87A", "500" })
+            await Tiles.UpdateDetailsAsync(number, new TileDetails { Hyperlanes = [new(5, 1), new(0, 3), new(1, 5)] });
+        await Tiles.UpdateImageAsync("87A", Png(364, 315));
+
+        details = await Tiles.GetDetailsAsync();
+        Assert.Equal([new(0, 3), new(1, 5)], details["87A"].Hyperlanes);
+        Assert.Equal([new(0, 3), new(1, 5)], details["500"].Hyperlanes);
+    }
+
+    [Fact]
     public async Task Unsuitable_tile_details_are_refused()
     {
         await Tiles.UpdateImageAsync("72", Png(364, 315));
@@ -109,6 +128,11 @@ public sealed class TileTests(SqliteApiFactory factory) : ApiTest(factory)
             () => Tiles.UpdateDetailsAsync("72", new TileDetails { Planets = [new Planet()] }));
         await AssertFails(HttpStatusCode.BadRequest, "Resources and influence must be from 0 to 20",
             () => Tiles.UpdateDetailsAsync("72", new TileDetails { Planets = [new Planet { Name = "A", Influence = -1 }] }));
+        foreach (var (from, to) in new[] { (0, 6), (-1, 2), (3, 3) })
+            await AssertFails(HttpStatusCode.BadRequest, "A hyperlane joins two different sides, numbered from 0 to 5",
+                () => Tiles.UpdateDetailsAsync("72", new TileDetails { Hyperlanes = [new(from, to)] }));
+        await AssertFails(HttpStatusCode.BadRequest, "A hyperlane is not a system, so nothing else can be on it",
+            () => Tiles.UpdateDetailsAsync("72", new TileDetails { Hyperlanes = [new(0, 3)], Anomalies = Anomalies.Nebula }));
         await AssertFails(HttpStatusCode.NotFound, null, () => Tiles.UpdateDetailsAsync("999", new TileDetails()));
         await AssertFails(HttpStatusCode.Forbidden, null, () => CreateClients(ApiFactory.CreateToken())
             .GetRequiredService<TileClient>().UpdateDetailsAsync("72", new TileDetails()));

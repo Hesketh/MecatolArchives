@@ -84,6 +84,14 @@ public sealed class TileController : ControllerBase
                                      || x.Influence is < 0 or > TileDetails.MaxPlanetValue))
             return BadRequest($"Resources and influence must be from 0 to {TileDetails.MaxPlanetValue}");
 
+        if (details.Hyperlanes.Any(x => x.From is < 0 or >= Hyperlanes.Sides || x.To is < 0 or >= Hyperlanes.Sides
+                                        || x.From == x.To))
+            return BadRequest("A hyperlane joins two different sides, numbered from 0 to 5");
+        if (details.Hyperlanes.Count > 0 && (details.HomeSystem || details.Planets.Count > 0
+                                             || details.Anomalies != Anomalies.None
+                                             || details.Wormholes != Wormholes.None))
+            return BadRequest("A hyperlane is not a system, so nothing else can be on it");
+
         var normalised = TileNumber.Normalise(number);
         var tile = await _db.Tiles.Include(x => x.Planets).FirstOrDefaultAsync(x => x.Number == normalised);
         if (tile == null) return NotFound();
@@ -92,6 +100,7 @@ public sealed class TileController : ControllerBase
         tile.HomeSystem = details.HomeSystem;
         tile.Anomalies = (int)details.Anomalies;
         tile.Wormholes = (int)details.Wormholes;
+        tile.Hyperlanes = TileQueries.WriteHyperlanes(details.Hyperlanes);
 
         // Planets are known by their position, so those already there are changed rather than added again
         var existing = tile.Planets.ToDictionary(x => x.Position);
@@ -156,6 +165,13 @@ public sealed class TileController : ControllerBase
         if (tile == null)
         {
             tile = new Tile { Number = normalised };
+            if (Hyperlanes.OfficialConnections(normalised) is { Count: > 0 } connections)
+            {
+                // What the hyperlanes of the game join is known, so does not have to be entered
+                tile.HasDetails = true;
+                tile.Hyperlanes = TileQueries.WriteHyperlanes(connections);
+            }
+
             _db.Tiles.Add(tile);
         }
 

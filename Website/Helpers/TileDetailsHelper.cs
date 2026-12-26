@@ -17,9 +17,32 @@ public static partial class TileDetailsHelper
         return Words().Replace(value.ToString(), " ");
     }
 
+    /// <returns>The name of a side of a tile, which are numbered clockwise from the top</returns>
+    public static string SideName(int side)
+    {
+        return side switch
+        {
+            0 => "Top", 1 => "Top right", 2 => "Bottom right", 3 => "Bottom", 4 => "Bottom left", _ => "Top left"
+        };
+    }
+
+    /// <returns>Why two adjacent tiles would be better apart</returns>
+    public static string Describe(MapClash clash)
+    {
+        var reasons = Choices<Wormholes>().Where(x => clash.Wormholes.HasFlag(x))
+            .Select(x => $"{Name(x).ToLowerInvariant()} wormholes").ToList();
+        if (clash.Anomalies)
+            reasons.Insert(0, "anomalies");
+
+        return $"{clash.First} and {clash.Second} ({string.Join(" and ", reasons)})";
+    }
+
     /// <returns>A short description of what is on a tile</returns>
     public static string Summarise(TileDetails details)
     {
+        if (details.Hyperlanes.Count > 0)
+            return $"Hyperlane with {details.Hyperlanes.Count} {(details.Hyperlanes.Count == 1 ? "connection" : "connections")}";
+
         var parts = new List<string>();
         if (details.HomeSystem)
             parts.Add("Home system");

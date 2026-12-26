@@ -829,6 +829,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<bool>("HomeSystem")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Hyperlanes")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Wormholes")
                         .HasColumnType("INTEGER");
 

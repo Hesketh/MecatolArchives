@@ -92,6 +92,12 @@ else
     <MudPaper Class="pa-4 mb-4">
         <MudText Typo="Typo.h6" Class="mb-2">MAP</MudText>
         <MapViewer Map="@_mapText" Labels="_labels"/>
+        @if (_clashes.Count > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">
+                Adjacent on this map: @string.Join(", ", _clashes.Select(TileDetailsHelper.Describe))
+            </MudAlert>
+        }
         @if (_draft.IsFinished)
         {
             <div class="d-flex align-center gap-2 mt-2">
@@ -188,6 +194,7 @@ else
     // Worked out whenever the draft changes
     private string _mapText = string.Empty;
     private Dictionary<int, string> _labels = [];
+    private IReadOnlyList<MapClash> _clashes = [];
 
     private string PreferenceKey => $"Draft-{Identifier}";
 
@@ -281,6 +288,7 @@ else
 
         _draft = draft;
         _mapText = draft.BuildMap();
+        _clashes = MapClash.Find(MapString.Parse(_mapText) ?? [], _details);
         _labels = [];
         if (draft.Kind == DraftKind.Milty)
             foreach (var place in MiltyLayout.For(draft.Players.Count).Positions.SelectMany(x => x.Systems))

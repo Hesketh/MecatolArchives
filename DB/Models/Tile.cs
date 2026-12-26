@@ -23,6 +23,11 @@ public class Tile
     /// <remarks>Flags, as named by the API</remarks>
     public int Wormholes { get; set; }
 
+    /// <summary>
+    /// The pairs of sides that a hyperlane joins, such as "0-2,0-3". Empty for other tiles.
+    /// </summary>
+    public string Hyperlanes { get; set; } = string.Empty;
+
     public virtual ICollection<TilePlanet> Planets { get; set; } = [];
 
     /// <summary>

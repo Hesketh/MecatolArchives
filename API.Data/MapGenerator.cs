@@ -14,17 +14,10 @@ public static class MapGenerator
     /// <returns>Whether a tile is one that can be put anywhere on the map</returns>
     public static bool CanBePlaced(string number, TileDetails? details)
     {
-        if (NeverPlaced.Contains(number) || IsHyperlane(number)) return false;
+        if (NeverPlaced.Contains(number) || Hyperlanes.IsHyperlane(number, details)) return false;
 
         return details == null
                || (!details.HomeSystem && details.Planets.All(x => x.Name != "Mecatol Rex"));
-    }
-
-    private static bool IsHyperlane(string number)
-    {
-        return number.StartsWith("HYP", StringComparison.OrdinalIgnoreCase)
-               || (number.Length == 3 && number[2] is 'A' or 'B' && int.TryParse(number[..2], out var value)
-                   && value is >= 83 and <= 91);
     }
 
     /// <returns>Red backed tiles are anomalies and systems without planets</returns>
@@ -38,7 +31,10 @@ public static class MapGenerator
     /// of the same kind, no wormhole is left without another of its kind, and the slices of the players are as even
     /// as can be found.
     /// </summary>
-    /// <param name="available">The tiles that can be used, with what is on each of them</param>
+    /// <param name="available">
+    /// The tiles that can be used, with what is on each of them. Hyperlanes are not placed, but what those of the layout
+    /// join is taken from here.
+    /// </param>
     /// <returns>The tile for each open position, by position</returns>
     /// <exception cref="InvalidOperationException">There are not enough tiles to fill the map</exception>
     public static Dictionary<int, string> Generate(MapLayout layout, IReadOnlyDictionary<string, TileDetails> available,
@@ -60,10 +56,10 @@ public static class MapGenerator
         var red = usable.Count - blue;
         var redWanted = Math.Clamp(layout.RedTiles, Math.Max(0, open.Length - blue), Math.Min(red, open.Length));
 
-        var balance = new MapBalance(layout);
+        var balance = new MapBalance(layout, available);
         var neighbours = layout.Slots
             .Where(x => x.Kind == MapSlotKind.Open)
-            .SelectMany(x => layout.Neighbours(x)
+            .SelectMany(x => layout.Neighbours(x, available)
                 .Where(y => y.Kind == MapSlotKind.Open && y.Index > x.Index)
                 .Select(y => (x.Index, y.Index)))
             .ToArray();

@@ -19,6 +19,11 @@ public sealed class TileDetails
     public Anomalies Anomalies { get; set; }
     public Wormholes Wormholes { get; set; }
     public ICollection<Planet> Planets { get; set; } = [];
+
+    /// <summary>
+    /// The sides that are joined, which makes the tile a hyperlane rather than a system
+    /// </summary>
+    public ICollection<HyperlaneConnection> Hyperlanes { get; set; } = [];
 }
 
 public sealed class Planet

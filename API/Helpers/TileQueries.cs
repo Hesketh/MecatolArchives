@@ -26,7 +26,7 @@ public static class TileQueries
     {
         var tiles = await db.Tiles
             .Where(x => x.HasDetails)
-            .Select(x => new { x.Number, x.HomeSystem, x.Anomalies, x.Wormholes, Planets = x.Planets.ToList() })
+            .Select(x => new { x.Number, x.HomeSystem, x.Anomalies, x.Wormholes, x.Hyperlanes, Planets = x.Planets.ToList() })
             .ToListAsync();
 
         return tiles.ToDictionary(x => x.Number, x => new TileDetails
@@ -43,7 +43,21 @@ public static class TileQueries
                 TechSpecialties = (TechSpecialties)y.TechSpecialties,
                 Legendary = y.Legendary,
                 SpaceStation = y.SpaceStation
-            }).ToList()
+            }).ToList(),
+            Hyperlanes = ReadHyperlanes(x.Hyperlanes)
         });
+    }
+
+    /// <returns>The form that connections are kept in</returns>
+    public static string WriteHyperlanes(IEnumerable<HyperlaneConnection> connections)
+    {
+        return string.Join(',', Hyperlanes.Tidy(connections).Select(x => $"{x.From}-{x.To}"));
+    }
+
+    private static List<HyperlaneConnection> ReadHyperlanes(string connections)
+    {
+        return connections.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => new HyperlaneConnection(x[0] - '0', x[2] - '0'))
+            .ToList();
     }
 }

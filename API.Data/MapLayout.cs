@@ -36,20 +36,6 @@ public sealed class MapLayout
 
     private const string MecatolRex = "18";
 
-    // The sides of a tile, clockwise from the top
-    private static readonly (int Q, int R)[] Edges = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
-
-    // The pairs of sides joined by each hyperlane, before it is turned
-    private static readonly Dictionary<string, (int, int)[]> Lanes = new()
-    {
-        ["83A"] = [(1, 4)],
-        ["84A"] = [(2, 5)],
-        ["85A"] = [(1, 5)],
-        ["86A"] = [(1, 5)],
-        ["87A"] = [(0, 2), (2, 4), (2, 5)],
-        ["88A"] = [(0, 4), (1, 4), (2, 4)]
-    };
-
     private static readonly Dictionary<int, MapLayout> Layouts = new[]
     {
         new MapLayout(3, 3, [22, 28, 34], 6, unused: [19, 20, 24, 25, 26, 30, 31, 32, 36]),
@@ -109,37 +95,13 @@ public sealed class MapLayout
     /// <summary>
     /// The systems that are adjacent to a position, including those reached along hyperlanes. Wormholes are not included.
     /// </summary>
-    public IEnumerable<MapSlot> Neighbours(MapSlot slot)
+    /// <param name="tiles">What is recorded for each tile, for what the hyperlanes join</param>
+    public IEnumerable<MapSlot> Neighbours(MapSlot slot, IReadOnlyDictionary<string, TileDetails> tiles)
     {
-        var found = new HashSet<MapSlot>();
-        var followed = new HashSet<(int, int)>();
-        for (var edge = 0; edge < Edges.Length; edge++)
-            Follow(slot, edge);
-
-        found.Remove(slot);
-        return found;
-
-        void Follow(MapSlot from, int edge)
-        {
-            var next = At(from.Q + Edges[edge].Q, from.R + Edges[edge].R);
-            if (next == null || next.Kind == MapSlotKind.Unused) return;
-            if (next.Kind != MapSlotKind.Hyperlane)
-            {
-                found.Add(next);
-                return;
-            }
-
-            // The side of the hyperlane that was entered by
-            var entry = (edge + 3) % 6;
-            if (!followed.Add((next.Index, entry))) return;
-
-            foreach (var (a, b) in Lanes[next.Number!])
-            {
-                var (start, end) = ((a + next.Rotation) % 6, (b + next.Rotation) % 6);
-                if (start == entry) Follow(next, end);
-                else if (end == entry) Follow(next, start);
-            }
-        }
+        return Hyperlanes.Adjacent((slot.Q, slot.R), place => At(place.Q, place.R) is { } next && next.Kind != MapSlotKind.Unused
+                ? new MapTile(next.Q, next.R, next.Number, next.Rotation)
+                : null, tiles)
+            .Select(x => At(x.Q, x.R)!);
     }
 
     /// <summary>

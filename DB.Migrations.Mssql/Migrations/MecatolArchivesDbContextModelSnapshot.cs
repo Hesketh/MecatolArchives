@@ -834,6 +834,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<bool>("HomeSystem")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Hyperlanes")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("Wormholes")
                         .HasColumnType("int");
 

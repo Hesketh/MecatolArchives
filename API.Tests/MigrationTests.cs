@@ -1,3 +1,4 @@
+using Hesketh.MecatolArchives.API.Helpers;
 using Hesketh.MecatolArchives.DB;
 using Hesketh.MecatolArchives.DB.Models;
 using Microsoft.Data.Sqlite;
@@ -212,6 +213,31 @@ public sealed class MigrationTests
             IEnumerable<string> Names(string faction) =>
                 factions.Single(x => x.Name == faction).Expansions.Select(x => x.Name).Order();
         }
+    }
+
+    [Fact]
+    public async Task Hyperlanes_already_added_are_given_their_connections()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+        await using var db = new MecatolArchivesDbContext(options);
+        await db.GetService<IMigrator>().MigrateAsync("Drafts", cancel);
+
+        var numbers = Enumerable.Range(83, 9).SelectMany(x => new[] { $"{x}A", $"{x}B" }).Append("19").ToList();
+        foreach (var number in numbers)
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO Tiles (Number, ContentType, Content) VALUES ({number}, 'image/png', x'00')", cancel);
+
+        await db.Database.MigrateAsync(cancel);
+
+        // The same as a tile that is added from now on
+        var tiles = await db.Tiles.ToDictionaryAsync(x => x.Number, cancel);
+        Assert.All(numbers, x => Assert.Equal(
+            TileQueries.WriteHyperlanes(API.Data.Hyperlanes.OfficialConnections(x)), tiles[x].Hyperlanes));
+        Assert.All(numbers, x => Assert.Equal(x != "19", tiles[x].HasDetails));
     }
 
     /// <summary>

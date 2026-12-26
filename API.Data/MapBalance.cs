@@ -80,10 +80,11 @@ public sealed class MapBalance
 
     private readonly List<List<(int Index, double Share)>> _slices;
 
-    public MapBalance(MapLayout layout)
+    /// <param name="tiles">What is recorded for each tile, for what the hyperlanes of the layout join</param>
+    public MapBalance(MapLayout layout, IReadOnlyDictionary<string, TileDetails> tiles)
     {
         var homes = layout.Slots.Where(x => x.Kind == MapSlotKind.Home).ToList();
-        var distances = homes.Select(x => Distances(layout, x)).ToList();
+        var distances = homes.Select(x => Distances(layout, x, tiles)).ToList();
         _slices = homes.Select(_ => new List<(int, double)>()).ToList();
 
         foreach (var slot in layout.Slots.Where(x => x.Kind == MapSlotKind.Open))
@@ -121,14 +122,15 @@ public sealed class MapBalance
         return total;
     }
 
-    private static Dictionary<int, int> Distances(MapLayout layout, MapSlot home)
+    private static Dictionary<int, int> Distances(MapLayout layout, MapSlot home,
+        IReadOnlyDictionary<string, TileDetails> tiles)
     {
         var distances = new Dictionary<int, int>();
         var frontier = new List<MapSlot> { home };
         for (var distance = 1; distance <= SliceDistance; distance++)
         {
             var next = new List<MapSlot>();
-            foreach (var neighbour in frontier.SelectMany(layout.Neighbours))
+            foreach (var neighbour in frontier.SelectMany(x => layout.Neighbours(x, tiles)))
             {
                 if (neighbour.Kind == MapSlotKind.Home || !distances.TryAdd(neighbour.Index, distance)) continue;
                 next.Add(neighbour);

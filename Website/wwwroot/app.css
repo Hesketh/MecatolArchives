@@ -364,3 +364,39 @@
     font-weight: bold;
     background: rgba(128, 128, 128, 0.2);
 }
+
+/* What a hyperlane joins, over the picture of its tile */
+.hyperlane-editor {
+    position: relative;
+    width: 260px;
+    aspect-ratio: 364 / 315;
+    margin: 20px auto;
+}
+
+.hyperlane-editor img, .hyperlane-editor svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+
+.hyperlane-editor path {
+    fill: none;
+    stroke: var(--mud-palette-primary);
+    stroke-width: 6;
+    stroke-linecap: round;
+}
+
+.hyperlane-editor button {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    transform: translate(-50%, -50%);
+    border: 3px solid var(--mud-palette-primary);
+    border-radius: 50%;
+    background: var(--mud-palette-surface);
+    cursor: pointer;
+}
+
+.hyperlane-editor button.hyperlane-picked {
+    background: var(--mud-palette-primary);
+}

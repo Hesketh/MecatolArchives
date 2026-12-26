@@ -49,6 +49,7 @@ public sealed class MecatolArchivesDbContext : DbContext
             tile.HasKey(x => x.Number);
             tile.Property(x => x.Number).HasMaxLength(32);
             tile.Property(x => x.ContentType).HasMaxLength(50);
+            tile.Property(x => x.Hyperlanes).HasMaxLength(100);
             tile.HasMany(x => x.Planets).WithOne()
                 .HasForeignKey(x => x.TileNumber)
                 .OnDelete(DeleteBehavior.Cascade);

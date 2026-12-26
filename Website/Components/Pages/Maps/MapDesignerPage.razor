@@ -363,7 +363,7 @@
 
         var values = _tiles.Where(x => _details.ContainsKey(x.Value))
             .ToDictionary(x => x.Key, x => SliceValue.Of(_details[x.Value]));
-        _slices = new MapBalance(_layout).Slices(values);
+        _slices = new MapBalance(_layout, _details).Slices(values);
 
         var shown = _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused).ToList();
         _left = shown.Min(x => GetCorner(x).X);
@@ -404,7 +404,9 @@
 
     private async Task Randomise()
     {
-        var available = _details.Where(x => _images.Contains(x.Key) && IsAvailable(x.Key) && !IsHome(x.Key))
+        // Hyperlanes are not placed, but those of the layout are there whichever expansions are chosen
+        var available = _details.Where(x => Hyperlanes.IsHyperlane(x.Key, x.Value)
+                                            || _images.Contains(x.Key) && IsAvailable(x.Key) && !IsHome(x.Key))
             .ToDictionary(x => x.Key, x => x.Value);
         var layout = _layout;
 
