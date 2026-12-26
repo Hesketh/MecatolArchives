@@ -3,7 +3,7 @@
 <MudDialog>
     <DialogContent>
         <MudText Typo="Typo.body2" Class="mb-3">Choose your name to be able to pick, or watch as a spectator.</MudText>
-        <div class="d-flex flex-column gap-2">
+        <div class="d-flex flex-column gap-2 pb-4">
             @foreach (var player in Players)
             {
                 <MudButton @key="player.Identifier" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
