@@ -1,0 +1,264 @@
+@page "/drafts/new"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject DraftClient DraftClient
+@inject PersonClient PersonClient
+@inject FactionClient FactionClient
+@inject ExpansionClient ExpansionClient
+@inject MapClient MapClient
+@inject TileClient TileClient
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<PageTitle>New draft</PageTitle>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h6" Class="mb-2">NEW DRAFT</MudText>
+
+    @if (!Authenticated)
+    {
+        <MudText>Only admins can set up a draft.</MudText>
+    }
+    else if (!_loaded)
+    {
+        <MudProgressLinear Indeterminate="true"/>
+    }
+    else
+    {
+        <MudTextField T="string" @bind-Value="_name" Label="Name" Immediate="true" MaxLength="@Draft.MaxNameLength"/>
+        <MudSelect T="Guid" MultiSelection="true" Label="@($"Players ({_players.Count})")" SelectedValues="_players"
+                   SelectedValuesChanged="SelectPlayers" ToStringFunc="@(x => _people.FirstOrDefault(y => y.Identifier == x)?.Name)"
+                   HelperText="@($"Choose {MapLayout.MinPlayers} to {MapLayout.MaxPlayers}. They will be put in a random order.")">
+            @foreach (var person in _people)
+            {
+                <MudSelectItem T="Guid" Value="@person.Identifier">@person.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid" MultiSelection="true" Label="Expansions in use" SelectedValues="_chosen" SelectAll="true" SelectAllText="Select all"
+                   SelectedValuesChanged="SelectExpansions" ToStringFunc="@(x => _expansions.FirstOrDefault(y => y.Identifier == x)?.Name)"
+                   HelperText="These decide which factions, maps and tiles can be used">
+            @foreach (var expansion in _expansions)
+            {
+                <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid" MultiSelection="true" Label="@($"Factions ({_picked.Count} of {AvailableFactions.Count()})")" SelectedValues="_picked"
+                   SelectedValuesChanged="SelectFactions" SelectAll="true" SelectAllText="Select all"
+                   ToStringFunc="@(x => _factions.FirstOrDefault(y => y.Identifier == x)?.Name)">
+            @foreach (var faction in AvailableFactions)
+            {
+                <MudSelectItem @key="faction.Identifier" T="Guid" Value="@faction.Identifier">@faction.Name</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-6">MAP</MudText>
+        @if (!HasEnoughPlayers)
+        {
+            <MudText Typo="Typo.body2">Choose the players first, as the maps depend on how many there are.</MudText>
+        }
+        else
+        {
+            <MudRadioGroup T="DraftKind" Value="_kind" ValueChanged="SelectKind">
+                <MudRadio T="DraftKind" Value="DraftKind.Premade" Color="Color.Primary">From the map library</MudRadio>
+                <MudRadio T="DraftKind" Value="DraftKind.Milty" Color="Color.Primary" Disabled="@(_shortage != null)">Milty draft</MudRadio>
+            </MudRadioGroup>
+            @if (_shortage != null)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="my-2">
+                    A Milty draft is not possible. @_shortage. Only tiles with details under Data &gt; Tiles are counted.
+                </MudAlert>
+            }
+
+            @if (_kind == DraftKind.Milty)
+            {
+                <div class="d-flex align-center gap-4 my-2">
+                    <MudText>@_slices.Count slices to choose from</MudText>
+                    <MudButton StartIcon="@Icons.Material.Filled.Casino" Disabled="_generating" OnClick="Generate">Generate again</MudButton>
+                </div>
+                <MudGrid>
+                    @foreach (var (slice, index) in _slices.Select((x, i) => (x, i)))
+                    {
+                        <MudItem xs="12" sm="6" md="3">
+                            <MudPaper Class="pa-2" Outlined="true" Style="height: 100%">
+                                <MudText Typo="Typo.subtitle2">Slice @(index + 1)</MudText>
+                                <SliceView Tiles="slice" Details="_details"/>
+                            </MudPaper>
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+            else if (!AvailableMaps.Any())
+            {
+                <MudText Typo="Typo.body2">There are no saved maps for @_players.Count players that only need these expansions.</MudText>
+            }
+            else
+            {
+                <MudSelect T="Guid?" @bind-Value="_map" Label="Map" ToStringFunc="@(x => _maps.FirstOrDefault(y => y.Identifier == x)?.Name)">
+                    @foreach (var map in AvailableMaps)
+                    {
+                        <MudSelectItem @key="map.Identifier" T="Guid?" Value="@map.Identifier">@map.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (_maps.FirstOrDefault(x => x.Identifier == _map) is { } chosen)
+                {
+                    <MudText Typo="Typo.body2" Class="my-2" Style="white-space: pre-line">@chosen.Description</MudText>
+                    <MapViewer Map="@chosen.Tiles"/>
+                }
+            }
+        }
+
+        <div class="d-flex align-center flex-wrap gap-4 mt-6">
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@(_saving || _generating || Problem != null)" OnClick="Create">Start draft</MudButton>
+            <MudText Typo="Typo.body2">@Problem</MudText>
+        </div>
+    }
+</MudPaper>
+
+@code
+{
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    private List<Person> _people = [];
+    private List<Faction> _factions = [];
+    private List<Expansion> _expansions = [];
+    private List<Map> _maps = [];
+    private IReadOnlyDictionary<string, ICollection<Guid>> _tileExpansions = new Dictionary<string, ICollection<Guid>>();
+    private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
+
+    private string _name = $"Draft {DateTime.Now:d MMMM yyyy}";
+    private IReadOnlyCollection<Guid> _players = [];
+    private List<Guid> _chosen = [];
+    private IReadOnlyCollection<Guid> _picked = [];
+    private DraftKind _kind = DraftKind.Premade;
+    private Guid? _map;
+    private IReadOnlyList<IReadOnlyList<string>> _slices = [];
+
+    // Why there cannot be a Milty draft
+    private string? _shortage;
+    private bool _loaded;
+    private bool _generating;
+    private int _generation;
+    private bool _saving;
+
+    private bool HasEnoughPlayers => _players.Count is >= MapLayout.MinPlayers and <= MapLayout.MaxPlayers;
+
+    private IEnumerable<Faction> AvailableFactions => _factions.Where(x =>
+        ExpansionRules.IsAvailable(x.ExpansionIdentifiers, _chosen));
+
+    private IEnumerable<Map> AvailableMaps => _maps.Where(x =>
+        x.PlayerCount == _players.Count && ExpansionRules.IsAvailable(x.Tiles, _tileExpansions, _chosen));
+
+    /// <summary>
+    /// What is left to do before the draft can start
+    /// </summary>
+    private string? Problem
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_name)) return "Give the draft a name";
+            if (!HasEnoughPlayers) return $"Choose {MapLayout.MinPlayers} to {MapLayout.MaxPlayers} players";
+            if (_picked.Count < _players.Count) return "Choose at least as many factions as there are players";
+            if (_kind == DraftKind.Premade && _map == null) return "Choose a map";
+            return null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loaded = await Snackbar.TryAsync(async () =>
+        {
+            _people = (await PersonClient.GetAsync()).Where(x => x.Identifier != Person.UnknownIdentifier).ToList();
+            _factions = (await FactionClient.GetAsync()).Where(x => x.Identifier != Faction.UnknownIdentifier).ToList();
+            _expansions = (await ExpansionClient.GetAsync()).Where(x => !x.Hidden).ToList();
+            _maps = (await MapClient.GetAsync()).ToList();
+            _tileExpansions = await TileClient.GetExpansionsAsync();
+            _details = await TileClient.GetDetailsAsync();
+            _picked = AvailableFactions.Select(x => x.Identifier).ToList();
+        }, "Could not load what is needed for a draft");
+    }
+
+    private Task SelectPlayers(IEnumerable<Guid> identifiers)
+    {
+        _players = identifiers.ToList();
+        return Refresh();
+    }
+
+    private Task SelectExpansions(IEnumerable<Guid> identifiers)
+    {
+        // Factions that have been left out stay out, while those that are now possible are added
+        var before = AvailableFactions.Select(x => x.Identifier).ToHashSet();
+        _chosen = identifiers.ToList();
+        _picked = AvailableFactions.Select(x => x.Identifier)
+            .Where(x => !before.Contains(x) || _picked.Contains(x)).ToList();
+        return Refresh();
+    }
+
+    private void SelectFactions(IEnumerable<Guid> identifiers)
+    {
+        _picked = identifiers.ToList();
+    }
+
+    private Task SelectKind(DraftKind kind)
+    {
+        _kind = kind;
+        return Refresh();
+    }
+
+    private Dictionary<string, TileDetails> AvailableTiles()
+    {
+        return _details.Where(x => ExpansionRules.IsAvailable(_tileExpansions.GetValueOrDefault(x.Key), _chosen))
+            .ToDictionary(x => x.Key, x => x.Value);
+    }
+
+    /// <summary>
+    /// The maps and slices depend on both the players and the expansions
+    /// </summary>
+    private async Task Refresh()
+    {
+        if (AvailableMaps.All(x => x.Identifier != _map)) _map = null;
+        _slices = [];
+        // Any slices still being made are for the choices as they were before
+        _generation++;
+        _generating = false;
+        if (!HasEnoughPlayers) return;
+
+        _shortage = SliceGenerator.FindShortage(_players.Count, AvailableTiles());
+        if (_shortage != null) _kind = DraftKind.Premade;
+        if (_kind == DraftKind.Milty) await Generate();
+    }
+
+    private async Task Generate()
+    {
+        var (generation, players, tiles) = (++_generation, _players.Count, AvailableTiles());
+
+        _generating = true;
+        var slices = await Task.Run(() => SliceGenerator.Generate(players, tiles, Random.Shared));
+
+        // The choices may have changed in the meantime
+        if (generation != _generation) return;
+        _slices = slices;
+        _generating = false;
+    }
+
+    private async Task Create()
+    {
+        _saving = true;
+        await Snackbar.TryAsync(async () =>
+        {
+            var draft = await DraftClient.CreateAsync(new API.Data.Post.Draft
+            {
+                Name = _name,
+                Kind = _kind,
+                MapIdentifier = _kind == DraftKind.Premade ? _map : null,
+                Slices = _kind == DraftKind.Milty ? _slices.Select(ICollection<string> (x) => x.ToList()).ToList() : [],
+                PersonIdentifiers = _players.ToList(),
+                FactionIdentifiers = _picked.ToList(),
+                ExpansionIdentifiers = _chosen
+            });
+            NavigationManager.NavigateTo($"drafts/{draft.Identifier}");
+        }, "Could not start the draft");
+        _saving = false;
+    }
+}

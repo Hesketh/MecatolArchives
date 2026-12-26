@@ -114,7 +114,8 @@ public sealed class FactionController : ControllerBase
     public async Task<IActionResult> Delete(Guid identifier)
     {
         return await _crud.DeleteAsync(identifier,
-            play => play.Players.Any(x => x.Faction.Identifier == identifier));
+            play => play.Players.Any(x => x.Faction.Identifier == identifier),
+            draft => draft.Factions.Any(x => x.Identifier == identifier));
     }
 
     /// <returns>Null if any of them do not exist</returns>

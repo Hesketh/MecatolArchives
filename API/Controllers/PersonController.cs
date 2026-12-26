@@ -101,6 +101,7 @@ public sealed class PersonController : ControllerBase
     public async Task<IActionResult> Delete(Guid identifier)
     {
         return await _crud.DeleteAsync(identifier,
-            play => play.Players.Any(x => x.Person.Identifier == identifier));
+            play => play.Players.Any(x => x.Person.Identifier == identifier),
+            draft => draft.Players.Any(x => x.PersonIdentifier == identifier));
     }
 }

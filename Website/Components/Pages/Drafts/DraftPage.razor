@@ -1,0 +1,383 @@
+@page "/drafts/{Identifier:guid}"
+@using System.Net
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+@implements IDisposable
+@inject DraftClient DraftClient
+@inject TileClient TileClient
+@inject IPreferenceStore Preferences
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_draft?.Name ?? "Draft")</PageTitle>
+
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning">This draft could not be found, it may have been deleted</MudAlert>
+}
+else if (_draft == null)
+{
+    <MudProgressLinear Indeterminate="true"/>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4">
+        <div class="d-flex align-center flex-wrap gap-2 mb-2">
+            <MudText Typo="Typo.h6">@_draft.Name</MudText>
+            <MudSpacer/>
+            <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => Copy(NavigationManager.Uri, "link"))">Copy link</MudButton>
+            @if (Authenticated && _draft.PlayIdentifier == null)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Undo" Disabled="@(_busy || _draft.Picks.Count == 0)" OnClick="Undo">Undo last pick</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@(_busy || !_draft.IsFinished)" OnClick="Complete">Complete draft</MudButton>
+            }
+        </div>
+
+        @if (_draft.PlayIdentifier != null)
+        {
+            <MudAlert Severity="Severity.Success">
+                The draft is complete. <MudLink Href="@($"games/{_draft.PlayIdentifier}")">See the game</MudLink>
+            </MudAlert>
+        }
+        else if (_draft.CurrentPlayer is { } current)
+        {
+            <MudAlert Severity="@(IsMyTurn ? Severity.Success : Severity.Info)">
+                @(IsMyTurn ? $"{current.Name}, it is your turn" : $"It is {current.Name}'s turn").
+                Pick @(_draft.Picks.Count + 1) of @_draft.TotalPicks.@NextUp
+            </MudAlert>
+            <MudSelect T="Guid?" Value="_me" ValueChanged="SelectMe" Label="Who are you?" Class="mt-2" Style="max-width: 320px"
+                       ToStringFunc="@(x => _draft.Players.FirstOrDefault(y => y.Identifier == x)?.Name)"
+                       HelperText="Choose your name to be able to pick">
+                @foreach (var player in _draft.Players)
+                {
+                    <MudSelectItem T="Guid?" Value="@player.Identifier">@player.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Success">Everything has been picked. An admin can now complete the draft.</MudAlert>
+        }
+
+        <MudSimpleTable Dense="true" Class="mt-4" Style="overflow-x: auto">
+            <thead>
+            <tr>
+                <th>Player</th>
+                @foreach (var category in _draft.Categories)
+                {
+                    <th>@Name(category)</th>
+                }
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var player in _draft.Players)
+            {
+                <tr @key="player.Identifier" class="@(_draft.PlayIdentifier == null && _draft.CurrentPlayer?.Identifier == player.Identifier ? "draft-current" : null)">
+                    <td>@player.Name</td>
+                    @foreach (var category in _draft.Categories)
+                    {
+                        <td>@(_draft.PickOf(player.Identifier, category) is { } pick ? Describe(pick) : "-")</td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" Class="mb-2">MAP</MudText>
+        <MapViewer Map="@_mapText" Labels="_labels"/>
+        @if (_draft.IsFinished)
+        {
+            <div class="d-flex align-center gap-2 mt-2">
+                <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere">@_mapText</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" aria-label="Copy map string" OnClick="@(() => Copy(_mapText, "map string"))"/>
+            </div>
+        }
+    </MudPaper>
+
+    @if (_draft.Kind == DraftKind.Milty)
+    {
+        <MudPaper Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-2">SLICES</MudText>
+            <MudGrid>
+                @foreach (var (slice, number) in _draft.Slices.Select((x, i) => (x, i + 1)))
+                {
+                    var taken = _draft.TakenBy(DraftCategory.Slice, number);
+                    <MudItem @key="number" xs="12" sm="6" md="3">
+                        <MudPaper Class="@($"pa-2 {(taken == null ? null : "draft-taken")}")" Outlined="true" Style="height: 100%">
+                            <div class="d-flex align-center">
+                                <MudText Typo="Typo.subtitle2">Slice @number</MudText>
+                                <MudSpacer/>
+                                @PickButton(taken, DraftCategory.Slice, number)
+                            </div>
+                            <SliceView Tiles="slice" Details="_details"/>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+    }
+
+    <MudGrid Class="mb-4">
+        @foreach (var category in new[] { DraftCategory.Position, DraftCategory.SpeakerOrder })
+        {
+            <MudItem @key="category" xs="12" sm="6">
+                <MudPaper Class="pa-4" Style="height: 100%">
+                    <MudText Typo="Typo.h6">@Name(category).ToUpperInvariant()</MudText>
+                    @foreach (var number in Enumerable.Range(1, _draft.CountOf(category)))
+                    {
+                        <div class="d-flex align-center" style="min-height: 40px">
+                            <MudText>@Describe(category, number)</MudText>
+                            <MudSpacer/>
+                            @PickButton(_draft.TakenBy(category, number), category, number)
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudPaper Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-2">FACTIONS</MudText>
+        <MudGrid Spacing="1">
+            @foreach (var faction in _draft.Factions)
+            {
+                var taken = _draft.TakenBy(faction);
+                <MudItem @key="faction.Identifier" xs="12" sm="6" md="4">
+                    <div class="@($"d-flex align-center gap-2 {(taken == null ? null : "draft-taken")}")" style="min-height: 44px">
+                        <img src="@FactionIconHelper.GetFactionIcon(faction.Identifier)" alt="" width="32" height="32" loading="lazy" style="object-fit: contain"/>
+                        @if (string.IsNullOrEmpty(faction.Link))
+                        {
+                            <MudText>@faction.Name</MudText>
+                        }
+                        else
+                        {
+                            <MudLink Href="@faction.Link" Target="_blank" rel="noopener">@faction.Name</MudLink>
+                        }
+                        <MudSpacer/>
+                        @PickButton(taken, DraftCategory.Faction, 0, faction)
+                    </div>
+                </MudItem>
+            }
+        </MudGrid>
+    </MudPaper>
+}
+
+@code
+{
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
+
+    [Parameter] public Guid Identifier { get; set; }
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    private readonly CancellationTokenSource _closed = new();
+    private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
+    private Draft? _draft;
+    private bool _notFound;
+    private bool _busy;
+
+    // Who is using the page, which is kept by their browser
+    private Guid? _me;
+
+    // Worked out whenever the draft changes
+    private string _mapText = string.Empty;
+    private Dictionary<int, string> _labels = [];
+
+    private string PreferenceKey => $"Draft-{Identifier}";
+
+    private bool IsMyTurn => _draft is { PlayIdentifier: null, CurrentPlayer: { } current } && current.Identifier == _me;
+
+    private string? NextUp
+    {
+        get
+        {
+            var next = Enumerable.Range(_draft!.Picks.Count + 2, 3).Where(x => x <= _draft.TotalPicks)
+                .Select(x => _draft.PlayerAt(x).Name).ToList();
+            return next.Count == 0 ? null : $" Next: {string.Join(", ", next)}.";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Snackbar.TryAsync(async () =>
+        {
+            _details = await TileClient.GetDetailsAsync();
+            await Load();
+        }, "Could not load the draft");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The browser's storage can only be reached once the page is shown
+        if (!firstRender) return;
+
+        _me = await Preferences.GetPreferenceAsync<Guid?>(PreferenceKey, null);
+        StateHasChanged();
+        await WatchAsync();
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    /// <summary>
+    /// Shows the picks of others soon after they are made
+    /// </summary>
+    private async Task WatchAsync()
+    {
+        using var timer = new PeriodicTimer(CheckInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                try
+                {
+                    if (_busy || _notFound || await DraftClient.GetRevisionAsync(Identifier) == _draft?.Revision) continue;
+                    await Load();
+                }
+                catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+                {
+                    _notFound = true;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+                {
+                    // Tried again before long
+                    continue;
+                }
+
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page has been closed
+        }
+    }
+
+    private async Task Load()
+    {
+        try
+        {
+            Show(await DraftClient.GetAsync(Identifier));
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            _notFound = true;
+        }
+    }
+
+    private void Show(Draft draft)
+    {
+        // An answer that was slow to arrive must not undo a later one
+        if (draft.Revision < _draft?.Revision) return;
+
+        _draft = draft;
+        _mapText = draft.BuildMap();
+        _labels = [];
+        if (draft.Kind == DraftKind.Milty)
+            foreach (var place in MiltyLayout.For(draft.Players.Count).Positions.SelectMany(x => x.Systems))
+                _labels[place] = string.Empty;
+        foreach (var (home, index) in draft.Homes.Select((x, i) => (x, i)))
+            _labels[home] = draft.TakenBy(DraftCategory.Position, index + 1)?.Name ?? $"P{index + 1}";
+    }
+
+    private async Task SelectMe(Guid? identifier)
+    {
+        _me = identifier;
+        await Preferences.SetPreferenceAsync(PreferenceKey, identifier);
+    }
+
+    private RenderFragment PickButton(Person? taken, DraftCategory category, int value, Faction? faction = null)
+    {
+        if (taken != null) return @<MudText Typo="Typo.body2">@taken.Name</MudText>;
+        if (!IsMyTurn || _draft!.PickOf(_me!.Value, category) != null) return @<text></text>;
+
+        return @<MudButton Size="Size.Small" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" Disabled="_busy"
+                           aria-label="@($"Pick {faction?.Name ?? Describe(category, value)}")"
+                           OnClick="@(() => Pick(category, value, faction))">Pick</MudButton>;
+    }
+
+    private async Task Pick(DraftCategory category, int value, Faction? faction)
+    {
+        // Made up before asking, so that it is refused if the draft moves on in the meantime
+        var pick = new DraftPick(_draft!.Picks.Count + 1, _me!.Value, category, value, faction?.Identifier);
+        var choice = faction?.Name ?? Describe(category, value);
+        if (await DialogService.ShowMessageBox("Pick", $"Pick {choice}? Only an admin can undo this.", "Pick", "Cancel") != true)
+            return;
+
+        await Change(async () => Show(await DraftClient.PickAsync(Identifier, pick)), $"Could not pick {choice}");
+    }
+
+    private async Task Undo()
+    {
+        var last = _draft!.Picks[^1];
+        var player = _draft.PlayerAt(last.Number).Name;
+        if (await DialogService.ShowMessageBox("Undo", $"Undo {player} picking {Describe(last)}?", "Undo", "Cancel") != true)
+            return;
+
+        await Change(() => DraftClient.UndoAsync(Identifier, last.Number), "Could not undo the pick");
+    }
+
+    private async Task Complete()
+    {
+        if (await DialogService.ShowMessageBox("Complete draft",
+                "This makes a game from the draft, after which picks can no longer be undone.", "Complete", "Cancel") != true)
+            return;
+
+        Play? play = null;
+        await Change(async () => play = await DraftClient.CompleteAsync(Identifier), "Could not complete the draft");
+        if (play != null) NavigationManager.NavigateTo($"games/{play.Identifier}");
+    }
+
+    private async Task Change(Func<Task> action, string failureMessage)
+    {
+        _busy = true;
+        await Snackbar.TryAsync(action, failureMessage);
+        // Also after a failure, as that is most likely from somebody else having changed it
+        await Snackbar.TryAsync(Load, "Could not refresh the draft");
+        _busy = false;
+    }
+
+    private async Task Copy(string text, string what)
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add($"Copied the {what}", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add($"Your browser did not allow the {what} to be copied", Severity.Warning);
+        }
+    }
+
+    private static string Name(DraftCategory category)
+    {
+        return category == DraftCategory.SpeakerOrder ? "Speaker order" : category.ToString();
+    }
+
+    private string Describe(DraftPick pick)
+    {
+        return pick.Category == DraftCategory.Faction
+            ? _draft!.Factions.FirstOrDefault(x => x.Identifier == pick.FactionIdentifier)?.Name ?? "Unknown"
+            : Describe(pick.Category, pick.Value);
+    }
+
+    private static string Describe(DraftCategory category, int value)
+    {
+        return category switch
+        {
+            DraftCategory.Slice => $"Slice {value}",
+            DraftCategory.Position => $"P{value}",
+            _ => value switch { 1 => "Speaker", 2 => "2nd", 3 => "3rd", _ => $"{value}th" }
+        };
+    }
+}

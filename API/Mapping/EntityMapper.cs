@@ -141,6 +141,32 @@ public static class EntityMapper
     }
     #endregion
 
+    #region Draft
+    /// <remarks>The players, picks, factions and expansions must have been loaded</remarks>
+    public static DTM.Draft ToTransfer(this DBM.Draft entity)
+    {
+        var draft = new DTM.Draft
+        {
+            Identifier = entity.Identifier,
+            Name = entity.Name,
+            UtcCreated = entity.UtcCreated,
+            Kind = (DTM.DraftKind)entity.Kind,
+            Map = entity.Map,
+            Slices = (entity.Slices?.Split(';') ?? []).Select(x => x.Split(' ')).ToList(),
+            Players = entity.Players.OrderBy(x => x.Order).Select(x => x.Person.ToTransfer()).ToList(),
+            Factions = entity.Factions.OrderBy(x => x.Name).Select(x => x.ToTransfer()).ToList(),
+            ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList(),
+            Revision = entity.Revision,
+            PlayIdentifier = entity.PlayIdentifier
+        };
+        draft.Picks = entity.Picks.OrderBy(x => x.Number)
+            .Select(x => new DTM.DraftPick(x.Number, draft.PlayerAt(x.Number).Identifier,
+                (DTM.DraftCategory)x.Category, x.Value, x.FactionIdentifier))
+            .ToList();
+        return draft;
+    }
+    #endregion
+
     #region DraftPlan
     public static DTM.DraftPlan ToTransfer(this DBM.DraftPlan entity) => new()
     {

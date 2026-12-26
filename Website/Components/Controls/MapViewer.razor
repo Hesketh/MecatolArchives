@@ -21,9 +21,14 @@ else if (_tiles.Count > 0)
                 }
                 else
                 {
-                    <div class="map-tile-placeholder @(tile.Number == null ? "map-tile-home" : null)">
-                        <span>@(tile.Number ?? "Home")</span>
+                    <div class="map-tile-placeholder @(tile.Number == null && GetLabel(tile) != string.Empty ? "map-tile-home" : null)">
+                        <span>@(tile.Number ?? GetLabel(tile) ?? "Home")</span>
                     </div>
+                }
+
+                @if (tile.Number != null && GetLabel(tile) is { Length: > 0 } label)
+                {
+                    <div class="map-tile-players"><span class="map-tile-label">@label</span></div>
                 }
 
                 @if (GetResidents(tile) is { Count: > 0 } residents)
@@ -56,6 +61,13 @@ else if (_tiles.Count > 0)
     /// </summary>
     [Parameter] public IEnumerable<Player> Players { get; set; } = [];
 
+    /// <summary>
+    /// Text for places on the map, by their position in the map string. Those with nothing there yet are shown too,
+    /// as a home system if there is text and otherwise as an empty place.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<int, string>? Labels { get; set; }
+
+    private Dictionary<(int Q, int R), string> _labels = [];
     private IReadOnlyList<MapTile> _tiles = [];
     private bool _invalid;
     private HashSet<string> _images = [];
@@ -70,6 +82,13 @@ else if (_tiles.Count > 0)
         var tiles = MapString.Parse(Map);
         _invalid = tiles == null;
         _tiles = tiles ?? [];
+        _labels = (Labels ?? new Dictionary<int, string>()).ToDictionary(x => MapString.PositionOf(x.Key), x => x.Value);
+        if (tiles != null)
+        {
+            var filled = tiles.Select(x => (x.Q, x.R)).ToHashSet();
+            _tiles = [..tiles, .._labels.Keys.Where(x => !filled.Contains(x)).Select(x => new MapTile(x.Q, x.R, null, 0))];
+        }
+
         if (_tiles.Count == 0) return;
 
         _images = (await TileClient.GetAsync()).ToHashSet();
@@ -103,8 +122,15 @@ else if (_tiles.Count > 0)
         return tile.Number == null ? [] : Players.Where(x => x.Faction.HomeTile == tile.Number).ToList();
     }
 
-    private static string GetTitle(MapTile tile)
+    /// <returns>Null if there is no label, or an empty string for an empty place</returns>
+    private string? GetLabel(MapTile tile)
     {
+        return _labels.GetValueOrDefault((tile.Q, tile.R));
+    }
+
+    private string GetTitle(MapTile tile)
+    {
+        if (tile.Number == null && GetLabel(tile) == string.Empty) return "Not chosen yet";
         return tile.Number == null ? "Home system" : $"Tile {tile.Number}";
     }
 }

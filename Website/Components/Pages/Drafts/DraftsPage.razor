@@ -1,0 +1,91 @@
+@page "/drafts"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject DraftClient DraftClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Drafts</PageTitle>
+
+<MudPaper Class="pa-4">
+    <div class="d-flex align-center mb-4">
+        <MudText Typo="Typo.h6">DRAFTS</MudText>
+        <MudSpacer/>
+        @if (Authenticated)
+        {
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Href="drafts/new">New draft</MudButton>
+        }
+    </div>
+
+    @if (!Authenticated)
+    {
+        <MudText>Only admins can see every draft. To take part in one, open the link that you were given.</MudText>
+    }
+    else if (_drafts is { Count: 0 })
+    {
+        <MudText>There are no drafts yet.</MudText>
+    }
+    else if (_drafts != null)
+    {
+        <MudSimpleTable Style="overflow-x: auto">
+            <thead>
+            <tr><th>Name</th><th>Map</th><th>Players</th><th>Progress</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var draft in _drafts)
+            {
+                <tr @key="draft.Identifier">
+                    <td><MudLink Href="@($"drafts/{draft.Identifier}")">@draft.Name</MudLink></td>
+                    <td>@draft.Kind</td>
+                    <td>@string.Join(", ", draft.Players.Select(x => x.Name))</td>
+                    <td>@Describe(draft)</td>
+                    <td><MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete {draft.Name}")" OnClick="@(() => Delete(draft))"/></td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
+
+@code
+{
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    private List<Draft>? _drafts;
+    private bool _loading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The admin check finishes after the page is first shown
+        if (!Authenticated || _drafts != null || _loading) return;
+
+        _loading = true;
+        await Snackbar.TryAsync(Load, "Could not load the drafts");
+        _loading = false;
+    }
+
+    private async Task Load()
+    {
+        _drafts = (await DraftClient.GetAsync()).ToList();
+    }
+
+    private static string Describe(Draft draft)
+    {
+        if (draft.PlayIdentifier != null) return "Completed";
+        return draft.IsFinished ? "Ready to complete" : $"{draft.Picks.Count} of {draft.TotalPicks} picks";
+    }
+
+    private async Task Delete(Draft draft)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete",
+            $"Are you sure you wish to delete {draft.Name}? Any game made from it is kept.", "Yes", "No");
+        if (delete != true) return;
+
+        await Snackbar.TryAsync(async () =>
+        {
+            await DraftClient.DeleteAsync(draft.Identifier);
+            await Load();
+        }, $"Could not delete {draft.Name}");
+    }
+}

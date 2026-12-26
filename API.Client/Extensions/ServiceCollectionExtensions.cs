@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHttpClient<GalacticEventClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<HouseRuleClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<MapClient>(client => { client.BaseAddress = apiAddress; });
+        serviceCollection.AddHttpClient<DraftClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<DraftPlanClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PlayClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<PlayImageClient>(client => { client.BaseAddress = apiAddress; });

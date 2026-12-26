@@ -57,6 +57,7 @@ public sealed class ExpansionController : ControllerBase
             return Conflict("It has galactic events");
 
         return await _crud.DeleteAsync(identifier,
-            play => play.Expansions.Any(x => x.Identifier == identifier));
+            play => play.Expansions.Any(x => x.Identifier == identifier),
+            draft => draft.Expansions.Any(x => x.Identifier == identifier));
     }
 }

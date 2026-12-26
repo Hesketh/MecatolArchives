@@ -80,6 +80,12 @@ public static partial class MapString
         return tokens;
     }
 
+    /// <returns>Where a place in a map string is on the map, with 0 being the centre</returns>
+    public static (int Q, int R) PositionOf(int index)
+    {
+        return Positions().ElementAt(index);
+    }
+
     /// <summary>
     /// The centre, then each ring around it, clockwise from the top
     /// </summary>

@@ -1,0 +1,55 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+<div class="slice-map" role="img" aria-label="@($"Slice with tiles {string.Join(", ", Tiles)}")">
+    @foreach (var (number, index) in Tiles.Select((x, i) => (x, i)))
+    {
+        <img src="@TileImageHelper.GetTileImage(number)" alt="" title="Tile @number" style="@Places[index]" loading="lazy" decoding="async"/>
+    }
+    <div class="slice-map-home" style="left: 30%; top: 66.667%">Home</div>
+</div>
+<MudText Typo="Typo.body2" Align="Align.Center">
+    @_value.Resources resources (@_value.OptimalResources optimal) · @_value.Influence influence (@_value.OptimalInfluence optimal)
+</MudText>
+<MudText Typo="Typo.caption" Align="Align.Center" Class="d-block">@_features</MudText>
+
+@code
+{
+    // From the left and top, in the order of the tiles of a slice
+    private static readonly string[] Places =
+    [
+        "left: 0; top: 50%", "left: 30%; top: 33.333%", "left: 60%; top: 50%", "left: 0; top: 16.667%",
+        "left: 30%; top: 0"
+    ];
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Tiles { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, TileDetails> Details { get; set; } = null!;
+
+    private SliceValue _value = SliceValue.None;
+    private string _features = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        var details = Tiles.Select(x => Details.GetValueOrDefault(x)).OfType<TileDetails>().ToList();
+        _value = details.Aggregate(SliceValue.None, (total, x) => total.Add(SliceValue.Of(x), 1));
+
+        var planets = details.SelectMany(x => x.Planets).ToList();
+        _features = string.Join(" · ", new[]
+        {
+            Name("wormhole", details.SelectMany(x => Split(x.Wormholes))),
+            Name("technology", planets.SelectMany(x => Split(x.TechSpecialties))),
+            Name("legendary", planets.Where(x => x.Legendary).Select(x => x.Name))
+        }.OfType<string>());
+    }
+
+    private static string? Name(string label, IEnumerable<string> found)
+    {
+        var names = found.ToList();
+        return names.Count == 0 ? null : $"{string.Join(", ", names)} {label}";
+    }
+
+    private static IEnumerable<string> Split<T>(T flags) where T : struct, Enum
+    {
+        return Enum.GetValues<T>().Where(x => Convert.ToInt32(x) != 0 && flags.HasFlag(x)).Select(x => x.ToString());
+    }
+}

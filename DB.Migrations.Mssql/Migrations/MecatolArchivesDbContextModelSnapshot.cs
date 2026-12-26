@@ -22,6 +22,36 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DraftExpansion", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExpansionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "ExpansionsIdentifier");
+
+                    b.HasIndex("ExpansionsIdentifier");
+
+                    b.ToTable("DraftExpansion");
+                });
+
+            modelBuilder.Entity("DraftFaction", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FactionsIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "FactionsIdentifier");
+
+                    b.HasIndex("FactionsIdentifier");
+
+                    b.ToTable("DraftFaction");
+                });
+
             modelBuilder.Entity("ExpansionFaction", b =>
                 {
                     b.Property<Guid>("ExpansionsIdentifier")
@@ -187,6 +217,69 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Map")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("PlayIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Slices")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("UtcCreated")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("PlayIdentifier");
+
+                    b.ToTable("Drafts");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPick", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("FactionIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("int");
+
+                    b.HasKey("DraftIdentifier", "Number");
+
+                    b.HasIndex("FactionIdentifier");
+
+                    b.ToTable("DraftPick");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlan", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -222,6 +315,24 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                             Identifier = new Guid("c25b7e49-83a0-4716-9fde-14a9360cb85d"),
                             Name = "Prebuilt"
                         });
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlayer", b =>
+                {
+                    b.Property<Guid>("DraftIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PersonIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DraftIdentifier", "Order");
+
+                    b.HasIndex("PersonIdentifier");
+
+                    b.ToTable("DraftPlayer");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Expansion", b =>
@@ -830,6 +941,36 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("PlayVariant");
                 });
 
+            modelBuilder.Entity("DraftExpansion", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany()
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
+                        .WithMany()
+                        .HasForeignKey("ExpansionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DraftFaction", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany()
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", null)
+                        .WithMany()
+                        .HasForeignKey("FactionsIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ExpansionFaction", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
@@ -918,6 +1059,47 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("PlaysIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
+                        .WithMany()
+                        .HasForeignKey("PlayIdentifier")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Play");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPick", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany("Picks")
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", null)
+                        .WithMany()
+                        .HasForeignKey("FactionIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlayer", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
+                        .WithMany("Players")
+                        .HasForeignKey("DraftIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Person", "Person")
+                        .WithMany()
+                        .HasForeignKey("PersonIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Person");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionIcon", b =>
@@ -1032,6 +1214,13 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("VariantsIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>
+                {
+                    b.Navigation("Picks");
+
+                    b.Navigation("Players");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlan", b =>

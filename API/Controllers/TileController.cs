@@ -37,12 +37,7 @@ public sealed class TileController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<Dictionary<string, ICollection<Guid>>>> GetExpansions()
     {
-        var tiles = await _db.Tiles
-            .Where(x => x.Expansions.Any())
-            .Select(x => new { x.Number, Expansions = x.Expansions.Select(y => y.Identifier).ToList() })
-            .ToListAsync();
-
-        return tiles.ToDictionary(x => x.Number, x => (ICollection<Guid>)x.Expansions);
+        return await _db.GetTileExpansionsAsync();
     }
 
     /// <summary>
@@ -71,28 +66,7 @@ public sealed class TileController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<Dictionary<string, TileDetails>>> GetDetails()
     {
-        // Only what is needed, as the images are large
-        var tiles = await _db.Tiles
-            .Where(x => x.HasDetails)
-            .Select(x => new { x.Number, x.HomeSystem, x.Anomalies, x.Wormholes, Planets = x.Planets.ToList() })
-            .ToListAsync();
-
-        return tiles.ToDictionary(x => x.Number, x => new TileDetails
-        {
-            HomeSystem = x.HomeSystem,
-            Anomalies = (Anomalies)x.Anomalies,
-            Wormholes = (Wormholes)x.Wormholes,
-            Planets = x.Planets.OrderBy(y => y.Position).Select(y => new Planet
-            {
-                Name = y.Name,
-                Resources = y.Resources,
-                Influence = y.Influence,
-                Traits = (PlanetTraits)y.Traits,
-                TechSpecialties = (TechSpecialties)y.TechSpecialties,
-                Legendary = y.Legendary,
-                SpaceStation = y.SpaceStation
-            }).ToList()
-        });
+        return await _db.GetTileDetailsAsync();
     }
 
     /// <summary>

@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using Hesketh.MecatolArchives.API.Auth;
+using Hesketh.MecatolArchives.API.Controllers;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,6 +105,9 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .Where(x => x.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Any(y => y != "GET") == true)
+            // Players do not log in, so are only held to it being their turn
+            .Where(x => x.Metadata.GetMetadata<ControllerActionDescriptor>() is not
+                { ControllerTypeInfo.Name: nameof(DraftController), ActionName: nameof(DraftController.PostPick) })
             .ToList();
 
         Assert.NotEmpty(endpoints);

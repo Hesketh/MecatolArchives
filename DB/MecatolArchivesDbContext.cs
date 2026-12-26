@@ -12,6 +12,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     }
 
     public DbSet<Colour> Colours { get; set; } = null!;
+    public DbSet<Draft> Drafts { get; set; } = null!;
     public DbSet<DraftPlan> DraftPlans { get; set; } = null!;
     public DbSet<Expansion> Expansions { get; set; } = null!;
     public DbSet<Faction> Factions { get; set; } = null!;
@@ -72,6 +73,41 @@ public sealed class MecatolArchivesDbContext : DbContext
             map.Property(x => x.Description).HasMaxLength(2000);
             map.Property(x => x.Tiles).HasMaxLength(1000);
             map.Navigation(x => x.Expansions).AutoInclude();
+        });
+
+        modelBuilder.Entity<Draft>(draft =>
+        {
+            draft.Property(x => x.Name).HasMaxLength(100);
+            draft.Property(x => x.Map).HasMaxLength(1000);
+            draft.Property(x => x.Slices).HasMaxLength(2000);
+            draft.Property(x => x.Revision).IsConcurrencyToken();
+            draft.HasMany(x => x.Factions).WithMany();
+            draft.HasMany(x => x.Expansions).WithMany();
+            draft.HasOne(x => x.Play).WithMany()
+                .HasForeignKey(x => x.PlayIdentifier)
+                .OnDelete(DeleteBehavior.SetNull);
+            draft.HasMany(x => x.Players).WithOne()
+                .HasForeignKey(x => x.DraftIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            draft.HasMany(x => x.Picks).WithOne()
+                .HasForeignKey(x => x.DraftIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DraftPlayer>(player =>
+        {
+            player.HasKey(x => new { x.DraftIdentifier, x.Order });
+            player.HasOne(x => x.Person).WithMany()
+                .HasForeignKey(x => x.PersonIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DraftPick>(pick =>
+        {
+            pick.HasKey(x => new { x.DraftIdentifier, x.Number });
+            pick.HasOne<Faction>().WithMany()
+                .HasForeignKey(x => x.FactionIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlayImage>(image =>

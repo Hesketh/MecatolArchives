@@ -73,10 +73,12 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
 
     /// <remarks>
     /// Deleting something that a game refers to would also remove it from the results of that game,
-    /// so this is refused when any games match <paramref name="usedBy"/>
+    /// so this is refused when any games match <paramref name="usedBy"/>. The same goes for drafts and
+    /// <paramref name="usedByDraft"/>.
     /// </remarks>
     //[HttpDelete("{identifier}")]
-    public async Task<IActionResult> DeleteAsync(Guid identifier, Expression<Func<Play, bool>>? usedBy = null)
+    public async Task<IActionResult> DeleteAsync(Guid identifier, Expression<Func<Play, bool>>? usedBy = null,
+        Expression<Func<Draft, bool>>? usedByDraft = null)
     {
         var entity = await _db.Set<TDatabase>().FirstOrDefaultAsync(x => x.Identifier == identifier);
         if (entity == null) return NotFound();
@@ -85,6 +87,12 @@ public sealed class CrudControllerHelper<TDatabase, TGet, TPut, TPost> : Control
         {
             var games = await _db.Plays.CountAsync(usedBy);
             if (games > 0) return Conflict($"It is used in {games} {(games == 1 ? "game" : "games")}");
+        }
+
+        if (usedByDraft != null)
+        {
+            var drafts = await _db.Drafts.CountAsync(usedByDraft);
+            if (drafts > 0) return Conflict($"It is used in {drafts} {(drafts == 1 ? "draft" : "drafts")}");
         }
 
         _db.Set<TDatabase>().Remove(entity);
