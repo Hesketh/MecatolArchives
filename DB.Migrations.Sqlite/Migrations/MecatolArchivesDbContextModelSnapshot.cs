@@ -724,6 +724,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<double>("RulesVersion")
                         .HasColumnType("REAL");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("UtcDate")
                         .HasColumnType("TEXT");
 

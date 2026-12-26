@@ -10,6 +10,9 @@ public class Play : IEntity, INamed
     public uint PointGoal { get; set; } = 10;
     public string? Map { get; set; } = null;
 
+    /// <remarks>As named by the API, with zero being finished</remarks>
+    public int Status { get; set; }
+
     public virtual ICollection<Player> Players { get; set; } = null!;
     public virtual ICollection<Expansion> Expansions { get; set; } = null!;
     public virtual ICollection<Variant> Variants { get; set; } = null!;

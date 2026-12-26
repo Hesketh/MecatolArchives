@@ -147,7 +147,7 @@
         var playerStatsLabels = new List<string>();
         var countingCurrentStreak = true;
 
-        foreach (var play in _playHistory.OrderByDescending(x => x.UtcDate))
+        foreach (var play in _playHistory.Where(x => x.Status == PlayStatus.Finished).OrderByDescending(x => x.UtcDate))
         {
             var player = play.Players.First(x => x.Person.Identifier == PersonIdentifier);
 

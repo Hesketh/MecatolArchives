@@ -207,20 +207,21 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
-    public async Task Completing_a_premade_draft_makes_a_game()
+    public async Task Starting_a_premade_draft_makes_a_game()
     {
         var setup = await NewDraft();
         var draft = await Drafts.CreateAsync(setup);
         await AssertFails(HttpStatusCode.Conflict, "Not everything has been picked",
-            () => Drafts.CompleteAsync(draft.Identifier));
+            () => Drafts.StartAsync(draft.Identifier));
         // The draft has its own copy of the map
         await Maps.DeleteAsync(setup.MapIdentifier!.Value);
         draft = await PickEverything(draft);
-        await AssertFails(HttpStatusCode.Unauthorized, null, () => Player.CompleteAsync(draft.Identifier));
+        await AssertFails(HttpStatusCode.Unauthorized, null, () => Player.StartAsync(draft.Identifier));
 
-        var play = await Plays.GetAsync((await Drafts.CompleteAsync(draft.Identifier)).Identifier);
+        var play = await Plays.GetAsync((await Drafts.StartAsync(draft.Identifier)).Identifier);
 
         Assert.Equal("Prebuilt", play.DraftPlan!.Name);
+        Assert.Equal(PlayStatus.InProgress, play.Status);
         Assert.Equal(3, play.Players.Count);
         Assert.All(play.Players, x =>
         {
@@ -234,19 +235,73 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
                 tiles[draft.Homes[draft.PickOf(player.Identifier, DraftCategory.Position)!.Value - 1]]);
 
         Assert.Equal(play.Identifier, (await Player.GetAsync(draft.Identifier)).PlayIdentifier);
-        await AssertFails(HttpStatusCode.Conflict, "The draft has been completed",
-            () => Drafts.CompleteAsync(draft.Identifier));
-        await AssertFails(HttpStatusCode.Conflict, "The draft has been completed",
+        await AssertFails(HttpStatusCode.Conflict, "The game has already been started",
+            () => Drafts.StartAsync(draft.Identifier));
+        await AssertFails(HttpStatusCode.Conflict, "The game has already been started",
             () => Drafts.UndoAsync(draft.Identifier, 9));
 
-        // Without the game, the draft can be completed again
+        // Without the game, the draft can be started again
         await Plays.DeleteAsync(play.Identifier);
         Assert.Null((await Player.GetAsync(draft.Identifier)).PlayIdentifier);
-        await Drafts.CompleteAsync(draft.Identifier);
+        await Drafts.StartAsync(draft.Identifier);
     }
 
     [Fact]
-    public async Task Completing_a_milty_draft_puts_the_slices_on_the_map()
+    public async Task Games_in_progress_only_count_once_they_are_finished()
+    {
+        var draft = await PickEverything(await Drafts.CreateAsync(await NewDraft()));
+        var play = await Drafts.StartAsync(draft.Identifier);
+        var players = play.Players.Select(x => x.Person.Identifier).ToList();
+        async Task<int> Played() => (await Statistics.GetPersonFactionStatistics(players[0])).Overall.Plays;
+
+        await AssertFails(HttpStatusCode.BadRequest, "Somebody must have won", () => Plays.FinishAsync(play.Identifier, []));
+        await AssertFails(HttpStatusCode.BadRequest, "The winner must be one of the players",
+            () => Plays.FinishAsync(play.Identifier, [Guid.NewGuid()]));
+        await AssertFails(HttpStatusCode.Unauthorized, null,
+            () => CreateClients("nonsense").GetRequiredService<PlayClient>().FinishAsync(play.Identifier, players));
+        Assert.Equal(0, await Played());
+
+        await Plays.FinishAsync(play.Identifier, [players[0]]);
+
+        Assert.Equal(1, await Played());
+        play = await Plays.GetAsync(play.Identifier);
+        Assert.Equal(PlayStatus.Finished, play.Status);
+        Assert.Equal(players[0], Assert.Single(play.Players, x => x.Winner).Person.Identifier);
+        await AssertFails(HttpStatusCode.Conflict, "The game is not in progress", () => Plays.AbandonAsync(play.Identifier));
+    }
+
+    [Fact]
+    public async Task Abandoned_games_are_kept_without_a_result()
+    {
+        var draft = await PickEverything(await Drafts.CreateAsync(await NewDraft()));
+        var play = await Drafts.StartAsync(draft.Identifier);
+
+        await Plays.AbandonAsync(play.Identifier);
+
+        Assert.Equal(PlayStatus.Abandoned, (await Plays.GetAsync(play.Identifier)).Status);
+        await AssertFails(HttpStatusCode.Conflict, "The game is not in progress",
+            () => Plays.FinishAsync(play.Identifier, [play.Players.First().Person.Identifier]));
+    }
+
+    [Fact]
+    public async Task Editing_a_game_in_progress_only_changes_the_colours_of_its_players()
+    {
+        var draft = await PickEverything(await Drafts.CreateAsync(await NewDraft()));
+        var play = await Drafts.StartAsync(draft.Identifier);
+        var colour = await CreateColour();
+        var change = new Hesketh.MecatolArchives.API.Data.Put.Play(play) { PointGoal = 14 };
+        foreach (var player in change.Players)
+            (player.Points, player.Winner, player.ColourIdentifier) = (9, true, colour.Identifier);
+
+        await Plays.UpdateAsync(change);
+
+        play = await Plays.GetAsync(play.Identifier);
+        Assert.Equal((14u, PlayStatus.InProgress), (play.PointGoal, play.Status));
+        Assert.All(play.Players, x => Assert.Equal((0u, false, colour.Identifier), (x.Points, x.Winner, x.Colour.Identifier)));
+    }
+
+    [Fact]
+    public async Task Starting_a_milty_draft_puts_the_slices_on_the_map()
     {
         var setup = await NewMiltyDraft();
         var draft = await Drafts.CreateAsync(setup);
@@ -254,7 +309,7 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.Equal(12, draft.TotalPicks);
 
         draft = await PickEverything(draft);
-        var play = await Drafts.CompleteAsync(draft.Identifier);
+        var play = await Drafts.StartAsync(draft.Identifier);
 
         Assert.Equal("Milty", play.DraftPlan!.Name);
         Assert.Equal(setup.ExpansionIdentifiers, play.Expansions.Select(x => x.Identifier));

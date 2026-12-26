@@ -26,5 +26,21 @@ namespace Hesketh.MecatolArchives.API.Client.Clients
         {
             return await GetAsync<ICollection<Play>>($"{Endpoint}/faction={factionIdentifier}");
         }
+
+        /// <summary>
+        /// Records who won a game that is in progress
+        /// </summary>
+        public Task FinishAsync(Guid identifier, IEnumerable<Guid> winners)
+        {
+            return PostAsync($"{Endpoint}/{identifier}/finish", new Post.FinishPlay { WinnerIdentifiers = winners.ToList() });
+        }
+
+        /// <summary>
+        /// Stops a game that is in progress without a result
+        /// </summary>
+        public Task AbandonAsync(Guid identifier)
+        {
+            return PostAsync($"{Endpoint}/{identifier}/abandon", new { });
+        }
     }
 }

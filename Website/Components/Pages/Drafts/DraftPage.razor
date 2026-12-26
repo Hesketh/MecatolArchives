@@ -40,14 +40,14 @@ else
             @if (Authenticated && _draft.PlayIdentifier == null)
             {
                 <MudButton StartIcon="@Icons.Material.Filled.Undo" Disabled="@(_busy || _draft.Picks.Count == 0)" OnClick="Undo">Undo last pick</MudButton>
-                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@(_busy || !_draft.IsFinished)" OnClick="Complete">Complete draft</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@(_busy || !_draft.IsFinished)" OnClick="Start">Start game</MudButton>
             }
         </div>
 
         @if (_draft.PlayIdentifier != null)
         {
             <MudAlert Severity="Severity.Success">
-                The draft is complete. <MudLink Href="@($"games/{_draft.PlayIdentifier}")">See the game</MudLink>
+                The game has started. <MudLink Href="@($"games/{_draft.PlayIdentifier}")">See the game</MudLink>
             </MudAlert>
         }
         else if (_draft.CurrentPlayer is { } current)
@@ -59,7 +59,7 @@ else
         }
         else
         {
-            <MudAlert Severity="Severity.Success">Everything has been picked. An admin can now complete the draft.</MudAlert>
+            <MudAlert Severity="Severity.Success">Everything has been picked. An admin can now start the game.</MudAlert>
         }
 
         <MudSimpleTable Dense="true" Class="mt-4" Style="overflow-x: auto">
@@ -362,14 +362,14 @@ else
         await Change(() => DraftClient.UndoAsync(Identifier, last.Number), "Could not undo the pick");
     }
 
-    private async Task Complete()
+    private async Task Start()
     {
-        if (await DialogService.ShowMessageBox("Complete draft",
-                "This makes a game from the draft, after which picks can no longer be undone.", "Complete", "Cancel") != true)
+        if (await DialogService.ShowMessageBox("Start game",
+                "This starts a game from the draft, after which picks can no longer be undone.", "Start", "Cancel") != true)
             return;
 
         Play? play = null;
-        await Change(async () => play = await DraftClient.CompleteAsync(Identifier), "Could not complete the draft");
+        await Change(async () => play = await DraftClient.StartAsync(Identifier), "Could not start the game");
         if (play != null) NavigationManager.NavigateTo($"games/{play.Identifier}");
     }
 

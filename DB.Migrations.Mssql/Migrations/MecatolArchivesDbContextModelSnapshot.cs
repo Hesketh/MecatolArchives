@@ -729,6 +729,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<double>("RulesVersion")
                         .HasColumnType("float");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UtcDate")
                         .HasColumnType("datetime2");
 

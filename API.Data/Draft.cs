@@ -132,7 +132,7 @@ public sealed class Draft : IEntity
     /// <returns>Why a pick cannot be made, or null if it can</returns>
     public string? FindProblem(DraftPick pick)
     {
-        if (PlayIdentifier != null) return "The draft has been completed";
+        if (PlayIdentifier != null) return "The game has already been started";
         if (CurrentPlayer == null) return "Everything has been picked";
         if (pick.Number != Picks.Count + 1) return "The draft has moved on since then";
         if (pick.PersonIdentifier != CurrentPlayer.Identifier) return $"It is the turn of {CurrentPlayer.Name}";

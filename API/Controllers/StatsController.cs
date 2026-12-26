@@ -31,7 +31,7 @@ public sealed class StatsController : ControllerBase
         foreach (var play in _db.Plays.Include(x => x.Players)
                      .ThenInclude(x => x.Faction)
                      .Include(x => x.Players).ThenInclude(x => x.Person)
-                     .Where(x => x.Players.Any(y => y.Winner)))
+                     .Where(x => x.Status == (int)PlayStatus.Finished && x.Players.Any(y => y.Winner)))
         {
             foreach (var player in play.Players.Where(x => x.Person.Identifier == personIdentifier))
             {
@@ -120,7 +120,7 @@ public sealed class StatsController : ControllerBase
         foreach (var play in _db.Plays.Include(x => x.Players)
                      .ThenInclude(x => x.Person)
                      .Include(x => x.Players).ThenInclude(x => x.Faction)
-                     .Where(x => x.Players.Any(y => y.Winner)))
+                     .Where(x => x.Status == (int)PlayStatus.Finished && x.Players.Any(y => y.Winner)))
         {
             foreach (var player in play.Players.Where(x => x.Faction.Identifier == factionIdentifier))
             {
@@ -158,7 +158,8 @@ public sealed class StatsController : ControllerBase
 
     private IQueryable<DBM.Play> GetFinishedPlays(PlayFilter filter)
     {
-        return _db.Plays.Where(x => x.Players.Any(y => y.Winner)).Matching(filter);
+        return _db.Plays.Where(x => x.Status == (int)PlayStatus.Finished && x.Players.Any(y => y.Winner))
+            .Matching(filter);
     }
 
     private static void AddResult(Statistic stats, DBM.Play play, DBM.Player player)

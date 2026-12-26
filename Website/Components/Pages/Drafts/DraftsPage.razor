@@ -72,8 +72,8 @@
 
     private static string Describe(Draft draft)
     {
-        if (draft.PlayIdentifier != null) return "Completed";
-        return draft.IsFinished ? "Ready to complete" : $"{draft.Picks.Count} of {draft.TotalPicks} picks";
+        if (draft.PlayIdentifier != null) return "Game started";
+        return draft.IsFinished ? "Ready to start" : $"{draft.Picks.Count} of {draft.TotalPicks} picks";
     }
 
     private async Task Delete(Draft draft)

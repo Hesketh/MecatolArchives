@@ -53,11 +53,15 @@
     }
 
     /// <summary>
-    /// Finds what has not been recorded, so that incomplete games stand out
+    /// Finds what has not been recorded, or whether there is no result yet, so that incomplete games stand out
     /// </summary>
     private static IEnumerable<(string Problem, Color Colour)> GetProblems(Play play)
     {
-        if (!play.Players.Any(x => x.Winner))
+        if (play.Status == PlayStatus.InProgress)
+            yield return ("In Progress", Color.Success);
+        else if (play.Status == PlayStatus.Abandoned)
+            yield return ("Abandoned", Color.Default);
+        else if (!play.Players.Any(x => x.Winner))
             yield return ("No Winner", Color.Error);
         if (play.Players.Any(x => x.Person.Identifier == Person.UnknownIdentifier))
             yield return ("Missing Players", Color.Warning);

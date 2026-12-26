@@ -200,7 +200,24 @@ public sealed class PlayController : ControllerBase
         entity.Expansions = await _db.Expansions.Where(x => model.ExpansionIdentifiers.Contains(x.Identifier)).ToListAsync();
         if (entity.Expansions.Count != model.ExpansionIdentifiers.Count)
             return NotFound("Expansions could not be located");
-        
+
+        if (entity.Status == (int)Data.PlayStatus.InProgress)
+        {
+            // The companion keeps track of everything else about the players until the game is finished
+            foreach (var player in entity.Players)
+            {
+                var colour = model.Players.FirstOrDefault(x => x.PersonIdentifier == player.Person.Identifier)?.ColourIdentifier;
+                if (colour == null || colour == player.Colour.Identifier) continue;
+
+                var found = await _db.Colours.FirstOrDefaultAsync(x => x.Identifier == colour);
+                if (found == null) return NotFound("Player colour could not be found");
+                player.Colour = found;
+            }
+
+            await _db.SaveChangesAsync();
+            return Ok(entity.ToTransfer());
+        }
+
         entity.Players.Clear();
         foreach (var playerPost in model.Players)
         {
@@ -231,6 +248,47 @@ public sealed class PlayController : ControllerBase
 
         var mapped = entity.ToTransfer();
         return Ok(mapped);
+    }
+
+    /// <summary>
+    /// Records who won a game that is in progress, after which it counts towards statistics
+    /// </summary>
+    [HttpPost("{identifier}/finish")]
+    public async Task<IActionResult> Finish(Guid identifier, Data.Post.FinishPlay model)
+    {
+        var play = await LoadWithPlayersAsync(identifier);
+        if (play == null) return NotFound();
+        if (play.Status != (int)Data.PlayStatus.InProgress) return Conflict("The game is not in progress");
+        if (model.WinnerIdentifiers.Count == 0) return BadRequest("Somebody must have won");
+        if (model.WinnerIdentifiers.Any(x => play.Players.All(y => y.Person.Identifier != x)))
+            return BadRequest("The winner must be one of the players");
+
+        foreach (var player in play.Players)
+            player.Winner = model.WinnerIdentifiers.Contains(player.Person.Identifier);
+        play.Status = (int)Data.PlayStatus.Finished;
+        await _db.SaveChangesAsync();
+        return Ok();
+    }
+
+    /// <summary>
+    /// Stops a game that is in progress without a result
+    /// </summary>
+    [HttpPost("{identifier}/abandon")]
+    public async Task<IActionResult> Abandon(Guid identifier)
+    {
+        var play = await LoadWithPlayersAsync(identifier);
+        if (play == null) return NotFound();
+        if (play.Status != (int)Data.PlayStatus.InProgress) return Conflict("The game is not in progress");
+
+        play.Status = (int)Data.PlayStatus.Abandoned;
+        await _db.SaveChangesAsync();
+        return Ok();
+    }
+
+    private Task<Play?> LoadWithPlayersAsync(Guid identifier)
+    {
+        return _db.Plays.Include(x => x.Players).ThenInclude(x => x.Person)
+            .FirstOrDefaultAsync(x => x.Identifier == identifier);
     }
 
     [HttpDelete("{identifier}")]

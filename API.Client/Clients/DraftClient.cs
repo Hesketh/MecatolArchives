@@ -63,10 +63,10 @@ public sealed class DraftClient : Client
         return DeleteAsync($"drafts/{identifier}/picks/{number}");
     }
 
-    /// <returns>The game that was made from the draft</returns>
-    public Task<Play> CompleteAsync(Guid identifier)
+    /// <returns>The game that is now in progress</returns>
+    public Task<Play> StartAsync(Guid identifier)
     {
-        return PostAsync<Play, object>($"drafts/{identifier}/complete", new { });
+        return PostAsync<Play, object>($"drafts/{identifier}/start", new { });
     }
 
     public Task DeleteAsync(Guid identifier)

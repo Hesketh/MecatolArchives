@@ -247,6 +247,7 @@ public static class EntityMapper
         RulesVersion = entity.RulesVersion,
         PointGoal = entity.PointGoal,
         Map = entity.Map,
+        Status = (DTM.PlayStatus)entity.Status,
         Players = entity.Players
             .Select(x => x.ToTransfer())
             .OrderByDescending(x => x.Winner)

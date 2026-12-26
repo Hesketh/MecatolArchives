@@ -44,12 +44,12 @@ public sealed class MigrationTests
             var existing = await AddExpansion(db, "Existing");
             await db.SaveChangesAsync(cancel);
 
-            full = AddPlay(db, "Build - Milty", "Draft - Milty", "HB - Absols Agendas", "HR - No Support Swaps",
+            full = await AddPlay(db, "Build - Milty", "Draft - Milty", "HB - Absols Agendas", "HR - No Support Swaps",
                 "HR - Public Objectives Visible", "Mode - Standard", "4 / 4 / 4");
-            plain = AddPlay(db, "Competitive", "Alliance");
-            custom = AddPlay(db, "Build - Custom", "Draft - Snake", "HB - Existing");
+            plain = await AddPlay(db, "Competitive", "Alliance");
+            custom = await AddPlay(db, "Build - Custom", "Draft - Snake", "HB - Existing");
             db.Plays.Local.Single(x => x.Identifier == custom).Expansions = [existing];
-            none = AddPlay(db);
+            none = await AddPlay(db);
             await db.SaveChangesAsync(cancel);
         }
 
@@ -93,11 +93,8 @@ public sealed class MigrationTests
             var faction = new Faction { Identifier = await db.Factions.Select(x => x.Identifier).FirstAsync(cancel) };
             db.Attach(faction);
             var colour = await db.Colours.FirstAsync(cancel);
-            db.Plays.Add(new Play
-            {
-                Players = new[] { unknown, unknown, known }.Select((person, index) => new Player
-                    { Person = person, Faction = faction, Colour = colour, Points = (uint)index }).ToList()
-            });
+            (await InsertPlay(db)).Players = new[] { unknown, unknown, known }.Select((person, index) => new Player
+                { Person = person, Faction = faction, Colour = colour, Points = (uint)index }).ToList();
             await db.SaveChangesAsync(cancel);
         }
 
@@ -179,8 +176,8 @@ public sealed class MigrationTests
             // One faction was deleted, and the new expansion had already been added by hand
             await db.Database.ExecuteSqlRawAsync("DELETE FROM Factions WHERE Name = 'The Nomad'", cancel);
             var added = await AddExpansion(db, "Thunders Edge");
-            var play = new Play { Expansions = [added] };
-            db.Plays.Add(play);
+            var play = await InsertPlay(db);
+            play.Expansions = [added];
             await db.SaveChangesAsync(cancel);
             game = play.Identifier;
         }
@@ -253,11 +250,24 @@ public sealed class MigrationTests
         return expansion;
     }
 
-    private static Guid AddPlay(MecatolArchivesDbContext db, params string[] variants)
+    /// <summary>
+    /// Adds a game with SQL, as later columns are not there yet
+    /// </summary>
+    private static async Task<Play> InsertPlay(MecatolArchivesDbContext db)
     {
-        var play = new Play { Variants = db.Variants.Where(x => variants.Contains(x.Name)).ToList() };
+        var play = new Play { Identifier = Guid.NewGuid() };
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO Plays (Identifier, UtcDate, RulesVersion, PointGoal) VALUES ({play.Identifier}, {play.UtcDate}, 1.0, 10)",
+            TestContext.Current.CancellationToken);
+        db.Attach(play);
+        return play;
+    }
+
+    private static async Task<Guid> AddPlay(MecatolArchivesDbContext db, params string[] variants)
+    {
+        var play = await InsertPlay(db);
+        play.Variants = await db.Variants.Where(x => variants.Contains(x.Name)).ToListAsync(TestContext.Current.CancellationToken);
         Assert.Equal(variants.Length, play.Variants.Count);
-        db.Plays.Add(play);
         return play.Identifier;
     }
 
@@ -267,6 +277,8 @@ public sealed class MigrationTests
         var play = await db.Plays.Include(x => x.DraftPlan).Include(x => x.HouseRules).Include(x => x.Variants)
             .Include(x => x.Expansions)
             .SingleAsync(x => x.Identifier == identifier, TestContext.Current.CancellationToken);
+        // Every game was over by the time that it was recorded
+        Assert.Equal((int)API.Data.PlayStatus.Finished, play.Status);
         Assert.Equal(draftPlan, play.DraftPlan?.Name);
         Assert.Equal(houseRules, play.HouseRules.Select(x => x.Name).Order());
         Assert.Equal(variants, play.Variants.Select(x => x.Name).Order());

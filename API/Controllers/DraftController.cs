@@ -91,6 +91,8 @@ public sealed class DraftController : ControllerBase
 
         var entity = new DBM.Draft
         {
+            // Knowing this is all that it takes to pick, so it must not be guessable from that of another draft
+            Identifier = Guid.NewGuid(),
             Name = model.Name.Trim(),
             UtcCreated = DateTime.UtcNow,
             Kind = (int)model.Kind,
@@ -164,7 +166,7 @@ public sealed class DraftController : ControllerBase
     {
         var entity = await LoadAsync(identifier);
         if (entity == null) return NotFound();
-        if (entity.PlayIdentifier != null) return Conflict("The draft has been completed");
+        if (entity.PlayIdentifier != null) return Conflict("The game has already been started");
 
         var latest = entity.Picks.MaxBy(x => x.Number);
         if (latest == null || latest.Number != number) return Conflict(MovedOn);
@@ -174,14 +176,14 @@ public sealed class DraftController : ControllerBase
     }
 
     /// <summary>
-    /// Makes a game from a draft in which everything has been picked
+    /// Starts a game from a draft in which everything has been picked
     /// </summary>
-    [HttpPost("{identifier}/complete")]
-    public async Task<ActionResult<Data.Play>> Complete(Guid identifier)
+    [HttpPost("{identifier}/start")]
+    public async Task<ActionResult<Data.Play>> Start(Guid identifier)
     {
         var entity = await LoadAsync(identifier);
         if (entity == null) return NotFound();
-        if (entity.PlayIdentifier != null) return Conflict("The draft has been completed");
+        if (entity.PlayIdentifier != null) return Conflict("The game has already been started");
 
         var draft = entity.ToTransfer();
         if (!draft.IsFinished) return Conflict("Not everything has been picked");
@@ -191,6 +193,7 @@ public sealed class DraftController : ControllerBase
         var play = new DBM.Play
         {
             UtcDate = DateTime.UtcNow,
+            Status = (int)PlayStatus.InProgress,
             Map = draft.BuildMap(),
             Expansions = entity.Expansions.ToList(),
             Variants = [],

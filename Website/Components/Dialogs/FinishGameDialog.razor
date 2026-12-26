@@ -1,0 +1,45 @@
+@using Hesketh.MecatolArchives.API.Data
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">Who won? The game will then count towards statistics.</MudText>
+        @foreach (var player in Players)
+        {
+            <div @key="player.Person.Identifier">
+                <MudCheckBox T="bool" Value="@_winners.Contains(player.Person.Identifier)" ValueChanged="@(x => Set(player.Person.Identifier, x))"
+                             Label="@($"{player.Person.Name} ({player.Points} VP)")"/>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Disabled="@(_winners.Count == 0)" OnClick="@(() => MudDialog.Close(DialogResult.Ok(_winners)))">Finish game</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public ICollection<Player> Players { get; set; } = [];
+
+    /// <summary>
+    /// Who to have chosen to begin with, or null for whoever has the most points
+    /// </summary>
+    [Parameter] public Guid? Winner { get; set; }
+
+    private readonly HashSet<Guid> _winners = [];
+
+    protected override void OnInitialized()
+    {
+        var most = Players.Where(x => !x.Eliminated).MaxBy(x => x.Points);
+        if ((Winner ?? (most?.Points > 0 ? most.Person.Identifier : null)) is { } winner)
+            _winners.Add(winner);
+    }
+
+    private void Set(Guid person, bool won)
+    {
+        if (won) _winners.Add(person);
+        else _winners.Remove(person);
+    }
+}

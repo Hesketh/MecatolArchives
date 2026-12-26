@@ -79,6 +79,8 @@ public sealed class PlayTests(SqliteApiFactory factory) : ApiTest(factory)
             await CreatePlayer(winner: true)
         ]);
 
+        // Only those that come from a draft start out in progress
+        Assert.Equal(PlayStatus.Finished, play.Status);
         Assert.Equal([true, false, false], (await Plays.GetAsync(play.Identifier)).Players.Select(x => x.Winner));
     }
 
