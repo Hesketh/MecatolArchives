@@ -25,6 +25,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Play> Plays { get; set; } = null!;
     public DbSet<PlayImage> PlayImages { get; set; } = null!;
     public DbSet<Player> Players { get; set; } = null!;
+    public DbSet<PublicObjective> PublicObjectives { get; set; } = null!;
     public DbSet<Tile> Tiles { get; set; } = null!;
     public DbSet<Variant> Variants { get; set; } = null!;
 
@@ -68,6 +69,14 @@ public sealed class MecatolArchivesDbContext : DbContext
 
         // Wanted wherever an event is, including as part of a game
         modelBuilder.Entity<GalacticEvent>().Navigation(x => x.Expansions).AutoInclude();
+
+        modelBuilder.Entity<PublicObjective>(objective =>
+        {
+            objective.Property(x => x.Description).HasMaxLength(2000);
+            objective.HasOne(x => x.Expansion).WithMany(x => x.PublicObjectives)
+                .HasForeignKey(x => x.ExpansionIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<Map>(map =>
         {

@@ -935,6 +935,33 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("Players");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PublicObjective", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ExpansionIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("ExpansionIdentifier");
+
+                    b.ToTable("PublicObjectives");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Tile", b =>
                 {
                     b.Property<string>("Number")
@@ -1389,6 +1416,16 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Navigation("Play");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.PublicObjective", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", "Expansion")
+                        .WithMany("PublicObjectives")
+                        .HasForeignKey("ExpansionIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Expansion");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.TilePlanet", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Tile", null)
@@ -1445,6 +1482,11 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.DraftPlan", b =>
                 {
                     b.Navigation("Plays");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Expansion", b =>
+                {
+                    b.Navigation("PublicObjectives");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Play", b =>

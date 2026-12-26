@@ -1,0 +1,145 @@
+@page "/data/public-objectives"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject PublicObjectiveClient PublicObjectiveClient
+@inject ExpansionClient ExpansionClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Public Objectives</PageTitle>
+
+<MudDataGrid T="PublicObjective" Items="@_objectives"
+             ReadOnly="@(!Authenticated)"
+             EditMode="DataGridEditMode.Form"
+             CommittedItemChanges="CommitItemChanges"
+             EditTrigger="DataGridEditTrigger.Manual"
+             @ref="_dataGrid">
+    <ColGroup>
+        <col style="width: auto"/>
+        <col style="width: auto"/>
+        <col style="width: 100px"/>
+        <col style="width: auto"/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <col style="width: 100px"/>
+        }
+    </ColGroup>
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">PUBLIC OBJECTIVES</MudText>
+        <MudSpacer/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Add" aria-label="Add public objective" OnClick="CreateNew"/>
+        }
+    </ToolBarContent>
+    <Columns>
+        <PropertyColumn Property="x => x.Name"/>
+        <TemplateColumn Title="Description" Sortable="false">
+            <CellTemplate>
+                <MudText Typo="Typo.body2" Style="white-space: pre-line">@context.Item.Description</MudText>
+            </CellTemplate>
+            <EditTemplate>
+                <MudTextField T="string?" @bind-Value="context.Item.Description" Label="Description" Lines="4" MaxLength="2000" Counter="2000"/>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Points" SortBy="x => x.Points">
+            <CellTemplate>
+                @context.Item.Points
+            </CellTemplate>
+            <EditTemplate>
+                <MudNumericField T="int" @bind-Value="context.Item.Points" Label="Points" Min="1"/>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Expansion" SortBy="x => NameExpansion(x.ExpansionIdentifier)">
+            <CellTemplate>
+                @NameExpansion(context.Item.ExpansionIdentifier)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="Guid?" @bind-Value="context.Item.ExpansionIdentifier" Label="Expansion" Clearable="true"
+                           HelperText="Leave empty for the base game" ToStringFunc="NameExpansion">
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || context.Item.ExpansionIdentifier == x.Identifier))
+                    {
+                        <MudSelectItem T="Guid?" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@context.Actions.StartEditingItemAsync"/>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code
+{
+    private MudDataGrid<PublicObjective> _dataGrid = null!;
+    private List<PublicObjective> _objectives = [];
+    private List<Expansion> _expansions = [];
+
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _expansions = (await ExpansionClient.GetAsync()).ToList();
+        _objectives = (await PublicObjectiveClient.GetAsync()).ToList();
+    }
+
+    private string? NameExpansion(Guid? identifier)
+    {
+        return _expansions.FirstOrDefault(x => x.Identifier == identifier)?.Name;
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(PublicObjective objective)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {objective.Name}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => PublicObjectiveClient.DeleteAsync(objective.Identifier), $"Could not delete {objective.Name}");
+        await Refresh();
+    }
+
+    private async Task CreateNew()
+    {
+        await _dataGrid.SetEditingItemAsync(new PublicObjective());
+        StateHasChanged();
+    }
+
+    private async Task CommitItemChanges(PublicObjective objective)
+    {
+        await Snackbar.TryAsync(async () =>
+        {
+            if (objective.Identifier != Guid.Empty)
+            {
+                await PublicObjectiveClient.UpdateAsync(objective);
+            }
+            else
+            {
+                await PublicObjectiveClient.CreateAsync(new API.Data.Post.PublicObjective
+                {
+                    Name = objective.Name,
+                    Description = objective.Description,
+                    Points = objective.Points,
+                    ExpansionIdentifier = objective.ExpansionIdentifier
+                });
+            }
+        }, $"Could not save {objective.Name}");
+
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
+    }
+}

@@ -111,6 +111,33 @@ public static class EntityMapper
     }
     #endregion
 
+    #region PublicObjective
+    public static DTM.PublicObjective ToTransfer(this DBM.PublicObjective entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name,
+        Description = entity.Description,
+        Points = entity.Points,
+        ExpansionIdentifier = entity.ExpansionIdentifier
+    };
+
+    public static DBM.PublicObjective ToEntity(this DTPost.PublicObjective model) => new()
+    {
+        Name = model.Name,
+        Description = model.Description,
+        Points = model.Points,
+        ExpansionIdentifier = model.ExpansionIdentifier
+    };
+
+    public static void ApplyTo(this DTM.PublicObjective model, DBM.PublicObjective entity)
+    {
+        entity.Name = model.Name;
+        entity.Description = model.Description;
+        entity.Points = model.Points;
+        entity.ExpansionIdentifier = model.ExpansionIdentifier;
+    }
+    #endregion
+
     #region Map
     public static DTM.Map ToTransfer(this DBM.Map entity) => new()
     {

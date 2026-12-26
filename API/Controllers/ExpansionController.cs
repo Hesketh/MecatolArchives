@@ -56,6 +56,9 @@ public sealed class ExpansionController : ControllerBase
         if (await _db.GalacticEvents.AnyAsync(x => x.Expansions.Any(y => y.Identifier == identifier)))
             return Conflict("It has galactic events");
 
+        if (await _db.PublicObjectives.AnyAsync(x => x.ExpansionIdentifier == identifier))
+            return Conflict("It has public objectives");
+
         return await _crud.DeleteAsync(identifier,
             play => play.Expansions.Any(x => x.Identifier == identifier),
             draft => draft.Expansions.Any(x => x.Identifier == identifier));
