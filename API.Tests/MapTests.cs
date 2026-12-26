@@ -53,6 +53,15 @@ public sealed class MapTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Hyperlanes_stay_turned_in_saved_maps()
+    {
+        const string tiles = "{18} 83A2 500-4 905";
+        var created = await Maps.CreateAsync(NewMap(tiles));
+
+        Assert.Equal(tiles, (await Maps.GetAsync(created.Identifier)).Tiles);
+    }
+
+    [Fact]
     public async Task The_expansions_of_a_map_follow_those_of_its_tiles()
     {
         await AddTile("901");

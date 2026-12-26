@@ -69,13 +69,13 @@
             <div class="map-board" style="@_boardStyle" role="group" aria-label="Map being designed">
                 @foreach (var slot in _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused))
                 {
-                    var number = slot.Kind == MapSlotKind.Open ? _tiles.GetValueOrDefault(slot.Index) : slot.Number;
                     var open = slot.Kind is MapSlotKind.Open or MapSlotKind.Home;
-                    if (slot.Kind == MapSlotKind.Home)
-                        number = _tiles.GetValueOrDefault(slot.Index);
+                    var placed = open ? _tiles.GetValueOrDefault(slot.Index) : null;
+                    var number = open ? placed?.Number : slot.Number;
+                    var rotation = placed?.Rotation ?? slot.Rotation;
 
                     <div @key="slot.Index"
-                         class="@SlotClass(slot, number)" style="@SlotStyle(slot)" title="@SlotTitle(slot, number)"
+                         class="@SlotClass(slot, number)" style="@SlotStyle(slot)" title="@SlotTitle(slot, number, rotation)"
                          draggable="@(open && number != null ? "true" : "false")"
                          @ondragstart="@(() => StartDrag(number, slot.Index))"
                          @ondragover:preventDefault="open"
@@ -84,7 +84,7 @@
                         @if (number != null && _images.Contains(number))
                         {
                             <img src="@TileImageHelper.GetTileImage(number)" alt="Tile @number" draggable="false"
-                                 style="@($"transform: rotate({slot.Rotation * 60}deg)")"/>
+                                 style="@($"transform: rotate({rotation * 60}deg)")"/>
                         }
                         else
                         {
@@ -92,25 +92,44 @@
                                 <span>@(slot.Kind == MapSlotKind.Home ? $"P{HomeNumber(slot)}" : number)</span>
                             </div>
                         }
+                        @if (placed != null && IsHyperlane(placed.Number))
+                        {
+                            <button type="button" class="map-board-turn" title="Turn tile @number" aria-label="@($"Turn tile {number}")"
+                                    @onclick="@(() => Turn(slot.Index))" @onclick:stopPropagation="true">
+                                <MudIcon Icon="@Icons.Material.Filled.RotateRight" Size="Size.Small"/>
+                            </button>
+                        }
                     </div>
                 }
             </div>
             <MudText Typo="Typo.caption" Class="d-block mt-2">
                 Drag tiles onto the map, between places on it, or back to the list to take them off. You can also click a tile and then where it should go.
+                Hyperlanes have a button that turns them.
             </MudText>
         </MudItem>
 
         <MudItem xs="12" md="4">
-            <div class="d-flex align-center justify-space-between">
-                <MudText Typo="Typo.subtitle2">@(_showHomes ? "HOME SYSTEMS" : "TILES") (@_palette.Count)</MudText>
-                <MudSwitch T="bool" Value="_showHomes" ValueChanged="ShowHomes" Color="Color.Primary" Label="Home systems"/>
-            </div>
-            @if (_showHomes)
-            {
-                <MudText Typo="Typo.caption" Class="d-block mb-2">
-                    These go in the home positions. They are the tiles marked as home systems under Data &gt; Tiles, or given to a faction.
-                </MudText>
-            }
+            <MudSelect T="PaletteKind" Label="Show" Value="_shownKind" ValueChanged="ShowKind" ToStringFunc="NameKind">
+                @foreach (var kind in Enum.GetValues<PaletteKind>())
+                {
+                    <MudSelectItem T="PaletteKind" Value="@kind">@NameKind(kind)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudText Typo="Typo.caption" Class="d-block my-2">
+                @switch (_shownKind)
+                {
+                    case PaletteKind.Homes:
+                        <text>These go in the home positions. They are the tiles marked as home systems under Data &gt; Tiles, or given to a faction.</text>
+                        break;
+                    case PaletteKind.Hyperlanes:
+                        <text>These join systems that are apart, and can be placed more than once. What they join is set under Data &gt; Tiles.</text>
+                        break;
+                }
+                @if (_unusable.Count > 0)
+                {
+                    <text> Left out as map strings can only have tiles named with up to four digits, or starting with HYP: @string.Join(", ", _unusable).</text>
+                }
+            </MudText>
             @if (_picked is { From: { } from })
             {
                 <MudButton Size="Size.Small" Variant="MudBlazor.Variant.Outlined" OnClick="@(() => Remove(from))">
@@ -183,13 +202,23 @@
 
 @code
 {
+    private enum PaletteKind
+    {
+        Systems,
+        Homes,
+        Hyperlanes
+    }
+
     private sealed record Picked(string Number, int? From);
+
+    /// <param name="Rotation">Clockwise, in sixths of a turn</param>
+    private sealed record Placed(string Number, int Rotation = 0);
 
     /// <summary>
     /// What had not been saved when logging in
     /// </summary>
     private sealed record Draft(Guid? Identifier, DateTime SavedUtc, int PlayerCount, Guid[] Expansions,
-        Dictionary<int, string> Tiles, bool ShowHomes, string Name, string? Description);
+        string? Tiles, PaletteKind Shown, string Name, string? Description);
 
     private const string DraftKey = "MapDraft";
 
@@ -208,7 +237,7 @@
 
     private IReadOnlyCollection<Guid> _selected = [];
     private MapLayout _layout = MapLayout.For(6);
-    private readonly Dictionary<int, string> _tiles = [];
+    private readonly Dictionary<int, Placed> _tiles = [];
     private Picked? _picked;
     private Picked? _dragged;
 
@@ -216,7 +245,7 @@
     private string _name = string.Empty;
     private string? _description;
     private HashSet<string> _factionHomes = [];
-    private bool _showHomes;
+    private PaletteKind _shownKind;
     private bool _randomising;
     private bool _saving;
     private bool _loaded;
@@ -224,12 +253,13 @@
 
     // Worked out whenever the map or the choice of tiles changes
     private List<string> _palette = [];
+    private List<string> _unusable = [];
     private IReadOnlyList<SliceValue> _slices = [];
     private int _unrecorded;
     private string _boardStyle = string.Empty;
     private double _left, _top, _width, _height;
 
-    private string MapText => _tiles.Count == 0 ? string.Empty : _layout.ToMapString(_tiles);
+    private string MapText => _tiles.Count == 0 ? string.Empty : _layout.ToMapString(_tiles.ToDictionary(x => x.Key, x => MapString.Token(x.Value.Number, x.Value.Rotation)));
 
     private string RequiredText => _saved == null || _saved.ExpansionIdentifiers.Count == 0
         ? "the base game"
@@ -275,8 +305,7 @@
             _description = _saved.Description;
             _selected = _saved.ExpansionIdentifiers.ToList();
             _layout = MapLayout.For(_saved.PlayerCount);
-            foreach (var (index, number) in _layout.ReadTiles(_saved.Tiles))
-                _tiles[index] = number;
+            LoadTiles(_saved.Tiles);
         }, "Could not load the map");
         await _loading;
 
@@ -296,11 +325,10 @@
         await _loading;
         _layout = MapLayout.For(draft.PlayerCount);
         _selected = draft.Expansions;
-        _showHomes = draft.ShowHomes;
+        _shownKind = draft.Shown;
         (_name, _description) = (draft.Name, draft.Description);
         _tiles.Clear();
-        foreach (var (index, number) in draft.Tiles)
-            _tiles[index] = number;
+        LoadTiles(draft.Tiles);
 
         Refresh();
         StateHasChanged();
@@ -309,7 +337,14 @@
     private Task KeepDraft()
     {
         return Preferences.SetPreferenceAsync(DraftKey, new Draft(Identifier, DateTime.UtcNow, _layout.PlayerCount,
-            _selected.ToArray(), _tiles, _showHomes, _name, _description));
+            _selected.ToArray(), MapText, _shownKind, _name, _description));
+    }
+
+    private void LoadTiles(string? map)
+    {
+        foreach (var tile in MapString.Parse(map) ?? [])
+            if (tile.Number != null && _layout.At(tile.Q, tile.R) is { Kind: MapSlotKind.Open or MapSlotKind.Home } slot)
+                _tiles[slot.Index] = new Placed(tile.Number, tile.Rotation);
     }
 
     private string NameExpansion(Guid identifier)
@@ -335,41 +370,64 @@
         return number == "17" || _factionHomes.Contains(number) || _details.GetValueOrDefault(number)?.HomeSystem == true;
     }
 
+    private bool IsHyperlane(string number)
+    {
+        return Hyperlanes.IsHyperlane(number, _details.GetValueOrDefault(number));
+    }
+
     private bool Fits(string number, MapSlot slot)
     {
         return slot.Kind == (IsHome(number) ? MapSlotKind.Home : MapSlotKind.Open);
     }
 
-    private void ShowHomes(bool show)
+    private static string NameKind(PaletteKind kind)
     {
-        _showHomes = show;
+        return kind switch
+        {
+            PaletteKind.Homes => "Home systems",
+            PaletteKind.Hyperlanes => "Hyperlanes",
+            _ => "Systems"
+        };
+    }
+
+    private void ShowKind(PaletteKind kind)
+    {
+        _shownKind = kind;
         _picked = null;
         Refresh();
     }
 
     private void Refresh()
     {
-        var placed = _tiles.Values.ToHashSet();
+        var placed = _tiles.Values.Select(x => x.Number).ToHashSet();
         var available = _images.Where(IsAvailable).ToList();
         var systems = available
             .Where(x => !IsHome(x) && MapGenerator.CanBePlaced(x, _details.GetValueOrDefault(x)))
             .ToList();
         _unrecorded = systems.Count(x => !_details.ContainsKey(x));
-        _palette = (_showHomes ? available.Where(IsHome) : systems)
-            .Where(x => !placed.Contains(x))
+        var shown = _shownKind switch
+        {
+            PaletteKind.Homes => available.Where(IsHome),
+            PaletteKind.Hyperlanes => available.Where(x => IsHyperlane(x) && !IsHome(x)),
+            _ => systems
+        };
+        // There is one of each system, but maps often repeat a hyperlane
+        var choices = shown.Where(x => _shownKind == PaletteKind.Hyperlanes || !placed.Contains(x)).ToList();
+        _unusable = choices.Where(x => !MapString.CanContain(x)).Order(StringComparer.Ordinal).ToList();
+        _palette = choices.Where(MapString.CanContain)
             .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
             .ThenBy(x => x, StringComparer.Ordinal)
             .ToList();
 
-        var values = _tiles.Where(x => _details.ContainsKey(x.Value))
-            .ToDictionary(x => x.Key, x => SliceValue.Of(_details[x.Value]));
-        _slices = new MapBalance(_layout, _details).Slices(values);
+        var values = _tiles.Where(x => _details.ContainsKey(x.Value.Number))
+            .ToDictionary(x => x.Key, x => SliceValue.Of(_details[x.Value.Number]));
+        _slices = new MapBalance(_layout.WithHyperlanes(MapText, _details), _details).Slices(values);
 
-        var shown = _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused).ToList();
-        _left = shown.Min(x => GetCorner(x).X);
-        _top = shown.Min(x => GetCorner(x).Y);
-        _width = shown.Max(x => GetCorner(x).X) - _left + TileImage.Width;
-        _height = shown.Max(x => GetCorner(x).Y) - _top + TileImage.Height;
+        var slots = _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused).ToList();
+        _left = slots.Min(x => GetCorner(x).X);
+        _top = slots.Min(x => GetCorner(x).Y);
+        _width = slots.Max(x => GetCorner(x).X) - _left + TileImage.Width;
+        _height = slots.Max(x => GetCorner(x).Y) - _top + TileImage.Height;
         _boardStyle = string.Create(CultureInfo.InvariantCulture, $"aspect-ratio: {_width} / {_height}");
     }
 
@@ -378,7 +436,7 @@
         _selected = identifiers.ToList();
 
         // Tiles from expansions no longer chosen come off the map
-        var removed = _tiles.Where(x => !IsAvailable(x.Value)).Select(x => x.Key).ToList();
+        var removed = _tiles.Where(x => !IsAvailable(x.Value.Number)).Select(x => x.Key).ToList();
         foreach (var index in removed)
             _tiles.Remove(index);
         if (removed.Count > 0)
@@ -393,7 +451,7 @@
         _layout = MapLayout.For(count);
 
         // Keeps the tiles that still have somewhere to be
-        var gone = _tiles.Where(x => x.Key >= _layout.Slots.Count || !Fits(x.Value, _layout.Slots[x.Key]))
+        var gone = _tiles.Where(x => x.Key >= _layout.Slots.Count || !Fits(x.Value.Number, _layout.Slots[x.Key]))
             .Select(x => x.Key).ToList();
         foreach (var index in gone)
             _tiles.Remove(index);
@@ -404,25 +462,26 @@
 
     private async Task Randomise()
     {
-        // Hyperlanes are not placed, but those of the layout are there whichever expansions are chosen
+        // Hyperlanes are not placed at random, but what those already on the map join has to be known
         var available = _details.Where(x => Hyperlanes.IsHyperlane(x.Key, x.Value)
                                             || _images.Contains(x.Key) && IsAvailable(x.Key) && !IsHome(x.Key))
             .ToDictionary(x => x.Key, x => x.Value);
         var layout = _layout;
+        var filled = layout.WithHyperlanes(MapText, _details);
 
         _randomising = true;
         _picked = null;
         try
         {
-            var map = await Task.Run(() => MapGenerator.Generate(layout, available, Random.Shared));
+            var map = await Task.Run(() => MapGenerator.Generate(filled, available, Random.Shared));
             // The number of players may have changed in the meantime
             if (layout != _layout) return;
 
-            // Home systems that have been placed are kept
-            foreach (var index in _tiles.Where(x => !IsHome(x.Value)).Select(x => x.Key).ToList())
+            // Home systems and hyperlanes that have been placed are kept
+            foreach (var index in _tiles.Where(x => !IsHome(x.Value.Number) && !IsHyperlane(x.Value.Number)).Select(x => x.Key).ToList())
                 _tiles.Remove(index);
             foreach (var (index, number) in map)
-                _tiles[index] = number;
+                _tiles.TryAdd(index, new Placed(number));
             Refresh();
         }
         catch (InvalidOperationException exception)
@@ -472,7 +531,7 @@
         if (slot.Kind is not (MapSlotKind.Open or MapSlotKind.Home)) return;
 
         if (_picked == null)
-            _picked = _tiles.TryGetValue(slot.Index, out var number) ? new Picked(number, slot.Index) : null;
+            _picked = _tiles.TryGetValue(slot.Index, out var tile) ? new Picked(tile.Number, slot.Index) : null;
         else
         {
             Place(_picked, slot);
@@ -495,15 +554,26 @@
             return;
         }
 
+        var placed = new Placed(tile.Number);
         if (tile.From is { } from)
         {
+            // Stays turned as it was
+            placed = _tiles.GetValueOrDefault(from) ?? placed;
             if (_tiles.TryGetValue(slot.Index, out var there))
                 _tiles[from] = there;
             else
                 _tiles.Remove(from);
         }
 
-        _tiles[slot.Index] = tile.Number;
+        _tiles[slot.Index] = placed;
+        Refresh();
+    }
+
+    private void Turn(int index)
+    {
+        if (!_tiles.TryGetValue(index, out var tile)) return;
+
+        _tiles[index] = tile with { Rotation = (tile.Rotation + 1) % Hyperlanes.Sides };
         Refresh();
     }
 
@@ -596,11 +666,12 @@
         return _layout.Slots.Count(x => x.Kind == MapSlotKind.Home && x.Index <= slot.Index);
     }
 
-    private string SlotTitle(MapSlot slot, string? number)
+    private string SlotTitle(MapSlot slot, string? number, int rotation)
     {
         if (slot.Kind == MapSlotKind.Home)
             return number == null ? $"Home of player {HomeNumber(slot)}" : $"Home of player {HomeNumber(slot)}, {Describe(number)}";
-        return number == null ? "Empty" : Describe(number);
+        if (number == null) return "Empty";
+        return rotation == 0 ? Describe(number) : $"{Describe(number)}, turned {rotation * 60}°";
     }
 
     private string Describe(string number)

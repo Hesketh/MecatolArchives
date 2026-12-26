@@ -71,6 +71,22 @@ public sealed class MapLayout
         _byPosition = Slots.ToDictionary(x => (x.Q, x.R));
     }
 
+    /// <summary>
+    /// Another layout with some of its open positions taken by hyperlanes
+    /// </summary>
+    private MapLayout(MapLayout layout, IReadOnlyDictionary<int, MapTile> hyperlanes)
+    {
+        PlayerCount = layout.PlayerCount;
+        Slots = layout.Slots.Select(x => hyperlanes.TryGetValue(x.Index, out var tile)
+            ? x with { Kind = MapSlotKind.Hyperlane, Number = tile.Number, Rotation = tile.Rotation }
+            : x).ToList();
+        _byPosition = Slots.ToDictionary(x => (x.Q, x.R));
+
+        // As many as before in proportion to what is left
+        var before = layout.Slots.Count(x => x.Kind == MapSlotKind.Open);
+        RedTiles = (int)Math.Round(layout.RedTiles * (double)(before - hyperlanes.Count) / before);
+    }
+
     public int PlayerCount { get; }
 
     /// <summary>
@@ -85,6 +101,22 @@ public sealed class MapLayout
         return Layouts.TryGetValue(playerCount, out var layout)
             ? layout
             : throw new ArgumentOutOfRangeException(nameof(playerCount));
+    }
+
+    /// <summary>
+    /// This layout with the hyperlanes that have been placed on it as part of it, so that what they join is adjacent
+    /// </summary>
+    /// <param name="map">A map string of this layout</param>
+    /// <param name="tiles">What is recorded for each tile, as that can make it a hyperlane</param>
+    public MapLayout WithHyperlanes(string? map, IReadOnlyDictionary<string, TileDetails> tiles)
+    {
+        var hyperlanes = new Dictionary<int, MapTile>();
+        foreach (var tile in MapString.Parse(map) ?? [])
+            if (tile.Number != null && Hyperlanes.IsHyperlane(tile.Number, tiles.GetValueOrDefault(tile.Number))
+                                    && At(tile.Q, tile.R) is { Kind: MapSlotKind.Open } slot)
+                hyperlanes[slot.Index] = tile;
+
+        return hyperlanes.Count == 0 ? this : new MapLayout(this, hyperlanes);
     }
 
     public MapSlot? At(int q, int r)
@@ -107,13 +139,14 @@ public sealed class MapLayout
     /// <summary>
     /// The map string of this layout with the given tiles in its open and home positions
     /// </summary>
+    /// <param name="tiles">Tiles that are turned are as given by <see cref="MapString.Token"/></param>
     public string ToMapString(IReadOnlyDictionary<int, string> tiles)
     {
         var tokens = Slots.Select(x => x.Kind switch
         {
             MapSlotKind.Mecatol => $"{{{x.Number}}}",
             MapSlotKind.Home => tiles.GetValueOrDefault(x.Index) ?? "0",
-            MapSlotKind.Hyperlane => $"{x.Number}{x.Rotation}",
+            MapSlotKind.Hyperlane => MapString.Token(x.Number!, x.Rotation),
             MapSlotKind.Open => tiles.GetValueOrDefault(x.Index) ?? "-1",
             _ => "-1"
         }).ToList();
@@ -124,13 +157,13 @@ public sealed class MapLayout
         return string.Join(' ', tokens);
     }
 
-    /// <returns>The tiles of a map string that are in open or home positions of this layout, by position</returns>
+    /// <returns>The tiles of a map string that are in open or home positions of this layout, by position, as given by <see cref="MapString.Token"/></returns>
     public Dictionary<int, string> ReadTiles(string? map)
     {
         var tiles = new Dictionary<int, string>();
         foreach (var tile in MapString.Parse(map) ?? [])
             if (tile.Number != null && At(tile.Q, tile.R) is { Kind: MapSlotKind.Open or MapSlotKind.Home } slot)
-                tiles[slot.Index] = tile.Number;
+                tiles[slot.Index] = MapString.Token(tile.Number, tile.Rotation);
 
         return tiles;
     }

@@ -80,6 +80,20 @@ public static partial class MapString
         return tokens;
     }
 
+    /// <returns>How a tile is written in a map string, which <see cref="Parse"/> reads back</returns>
+    public static string Token(string number, int rotation)
+    {
+        // The hyperlanes of the game always have how far they are turned, without a dash as for Tabletop Simulator
+        if (Hyperlane().IsMatch(number)) return $"{number}{rotation}";
+        return rotation == 0 ? number : $"{number}-{rotation}";
+    }
+
+    /// <returns>Whether a tile can be part of a map string, as not every name that a tile can have is allowed there</returns>
+    public static bool CanContain(string number)
+    {
+        return Tile().IsMatch(number);
+    }
+
     /// <returns>Where a place in a map string is on the map, with 0 being the centre</returns>
     public static (int Q, int R) PositionOf(int index)
     {

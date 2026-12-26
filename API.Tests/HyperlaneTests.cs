@@ -58,4 +58,66 @@ public sealed class HyperlaneTests
 
         Assert.Single(MapClash.Find(MapString.Parse("{500} 501 500 500 502 500 500")!, tiles));
     }
+
+    private static readonly MapLayout Layout = MapLayout.For(6);
+
+    [Theory]
+    [InlineData("83A", 0, "83A0")]
+    [InlineData("91B", 5, "91B5")]
+    [InlineData("500", 0, "500")]
+    [InlineData("500", 4, "500-4")]
+    [InlineData("hyp1", 2, "hyp1-2")]
+    public void Turned_tiles_are_read_back_from_a_map_string(string number, int rotation, string token)
+    {
+        Assert.Equal(token, MapString.Token(number, rotation));
+        Assert.Equal(new MapTile(1, 0, number, rotation), MapString.Parse($"{{18}} {token}")![1]);
+
+        var tiles = new Dictionary<int, string> { [1] = token, [2] = "19" };
+        Assert.Equal(tiles, Layout.ReadTiles(Layout.ToMapString(tiles)));
+        Assert.Equal(tiles, Layout.ReadTiles(Layout.WithHyperlanes($"{{18}} {token}", Tiles).ToMapString(tiles)));
+    }
+
+    [Fact]
+    public void Placed_hyperlanes_join_systems_in_a_layout()
+    {
+        // Above Mecatol Rex, so joins it to the second ring unless turned
+        MapSlot[] Beyond(string map)
+        {
+            var layout = Layout.WithHyperlanes(map, Tiles);
+            return layout.Neighbours(layout.Slots[0], Tiles).Where(x => Math.Abs(x.Q) > 1 || Math.Abs(x.R) > 1).ToArray();
+        }
+
+        Assert.Empty(Beyond("{18} 501"));
+        Assert.Equal((2, 0), Assert.Single(Beyond("{18} 500").Select(x => (x.Q, x.R))));
+        Assert.Empty(Beyond("{18} 500-1"));
+        Assert.Same(Layout, Layout.WithHyperlanes("{18} 501", Tiles));
+    }
+
+    [Fact]
+    public void Random_maps_are_made_around_placed_hyperlanes()
+    {
+        var tiles = SliceGeneratorTests.CreateTiles();
+        tiles["500"] = Tiles["500"];
+        var layout = Layout.WithHyperlanes("{18} 500 83A2", tiles);
+
+        var map = MapGenerator.Generate(layout, tiles, new Random(1));
+
+        Assert.Equal(28, map.Count);
+        Assert.DoesNotContain(1, map.Keys);
+        Assert.DoesNotContain(2, map.Keys);
+        Assert.StartsWith("{18} 500 83A2 ", layout.ToMapString(map));
+        Assert.DoesNotContain(MapClash.Find(MapString.Parse(layout.ToMapString(map))!, tiles), x => x.Anomalies);
+    }
+
+    [Fact]
+    public void A_draft_keeps_the_hyperlanes_of_a_premade_map()
+    {
+        var draft = new Draft
+        {
+            Kind = DraftKind.Premade, Map = "{18} 500-2 83A4 19",
+            Players = Enumerable.Range(0, 6).Select(x => new Person { Identifier = Guid.NewGuid(), Name = $"{x}" }).ToList()
+        };
+
+        Assert.StartsWith("{18} 500-2 83A4 19 ", draft.BuildMap());
+    }
 }

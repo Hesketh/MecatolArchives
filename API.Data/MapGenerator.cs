@@ -46,6 +46,7 @@ public static class MapGenerator
             .OrderBy(x => x.Number, StringComparer.Ordinal)
             .ToList();
         var open = layout.Slots.Where(x => x.Kind == MapSlotKind.Open).Select(x => x.Index).ToArray();
+        if (open.Length == 0) return [];
         if (usable.Count < open.Length)
             throw new InvalidOperationException(
                 $"A map for {layout.PlayerCount} players needs {open.Length} tiles, but only {usable.Count} can be used. " +
