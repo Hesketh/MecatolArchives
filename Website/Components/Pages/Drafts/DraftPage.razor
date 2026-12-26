@@ -31,6 +31,10 @@ else
         <div class="d-flex align-center flex-wrap gap-2 mb-2">
             <MudText Typo="Typo.h6">@_draft.Name</MudText>
             <MudSpacer/>
+            @if (_me != null && _draft is { PlayIdentifier: null, IsFinished: false })
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.SwitchAccount" OnClick="@(() => ChooseWhoAsync(true))">Change player (@NameViewer(_me))</MudButton>
+            }
             <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => Copy(NavigationManager.Uri, "link"))">Copy link</MudButton>
             @if (Authenticated && _draft.PlayIdentifier == null)
             {
@@ -51,15 +55,6 @@ else
                 @(IsMyTurn ? $"{current.Name}, it is your turn" : $"It is {current.Name}'s turn").
                 Pick @(_draft.Picks.Count + 1) of @_draft.TotalPicks.@NextUp
             </MudAlert>
-            <MudSelect T="Guid?" Value="_me" ValueChanged="SelectMe" Label="Who are you?" Class="mt-2" Style="max-width: 320px"
-                       ToStringFunc="NameViewer"
-                       HelperText="Spectators cannot pick">
-                @foreach (var player in _draft.Players)
-                {
-                    <MudSelectItem T="Guid?" Value="@player.Identifier">@player.Name</MudSelectItem>
-                }
-                <MudSelectItem T="Guid?" Value="@ChooseDrafterDialog.Spectator">Spectator</MudSelectItem>
-            </MudSelect>
         }
         else
         {
@@ -243,14 +238,19 @@ else
         await _loading;
         if (_me != null || _draft is not { PlayIdentifier: null, IsFinished: false }) return;
 
-        var parameters = new DialogParameters<ChooseDrafterDialog> { { x => x.Players, _draft.Players } };
-        var dialog = await DialogService.ShowAsync<ChooseDrafterDialog>("Who are you?", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, DisableBackdropClick = true, CloseOnEscapeKey = false });
-        // There is no answer if they leave the page instead
-        if ((await dialog.Result).Data is not Guid chosen) return;
-
-        await SelectMe(chosen);
+        await ChooseWhoAsync(false);
         StateHasChanged();
+    }
+
+    /// <param name="canClose">Whether they can go back without choosing, as they have before</param>
+    private async Task ChooseWhoAsync(bool canClose)
+    {
+        var parameters = new DialogParameters<ChooseDrafterDialog> { { x => x.Players, _draft!.Players } };
+        var dialog = await DialogService.ShowAsync<ChooseDrafterDialog>("Who are you?", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, DisableBackdropClick = !canClose, CloseOnEscapeKey = canClose, CloseButton = canClose });
+        // There is no answer if they close it, or leave the page
+        if ((await dialog.Result).Data is Guid chosen)
+            await SelectMe(chosen);
     }
 
     public void Dispose()
@@ -328,10 +328,10 @@ else
             : _draft?.Players.FirstOrDefault(x => x.Identifier == identifier)?.Name;
     }
 
-    private async Task SelectMe(Guid? identifier)
+    private async Task SelectMe(Guid identifier)
     {
         _me = identifier;
-        await Preferences.SetPreferenceAsync(PreferenceKey, identifier);
+        await Preferences.SetPreferenceAsync<Guid?>(PreferenceKey, identifier);
     }
 
     private RenderFragment PickButton(Person? taken, DraftCategory category, int value, Faction? faction = null)
