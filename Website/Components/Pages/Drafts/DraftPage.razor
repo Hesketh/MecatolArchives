@@ -3,6 +3,7 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Helpers
 @using Hesketh.MecatolArchives.Website.Services
 @implements IDisposable
@@ -51,12 +52,13 @@ else
                 Pick @(_draft.Picks.Count + 1) of @_draft.TotalPicks.@NextUp
             </MudAlert>
             <MudSelect T="Guid?" Value="_me" ValueChanged="SelectMe" Label="Who are you?" Class="mt-2" Style="max-width: 320px"
-                       ToStringFunc="@(x => _draft.Players.FirstOrDefault(y => y.Identifier == x)?.Name)"
-                       HelperText="Choose your name to be able to pick">
+                       ToStringFunc="NameViewer"
+                       HelperText="Spectators cannot pick">
                 @foreach (var player in _draft.Players)
                 {
                     <MudSelectItem T="Guid?" Value="@player.Identifier">@player.Name</MudSelectItem>
                 }
+                <MudSelectItem T="Guid?" Value="@ChooseDrafterDialog.Spectator">Spectator</MudSelectItem>
             </MudSelect>
         }
         else
@@ -188,7 +190,9 @@ else
     private bool _notFound;
     private bool _busy;
 
-    // Who is using the page, which is kept by their browser
+    private Task _loading = Task.CompletedTask;
+
+    // Who is using the page, which is kept by their browser. Null until they have chosen.
     private Guid? _me;
 
     // Worked out whenever the draft changes
@@ -212,11 +216,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await Snackbar.TryAsync(async () =>
+        _loading = Snackbar.TryAsync(async () =>
         {
             _details = await TileClient.GetDetailsAsync();
             await Load();
         }, "Could not load the draft");
+        await _loading;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -226,7 +231,26 @@ else
 
         _me = await Preferences.GetPreferenceAsync<Guid?>(PreferenceKey, null);
         StateHasChanged();
-        await WatchAsync();
+        // Picks go on being shown while waiting for an answer
+        await Task.WhenAll(AskWhoAsync(), WatchAsync());
+    }
+
+    /// <summary>
+    /// Has whoever opened the page say who they are, unless their browser already knows or there is nothing left to pick
+    /// </summary>
+    private async Task AskWhoAsync()
+    {
+        await _loading;
+        if (_me != null || _draft is not { PlayIdentifier: null, IsFinished: false }) return;
+
+        var parameters = new DialogParameters<ChooseDrafterDialog> { { x => x.Players, _draft.Players } };
+        var dialog = await DialogService.ShowAsync<ChooseDrafterDialog>("Who are you?", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, DisableBackdropClick = true, CloseOnEscapeKey = false });
+        // There is no answer if they leave the page instead
+        if ((await dialog.Result).Data is not Guid chosen) return;
+
+        await SelectMe(chosen);
+        StateHasChanged();
     }
 
     public void Dispose()
@@ -295,6 +319,13 @@ else
                 _labels[place] = string.Empty;
         foreach (var (home, index) in draft.Homes.Select((x, i) => (x, i)))
             _labels[home] = draft.TakenBy(DraftCategory.Position, index + 1)?.Name ?? $"P{index + 1}";
+    }
+
+    private string? NameViewer(Guid? identifier)
+    {
+        return identifier == ChooseDrafterDialog.Spectator
+            ? "Spectator"
+            : _draft?.Players.FirstOrDefault(x => x.Identifier == identifier)?.Name;
     }
 
     private async Task SelectMe(Guid? identifier)
