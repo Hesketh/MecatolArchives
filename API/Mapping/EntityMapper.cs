@@ -144,14 +144,18 @@ public static class EntityMapper
         Identifier = entity.Identifier,
         Name = entity.Name,
         Description = entity.Description,
-        ExpansionIdentifier = entity.ExpansionIdentifier
+        ExpansionIdentifier = entity.ExpansionIdentifier,
+        Phase = (DTM.ObjectivePhase)entity.Phase,
+        SucceededByIdentifier = entity.SucceededByIdentifier
     };
 
     public static DBM.SecretObjective ToEntity(this DTPost.SecretObjective model) => new()
     {
         Name = model.Name,
         Description = model.Description,
-        ExpansionIdentifier = model.ExpansionIdentifier
+        ExpansionIdentifier = model.ExpansionIdentifier,
+        Phase = (int)model.Phase,
+        SucceededByIdentifier = model.SucceededByIdentifier
     };
 
     public static void ApplyTo(this DTM.SecretObjective model, DBM.SecretObjective entity)
@@ -159,6 +163,8 @@ public static class EntityMapper
         entity.Name = model.Name;
         entity.Description = model.Description;
         entity.ExpansionIdentifier = model.ExpansionIdentifier;
+        entity.Phase = (int)model.Phase;
+        entity.SucceededByIdentifier = model.SucceededByIdentifier;
     }
     #endregion
 

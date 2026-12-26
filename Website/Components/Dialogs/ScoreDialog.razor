@@ -100,8 +100,9 @@
         await Snackbar.TryAsync(async () =>
         {
             var play = await PlayClient.GetAsync(PlayIdentifier);
-            _secrets = (await SecretObjectiveClient.GetAsync())
-                .Where(x => CompanionHelper.IsInGame(x.ExpansionIdentifier, play)).OrderBy(x => x.Name).ToList();
+            var expansions = play.Expansions.Select(x => x.Identifier).ToList();
+            _secrets = ExpansionRules.FindAvailable((await SecretObjectiveClient.GetAsync()).ToList(), expansions)
+                .OrderBy(x => x.Name).ToList();
         }, "Could not load the secret objectives");
     }
 

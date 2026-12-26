@@ -85,6 +85,9 @@ public sealed class MecatolArchivesDbContext : DbContext
             objective.HasOne(x => x.Expansion).WithMany(x => x.SecretObjectives)
                 .HasForeignKey(x => x.ExpansionIdentifier)
                 .OnDelete(DeleteBehavior.Restrict);
+            objective.HasOne(x => x.SucceededBy).WithMany()
+                .HasForeignKey(x => x.SucceededByIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Map>(map =>

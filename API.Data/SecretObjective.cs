@@ -15,5 +15,16 @@ public sealed class SecretObjective : IEntity
     /// </summary>
     public Guid? ExpansionIdentifier { get; set; }
 
+    /// <summary>
+    /// When the objective can be scored
+    /// </summary>
+    [EnumDataType(typeof(ObjectivePhase), ErrorMessage = "The phase must be Status, Action or Agenda")]
+    public ObjectivePhase Phase { get; set; }
+
+    /// <summary>
+    /// The later version of the objective, which replaces it in games that have the expansion of that version
+    /// </summary>
+    public Guid? SucceededByIdentifier { get; set; }
+
     public Guid Identifier { get; set; }
 }

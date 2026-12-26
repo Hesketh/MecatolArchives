@@ -17,4 +17,15 @@ public class SecretObjective : IEntity, INamed
     /// </summary>
     public Guid? ExpansionIdentifier { get; set; }
     public virtual Expansion? Expansion { get; set; }
+
+    /// <summary>
+    /// The number of an ObjectivePhase
+    /// </summary>
+    public int Phase { get; set; }
+
+    /// <summary>
+    /// The later version of the objective, if there is one
+    /// </summary>
+    public Guid? SucceededByIdentifier { get; set; }
+    public virtual SecretObjective? SucceededBy { get; set; }
 }

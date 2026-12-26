@@ -982,9 +982,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Phase")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("SucceededByIdentifier")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Identifier");
 
                     b.HasIndex("ExpansionIdentifier");
+
+                    b.HasIndex("SucceededByIdentifier");
 
                     b.ToTable("SecretObjectives");
                 });
@@ -1460,7 +1468,14 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasForeignKey("ExpansionIdentifier")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.SecretObjective", "SucceededBy")
+                        .WithMany()
+                        .HasForeignKey("SucceededByIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Expansion");
+
+                    b.Navigation("SucceededBy");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.TilePlanet", b =>
