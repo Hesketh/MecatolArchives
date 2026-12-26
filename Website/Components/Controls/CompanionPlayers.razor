@@ -3,12 +3,12 @@
 
 <MudSimpleTable Dense="true" Style="overflow-x: auto">
     <thead>
-    <tr><th>Player</th><th style="text-align: end">VP</th><th>Strategy cards</th></tr>
+    <tr><th>Player</th><th style="text-align: end">VP</th><th>Cards</th></tr>
     </thead>
     <tbody>
-    @foreach (var player in State.Phase == CompanionPhase.Strategy ? State.Players : State.InitiativeOrder.Concat(State.Players.Where(x => x.Eliminated)))
+    @foreach (var player in State.Phase is CompanionPhase.Strategy or CompanionPhase.Agenda ? State.Players : State.InitiativeOrder.Concat(State.Players.Where(x => x.Eliminated)))
     {
-        <tr @key="player.Identifier" class="@(InProgress && player == State.Current ? "draft-current" : player.Passed || player.Eliminated ? "draft-taken" : null)">
+        <tr @key="player.Identifier" class="@(InProgress && player == State.Current ? "draft-current" : player.Eliminated || (player.Passed && State.Phase == CompanionPhase.Action) ? "draft-taken" : null)">
             <td>
                 <div class="d-flex align-center gap-2">
                     <span class="companion-colour" style="@ColourStyleHelper.GetBackgroundStyle(player.Player.Colour?.Hex ?? "transparent")"></span>
@@ -33,9 +33,9 @@
                 {
                     @foreach (var card in player.Cards)
                     {
-                        <span class="@(player.UsedCards.Contains(card) ? "companion-used" : null)">@card @StrategyCard.Name(card)</span><br/>
+                        <span class="@($"companion-held {(player.UsedCards.Contains(card) ? "companion-used" : null)}")">@card @StrategyCard.Name(card)</span><br/>
                     }
-                    @if (player.Passed)
+                    @if (player.Passed && State.Phase == CompanionPhase.Action)
                     {
                         <text>Passed</text>
                     }

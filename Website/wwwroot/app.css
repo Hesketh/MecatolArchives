@@ -537,6 +537,10 @@
     border-radius: 3px;
 }
 
+.companion-held {
+    white-space: nowrap;
+}
+
 .companion-used {
     opacity: 0.5;
     text-decoration: line-through;

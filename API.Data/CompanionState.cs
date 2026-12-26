@@ -88,6 +88,11 @@ public sealed class CompanionState
     public bool HasActed { get; private set; }
 
     /// <summary>
+    /// Whether the speaker is still to be chosen by whoever just used Politics
+    /// </summary>
+    public bool IsChoosingSpeaker { get; private set; }
+
+    /// <summary>
     /// Whether anything has been done since the strategy cards were picked
     /// </summary>
     private bool ActionsStarted { get; set; }
@@ -338,6 +343,7 @@ public sealed class CompanionState
 
             case CompanionEventKind.StrategicAction:
                 player!.UsedCards.Add(happened.Value);
+                IsChoosingSpeaker = happened.Value == StrategyCard.Politics;
                 goto case CompanionEventKind.TacticalAction;
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
@@ -353,6 +359,7 @@ public sealed class CompanionState
 
             case CompanionEventKind.BecomeSpeaker:
                 Speaker = player!;
+                IsChoosingSpeaker = false;
                 if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 else if (Phase == CompanionPhase.Agenda) NextToVote();
                 break;
@@ -373,6 +380,7 @@ public sealed class CompanionState
             case CompanionEventKind.CompleteStep:
                 Step++;
                 if (Step <= StatusStep.Last) break;
+                ReturnCards();
                 if (CustodiansTaken) StartAgenda(1);
                 else StartRound();
                 break;
@@ -458,7 +466,7 @@ public sealed class CompanionState
 
     private void StartTurn(CompanionPlayerState? player)
     {
-        HasActed = false;
+        HasActed = IsChoosingSpeaker = false;
         Current = player;
         if (player == null || player.Eliminated) StartStatus();
     }
@@ -492,16 +500,19 @@ public sealed class CompanionState
         Current = Agenda == null ? null : VotingOrder.FirstOrDefault(x => _votes.All(y => y.Player != x));
     }
 
-    private void StartRound()
+    private void ReturnCards()
     {
-        Round++;
         foreach (var player in Players)
         {
             player.Cards.Clear();
             player.UsedCards.Clear();
             player.Passed = false;
         }
+    }
 
+    private void StartRound()
+    {
+        Round++;
         First = DefaultFirst is { Eliminated: false } first ? first : null;
         Phase = CompanionPhase.Strategy;
         UpdatePicking();

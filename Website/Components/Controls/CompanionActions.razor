@@ -4,6 +4,17 @@
 @if (CanChange && State.Current is { } current)
 {
     var unused = current.Cards.Except(current.UsedCards).ToList();
+    @if (State.IsChoosingSpeaker)
+    {
+        <MudText Class="mb-2">Politics: who is the new speaker?</MudText>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.Speaker))
+            {
+                <MudButton @key="player.Identifier" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.BecomeSpeaker, player.Identifier)))">@player.Person.Name</MudButton>
+            }
+        </div>
+    }
     <div class="companion-buttons">
         @if (State.HasActed)
         {

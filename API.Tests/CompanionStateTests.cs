@@ -203,6 +203,23 @@ public sealed class CompanionStateTests
     }
 
     [Fact]
+    public void Using_politics_asks_for_a_new_speaker()
+    {
+        var game = new Game("ABCDE").Pick(3, 2, 4, 5, 6).Do(CompanionEventKind.StrategicAction, 'B', 2);
+        Assert.False(game.State.IsChoosingSpeaker);
+        game.Do(CompanionEventKind.EndTurn, 'B').Do(CompanionEventKind.StrategicAction, 'A', 3);
+        Assert.True(game.State.IsChoosingSpeaker);
+        Assert.Equal("A is already the speaker", game.Try(CompanionEventKind.BecomeSpeaker, 'A'));
+
+        game.Do(CompanionEventKind.BecomeSpeaker, 'D');
+        Assert.Equal((false, "D", 'A'), (game.State.IsChoosingSpeaker, game.State.Speaker.Person.Name, game.Current!.Value));
+
+        // It can be left as it was
+        game.Undo().Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Equal((false, "A"), (game.State.IsChoosingSpeaker, game.State.Speaker.Person.Name));
+    }
+
+    [Fact]
     public void Naalu_go_first_unless_they_give_it_away()
     {
         var game = new Game("ABCDE", naalu: 'E').Pick(1, 2, 3, 4, 5);
@@ -331,6 +348,7 @@ public sealed class CompanionStateTests
     {
         var game = StartAgenda();
         Assert.Equal((1, CompanionPhase.Agenda, 1), (game.State.Round, game.State.Phase, game.State.AgendaNumber));
+        Assert.All(game.State.Players, x => Assert.Empty(x.Cards));
         Assert.Equal("The agenda has not been revealed", game.Try(CompanionEventKind.Vote, 'D'));
         Assert.Equal("There is no such kind of agenda", game.Try(CompanionEventKind.RevealAgenda, value: 7));
 
