@@ -300,9 +300,13 @@
     clip-path: polygon(25% 1%, 75% 1%, 99% 50%, 75% 99%, 25% 99%, 1% 50%);
 }
 
+.map-tile-home, .slice-map-home {
+    background: url("images/tiles/unknown-home.webp") center / 100% 100% no-repeat;
+}
+
+/* The picture has the shape of a tile already */
 .map-tile-home {
-    background: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
+    clip-path: none;
 }
 
 .map-tile-players {
@@ -344,11 +348,6 @@
     position: absolute;
     width: 40%;
     height: 33.333%;
-}
-
-.slice-map-home {
-    background: radial-gradient(circle at 45% 45%, #3fae5a, #14572f 45%, #0a2a1c);
-    clip-path: polygon(25% 1%, 75% 1%, 99% 50%, 75% 99%, 25% 99%, 1% 50%);
 }
 
 .slice-heading {

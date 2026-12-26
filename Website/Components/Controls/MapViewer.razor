@@ -21,8 +21,9 @@ else if (_tiles.Count > 0)
                 }
                 else
                 {
-                    <div class="map-tile-placeholder @(tile.Number == null && GetLabel(tile) != string.Empty ? "map-tile-home" : null)">
-                        <span>@(tile.Number ?? GetLabel(tile) ?? "Home")</span>
+                    var home = tile.Number == null && GetLabel(tile) != string.Empty;
+                    <div class="map-tile-placeholder @(home ? "map-tile-home" : null)">
+                        <span class="@(home ? "map-tile-label" : null)">@(tile.Number ?? GetLabel(tile) ?? "Home")</span>
                     </div>
                 }
 
