@@ -346,12 +346,11 @@ else
 
     private async Task Pick(DraftCategory category, int value, Faction? faction)
     {
-        // Made up before asking, so that it is refused if the draft moves on in the meantime
+        // A second click can arrive before the buttons are disabled
+        if (_busy) return;
+
         var pick = new DraftPick(_draft!.Picks.Count + 1, _me!.Value, category, value, faction?.Identifier);
         var choice = faction?.Name ?? Describe(category, value);
-        if (await DialogService.ShowMessageBox("Pick", $"Pick {choice}? Only an admin can undo this.", "Pick", "Cancel") != true)
-            return;
-
         await Change(async () => Show(await DraftClient.PickAsync(Identifier, pick)), $"Could not pick {choice}");
     }
 
