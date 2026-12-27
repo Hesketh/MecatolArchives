@@ -309,7 +309,7 @@ public sealed class CompanionState
         {
             if (Phase != CompanionPhase.Status) return "It is not the status phase";
             if (Step == StatusStep.ScoreObjectives) return "Not everybody has scored their objectives";
-            return next.Value == Step ? null : "That is not the current step";
+            return next.Value == StatusStep.EndOf(Step) ? null : "That is not the current step";
         }
 
         if (next.Kind is CompanionEventKind.RevealAgenda or CompanionEventKind.ResolveAgenda)

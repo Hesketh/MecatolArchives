@@ -114,7 +114,7 @@ public sealed class CompanionStateTests
             while (State is { IsScoring: true, Current: { } current })
                 Do(CompanionEventKind.EndScoring, current.Person.Name[0]);
             while (State.Phase == CompanionPhase.Status)
-                Do(CompanionEventKind.CompleteStep, value: State.Step);
+                Do(CompanionEventKind.CompleteStep, value: StatusStep.EndOf(State.Step));
             return this;
         }
 
@@ -395,8 +395,11 @@ public sealed class CompanionStateTests
 
         Assert.Null(game.Current);
         Assert.Equal("That is not the current step", game.Try(CompanionEventKind.CompleteStep, value: 3));
-        foreach (var step in StatusStep.All.Skip(1))
-            game.Do(CompanionEventKind.CompleteStep, value: step);
+        game.Do(CompanionEventKind.CompleteStep, value: 2);
+        Assert.Equal("That is not the current step", game.Try(CompanionEventKind.CompleteStep, value: 3));
+        game.Do(CompanionEventKind.CompleteStep, value: 7);
+        Assert.Equal((CompanionPhase.Status, 8), (game.State.Phase, game.State.Step));
+        game.Do(CompanionEventKind.CompleteStep, value: 8);
         Assert.Equal((2, CompanionPhase.Strategy, 3), (game.State.Round, game.State.Phase, game.State.Find(Game.Id('C')).Points));
 
         // They can score again in the next one
@@ -505,6 +508,12 @@ public sealed class CompanionStateTests
         // Games from before then have an event for the step as well
         game.Reveal("Diversify Research").Force(CompanionEventKind.CompleteStep, StatusStep.RevealObjective);
         Assert.Equal(StatusStep.RevealObjective + 1, game.State.Step);
+
+        // As well as for each of those that are now completed together
+        game.Force(CompanionEventKind.CompleteStep, 3).Force(CompanionEventKind.CompleteStep, 4);
+        Assert.Equal(5, game.State.Step);
+        game.Do(CompanionEventKind.CompleteStep, value: 7);
+        Assert.Equal(8, game.State.Step);
     }
 
     /// <summary>

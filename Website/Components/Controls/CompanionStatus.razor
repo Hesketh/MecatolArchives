@@ -19,16 +19,25 @@
     </div>
 }
 
-@foreach (var step in StatusStep.All)
+@foreach (var steps in StatusStep.All.GroupBy(StatusStep.EndOf))
 {
-    <div @key="step" class="@($"d-flex align-center gap-2 {(step < State.Step ? "draft-taken" : null)}")" style="min-height: 40px">
-        <MudIcon Icon="@(step < State.Step ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
-        <MudText Style="@(step == State.Step ? "font-weight: bold" : null)">@StatusStep.Name(step)</MudText>
+    var end = steps.Key;
+    var isCurrent = end == StatusStep.EndOf(State.Step);
+    <div @key="end" class="d-flex align-center gap-2">
+        <div>
+            @foreach (var step in steps)
+            {
+                <div @key="step" class="@($"d-flex align-center gap-2 {(step < State.Step ? "draft-taken" : null)}")" style="min-height: 40px">
+                    <MudIcon Icon="@(step < State.Step ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
+                    <MudText Style="@(isCurrent && step >= State.Step ? "font-weight: bold" : null)">@StatusStep.Name(step)</MudText>
+                </div>
+            }
+        </div>
         <MudSpacer/>
-        @if (CanChange && step == State.Step && !State.IsScoring)
+        @if (CanChange && isCurrent && !State.IsScoring)
         {
             <div class="d-flex flex-wrap justify-end gap-2">
-                @if (step == StatusStep.RevealObjective)
+                @if (end == StatusStep.RevealObjective)
                 {
                     <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" OnClick="Reveal">Reveal</MudButton>
                     <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 1 point objective"
@@ -36,8 +45,8 @@
                     <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 2 point objective"
                                OnClick="@(() => RevealRandom(2))">Random 2 point</MudButton>
                 }
-                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Name(step)}")"
-                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: step)))">Done</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Describe(State.Step)}")"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: end)))">Done</MudButton>
             </div>
         }
     </div>

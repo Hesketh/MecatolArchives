@@ -168,7 +168,7 @@ public sealed class CompanionTimesTests
 
         // Scoring is done by one player at a time, unlike the rest of the status phase
         game.At(1, CompanionEventKind.EndScoring, 'A').At(3, CompanionEventKind.EndScoring, 'B').At(6, CompanionEventKind.EndScoring, 'C');
-        for (var step = StatusStep.RevealObjective; step <= StatusStep.Last; step++) game.At(10, CompanionEventKind.CompleteStep, value: step);
+        for (var step = StatusStep.RevealObjective; step <= StatusStep.Last; step = StatusStep.EndOf(step) + 1) game.At(10, CompanionEventKind.CompleteStep, value: StatusStep.EndOf(step));
         Assert.Equal(CompanionPhase.Agenda, game.State.Phase);
         Assert.Equal(4, game.Minutes(CompanionTimer.StatusPhase, 10));
 

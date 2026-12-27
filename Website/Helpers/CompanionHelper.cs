@@ -27,6 +27,9 @@ public static class CompanionHelper
             CompanionEventKind.Eliminate => $"{name} was eliminated",
             CompanionEventKind.Score => DescribeScore(happened, name),
             CompanionEventKind.EndScoring => $"{name} finished scoring",
+            // The earlier ones may have been completed separately, in games from before they were done together
+            CompanionEventKind.CompleteStep when StatusStep.EndOf(happened.Value - 1) == happened.Value =>
+                $"Done: everything up to {StatusStep.Name(happened.Value).ToLowerInvariant()}",
             CompanionEventKind.CompleteStep => $"Done: {StatusStep.Name(happened.Value).ToLowerInvariant()}",
             CompanionEventKind.RevealAgenda => $"Agenda: {happened.Text ?? "not named"}",
             CompanionEventKind.Vote when happened.Text == null => $"{name} abstained",

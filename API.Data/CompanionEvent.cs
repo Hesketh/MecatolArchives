@@ -33,7 +33,7 @@ public enum CompanionEventKind
     /// <summary>Has scored all that they can in the status phase</summary>
     EndScoring,
 
-    /// <summary>Everybody has done the step of the status phase in the value</summary>
+    /// <summary>Everybody has done the steps of the status phase up to the one in the value</summary>
     CompleteStep,
 
     /// <summary>

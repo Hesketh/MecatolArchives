@@ -10,6 +10,10 @@ public static class StatusStep
 
     public const int RevealObjective = 2;
 
+    // Everybody does these by themselves at the same time, so they are completed together
+    private const int FirstTogether = 3;
+    private const int LastTogether = 7;
+
     private static readonly string[] Names =
     [
         "Score objectives", "Reveal a public objective", "Draw action cards", "Remove command tokens from the board",
@@ -22,5 +26,18 @@ public static class StatusStep
     public static string Name(int step)
     {
         return Names[step - 1];
+    }
+
+    /// <returns>The last of the steps that are completed together with a step, which can be itself</returns>
+    public static int EndOf(int step)
+    {
+        return step is >= FirstTogether and <= LastTogether ? LastTogether : step;
+    }
+
+    /// <returns>What is left to do before the next step that is completed separately</returns>
+    public static string Describe(int step)
+    {
+        var end = EndOf(step);
+        return end == step ? Name(step) : $"{Name(step)} through to {Name(end).ToLowerInvariant()}";
     }
 }
