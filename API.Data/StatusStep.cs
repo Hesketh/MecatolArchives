@@ -10,6 +10,8 @@ public static class StatusStep
 
     public const int RevealObjective = 2;
 
+    public const int ReturnCards = 8;
+
     // Everybody does these by themselves at the same time, so they are completed together
     private const int FirstTogether = 3;
     private const int LastTogether = 7;

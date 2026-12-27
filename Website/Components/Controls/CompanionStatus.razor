@@ -29,7 +29,15 @@
             {
                 <div @key="step" class="@($"d-flex align-center gap-2 {(step < State.Step ? "draft-taken" : null)}")" style="min-height: 40px">
                     <MudIcon Icon="@(step < State.Step ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
-                    <MudText Style="@(isCurrent && step >= State.Step ? "font-weight: bold" : null)">@StatusStep.Name(step)</MudText>
+                    <MudText Style="@(isCurrent && step >= State.Step ? "font-weight: bold" : null)">
+                        @StatusStep.Name(step)
+                        @if (step == StatusStep.ReturnCards)
+                        {
+                            @* An action card that is played just before this step, so easily missed *@
+                            @(" ")
+                            <MudText Typo="Typo.caption" Inline="true">(Political Stability window)</MudText>
+                        }
+                    </MudText>
                 </div>
             }
         </div>
