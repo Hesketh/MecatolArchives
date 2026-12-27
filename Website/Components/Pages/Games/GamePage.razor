@@ -38,19 +38,19 @@ else
                 @if (Authenticated)
                 {
                     <div class="d-flex flex-wrap gap-2 mx-sm-4 mt-2">
-                        <FinishGameButton PlayIdentifier="PlayIdentifier" Winner="_state?.ReachedGoal?.Identifier" Finished="Load"/>
-                        <MudButton Color="Color.Error" OnClick="Abandon">Abandon game</MudButton>
-                    </div>
-                    @if (_access != null)
-                    {
-                        <div class="d-flex flex-wrap gap-2 mx-sm-4 mt-2">
+                        @if (_access != null)
+                        {
                             <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" Href="@($"companion/{_access.Link}")">Open companion</MudButton>
                             <MudButton OnClick="ResetLink">Reset link</MudButton>
                             <MudButton OnClick="@(() => ChangeAccess(() => CompanionClient.SetShownOnDraftAsync(PlayIdentifier, !_access.ShownOnDraft)))">
                                 @(_access.ShownOnDraft ? "Hide from draft" : "Show on draft")
                             </MudButton>
+                        }
+                        <div class="d-flex flex-wrap gap-2 ms-auto">
+                            <FinishGameButton PlayIdentifier="PlayIdentifier" Winner="_state?.ReachedGoal?.Identifier" Finished="Load"/>
+                            <MudButton Color="Color.Error" OnClick="Abandon">Abandon game</MudButton>
                         </div>
-                    }
+                    </div>
                 }
             }
             else if (_play.Status == PlayStatus.Abandoned)
