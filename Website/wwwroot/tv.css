@@ -53,6 +53,14 @@ body {
     grid-template-rows: minmax(0, 1fr) 17rem 19rem minmax(0, 1fr);
 }
 
+.tv-with-laws .tv-board {
+    grid-template-rows: minmax(0, 1fr) 21rem minmax(0, 1fr) auto;
+}
+
+.tv-popped.tv-with-laws .tv-board {
+    grid-template-rows: minmax(0, 1fr) 15rem 15.5rem minmax(0, 1fr) auto;
+}
+
 .tv-row {
     display: grid;
     grid-template-columns: 4rem repeat(var(--objectives), minmax(0, 1fr));
@@ -127,15 +135,15 @@ body {
     font-size: 2.5rem;
 }
 
-.tv-popped .tv-description {
+.tv-popped .tv-description, .tv-with-laws .tv-description {
     font-size: 2.9rem;
 }
 
-.tv-popped .tv-description-long {
+.tv-popped .tv-description-long, .tv-with-laws .tv-description-long {
     font-size: 2.4rem;
 }
 
-.tv-popped .tv-description-longest {
+.tv-popped .tv-description-longest, .tv-with-laws .tv-description-longest {
     font-size: 2.05rem;
 }
 
@@ -166,7 +174,7 @@ body {
     height: 10.2rem;
 }
 
-.tv-popped .tv-objective .tv-tokens {
+.tv-popped .tv-objective .tv-tokens, .tv-with-laws .tv-objective .tv-tokens {
     --token: 3.7rem;
     height: 7.8rem;
 }
@@ -307,6 +315,98 @@ body {
         opacity: 0;
         transform: scale(0.9);
     }
+}
+
+.tv-with-laws .tv-announcement-number {
+    font-size: 11rem;
+}
+
+/* The laws in play, below the objectives */
+.tv-laws {
+    display: grid;
+    grid-template-columns: repeat(var(--laws), minmax(0, 1fr));
+    gap: 1.2rem;
+    height: 15.2rem;
+}
+
+.tv-law {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.8rem 1.2rem;
+    overflow: hidden;
+    border: 0.3rem solid #c9a45c;
+    border-radius: 1rem;
+    background: #17130aee;
+}
+
+.tv-law-name {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.8rem;
+    min-height: 3.2rem;
+    font-size: 2.3rem;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.tv-law-name-long {
+    font-size: 1.95rem;
+}
+
+.tv-law-name b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-law .tv-token {
+    --token: 3.2rem;
+    margin-left: auto;
+}
+
+.tv-law-elected {
+    flex-shrink: 0;
+    max-width: 50%;
+    margin-left: auto;
+    overflow: hidden;
+    color: #e6c98d;
+    text-overflow: ellipsis;
+}
+
+.tv-law-effect {
+    display: -webkit-box;
+    flex-shrink: 0;
+    overflow: hidden;
+    color: #dfe5e8;
+    font-size: 2.05rem;
+    line-height: 1.1;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.tv-laws-brief {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    height: auto;
+}
+
+.tv-laws-brief .tv-law {
+    padding: 0.6rem 1.2rem 0.4rem;
+}
+
+.tv-laws-brief .tv-law-name {
+    font-size: 2.6rem;
+}
+
+.tv-popped .tv-laws-brief .tv-law {
+    padding: 0.1rem 0.8rem 0;
+}
+
+.tv-popped .tv-laws-brief .tv-law-name {
+    font-size: 2rem;
 }
 
 /* The players */

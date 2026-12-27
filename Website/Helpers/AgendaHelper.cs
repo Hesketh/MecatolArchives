@@ -4,6 +4,12 @@ namespace Hesketh.MecatolArchives.Website.Helpers;
 
 public static class AgendaHelper
 {
+    /// <returns>What an agenda does while it is in play</returns>
+    public static string DescribeLaw(Agenda agenda)
+    {
+        return string.Join("\n", new[] { agenda.Description, agenda.ForEffect }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    }
+
     public static string Describe(AgendaType type)
     {
         return type.ToString();

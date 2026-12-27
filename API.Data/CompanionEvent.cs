@@ -60,7 +60,10 @@ public enum CompanionEventKind
     ResumeGame,
 
     /// <summary>Has done the primary ability of Imperial, so that the others can do the secondary one</summary>
-    CompletePrimary
+    CompletePrimary,
+
+    /// <summary>The law that was revealed by the event with the number in the value is no longer in play</summary>
+    DiscardLaw
 }
 
 /// <summary>
@@ -119,9 +122,14 @@ public enum PointSource
 /// name, so that it is still known if the objective is deleted.
 /// </param>
 /// <param name="UtcTime">Set by the API</param>
+/// <param name="AgendaIdentifier">
+/// The agenda that was revealed, unless it is not a known one. The API sets the text, value and type to those of it, so
+/// that they are still known if the agenda is deleted.
+/// </param>
+/// <param name="AgendaType">Only for an agenda that is revealed, and null if nobody said</param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
     string? Text = null, PointSource? Source = null, Guid? ObjectiveIdentifier = null,
-    DateTime UtcTime = default)
+    DateTime UtcTime = default, Guid? AgendaIdentifier = null, AgendaType? AgendaType = null)
 {
     public const int MaxTextLength = 100;
 

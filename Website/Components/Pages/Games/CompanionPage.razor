@@ -90,7 +90,7 @@ else
                     <CompanionStatus State="_state" CanChange="CanChange" Act="Act" Score="Score" Reveal="Reveal" RevealRandom="RevealRandom"/>
                     break;
                 case CompanionPhase.Agenda:
-                    <CompanionVoting State="_state" CanChange="CanChange" Act="Act"/>
+                    <CompanionVoting State="_state" PlayIdentifier="_companion.PlayIdentifier" CanChange="CanChange" Act="Act"/>
                     break;
             }
         }
@@ -107,6 +107,13 @@ else
             </div>
         }
     </MudPaper>
+
+    @if (_state.Laws.Count > 0)
+    {
+        <MudPaper Class="pa-4 mb-4">
+            <CompanionLaws State="_state" CanChange="CanChange" Act="Act"/>
+        </MudPaper>
+    }
 
     <MudPaper Class="pa-4 mb-4">
         <CompanionPlayers State="_state" Times="_times" InProgress="@(_companion.Status == PlayStatus.InProgress)"/>

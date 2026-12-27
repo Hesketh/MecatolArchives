@@ -246,6 +246,62 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Laws_are_known_from_the_agendas_that_were_revealed()
+    {
+        var (draft, link) = await StartGame();
+        var agendas = AdminClients.GetRequiredService<AgendaClient>();
+        var agenda = await agendas.CreateAsync(new Post.Agenda
+            { Name = "Minister of War", Type = AgendaType.Law, Choice = AgendaChoice.Player });
+        await ReachAgendaPhase(link);
+
+        await AssertFails(HttpStatusCode.Conflict, "There is no such agenda", () => Reveal(Guid.NewGuid()));
+        // What was sent about it is not trusted
+        var revealed = (await Reveal(agenda.Identifier)).Events[^1];
+        Assert.Equal(("Minister of War", (int)AgendaChoice.Player, AgendaType.Law, agenda.Identifier),
+            (revealed.Text, revealed.Value, revealed.AgendaType, revealed.AgendaIdentifier));
+
+        await agendas.DeleteAsync(agenda.Identifier);
+        var companion = await Player.GetAsync(link);
+        while (companion.Replay().Current is { } voter) companion = await Do(link, CompanionEventKind.Vote, voter.Identifier);
+        companion = await Do(link, CompanionEventKind.ResolveAgenda, null, text: draft.Players[1].Name);
+        var law = Assert.Single(companion.Replay().Laws);
+        Assert.Equal((revealed.Number, "Minister of War", draft.Players[1].Identifier), (law.Number, law.Name, law.Owner!.Identifier));
+
+        await AssertFails(HttpStatusCode.Conflict, "That law is not in play", () => Do(link, CompanionEventKind.DiscardLaw, null, 1));
+        companion = await Do(link, CompanionEventKind.DiscardLaw, null, law.Number, "Something else");
+        Assert.Equal("Minister of War", companion.Events[^1].Text);
+        Assert.Empty(companion.Replay().Laws);
+        await Player.UndoAsync(link, companion.Events.Count);
+        Assert.Single((await Player.GetAsync(link)).Replay().Laws);
+
+        async Task<Companion> Reveal(Guid identifier) => await Player.AddAsync(link,
+            new CompanionEvent((await Player.GetAsync(link)).Events.Count + 1, CompanionEventKind.RevealAgenda, Value: 2,
+                Text: "Made up", AgendaIdentifier: identifier, AgendaType: AgendaType.Directive));
+    }
+
+    private async Task ReachAgendaPhase(Guid link)
+    {
+        var companion = await PickCards(link);
+        companion = await Player.AddAsync(link, new CompanionEvent(companion.Events.Count + 1, CompanionEventKind.Score,
+            companion.Players[0].Person.Identifier, 1, Source: PointSource.Custodians));
+        while (companion.Replay() is var state && state.Phase != CompanionPhase.Agenda)
+        {
+            var current = state.Current;
+            companion = await (state switch
+            {
+                { IsScoring: true } => Do(link, CompanionEventKind.EndScoring, current!.Identifier),
+                { Phase: CompanionPhase.Status } => Do(link, CompanionEventKind.CompleteStep, null, StatusStep.EndOf(state.Step)),
+                { IsChoosingSpeaker: true } => Do(link, CompanionEventKind.BecomeSpeaker, state.Players.First(x => x != state.Speaker).Identifier),
+                { IsDoingPrimary: true } => Do(link, CompanionEventKind.CompletePrimary, current!.Identifier),
+                { HasActed: true } => Do(link, CompanionEventKind.EndTurn, current!.Identifier),
+                _ when current!.Cards.Except(current.UsedCards).ToList() is [var card, ..] =>
+                    Do(link, CompanionEventKind.StrategicAction, current.Identifier, card),
+                _ => Do(link, CompanionEventKind.Pass, current.Identifier)
+            });
+        }
+    }
+
+    [Fact]
     public async Task Points_are_copied_to_the_game()
     {
         var (draft, link) = await StartGame();

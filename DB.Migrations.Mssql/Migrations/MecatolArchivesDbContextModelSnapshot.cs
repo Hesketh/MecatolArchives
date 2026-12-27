@@ -346,6 +346,12 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("AgendaIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("AgendaType")
+                        .HasColumnType("int");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 

@@ -1,0 +1,47 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject AgendaClient AgendaClient
+@inject ISnackbar Snackbar
+
+@* The laws in play, any of which can be discarded *@
+<MudText Typo="Typo.h6" Class="mb-2">LAWS</MudText>
+@foreach (var law in State.Laws)
+{
+    <div @key="law.Number" class="d-flex align-center gap-2 mb-2">
+        <div>
+            <MudText><b>@law.Name</b>@(law.Elected == null ? null : $": {law.Owner?.Person.Name ?? law.Elected}")</MudText>
+            <MudText Typo="Typo.body2" Style="white-space: pre-line">@(law.AgendaIdentifier is { } agenda ? _effects.GetValueOrDefault(agenda) : null)</MudText>
+        </div>
+        <MudSpacer/>
+        @if (CanChange)
+        {
+            <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" aria-label="@($"Discard {law.Name}")"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number)))">Discard</MudButton>
+        }
+    </div>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    // Only for what they say, as everything else is known from the game
+    private readonly Dictionary<Guid, string?> _effects = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Again for any that have passed since, although one that was deleted is not asked for forever
+        var missing = State.Laws.Select(x => x.AgendaIdentifier).OfType<Guid>().Where(x => !_effects.ContainsKey(x)).ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var identifier in missing) _effects[identifier] = null;
+        await Snackbar.TryAsync(async () =>
+        {
+            foreach (var agenda in await AgendaClient.GetAsync())
+                _effects[agenda.Identifier] = AgendaHelper.DescribeLaw(agenda);
+        }, "Could not load the laws");
+    }
+}

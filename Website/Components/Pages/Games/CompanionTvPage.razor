@@ -10,6 +10,7 @@
 @implements IDisposable
 @inject CompanionClient CompanionClient
 @inject PublicObjectiveClient PublicObjectiveClient
+@inject AgendaClient AgendaClient
 
 @* The most important things about a game, for a screen next to the table. Nothing can be changed from it. *@
 <PageTitle>Companion</PageTitle>
@@ -25,7 +26,7 @@ else if (_companion == null || _state == null || _times == null)
 else
 {
     var popped = InProgress && _state is { ResolvingCard: not null, Current: not null };
-    <div class="@($"tv {(popped ? "tv-popped" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
+    <div class="@($"tv {(popped ? "tv-popped" : null)} {(_state.Laws.Count > 0 ? "tv-with-laws" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
         <div class="tv-board">
             @Row(_state.Objectives.Where(x => x.Points == 1).ToList(), "tv-stage-1", "I", "1 point")
             <div class="tv-track" role="list" aria-label="Points">
@@ -63,6 +64,33 @@ else
                 </div>
             }
             @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
+            @if (_state.Laws.Count > 0)
+            {
+                @* Only their names when there is no room for what they do *@
+                var brief = popped || _state.Laws.Count > MaxDescribedLaws;
+                <div class="@($"tv-laws {(brief ? "tv-laws-brief" : null)}")" style="@($"--laws: {Math.Max(3, _state.Laws.Count)}")" role="list" aria-label="Laws in play">
+                    @foreach (var law in _state.Laws)
+                    {
+                        <div @key="law.Number" class="tv-law" role="listitem">
+                            <div class="@($"tv-law-name {(!brief && law.Name.Length > 22 ? "tv-law-name-long" : null)}")">
+                                <b>@law.Name</b>
+                                @if (law.Owner is { } owner)
+                                {
+                                    @Token(owner)
+                                }
+                                else if (law.Elected != null)
+                                {
+                                    <span class="tv-law-elected">@law.Elected</span>
+                                }
+                            </div>
+                            @if (!brief && law.AgendaIdentifier is { } agenda && _effects.GetValueOrDefault(agenda) is { Length: > 0 } effect)
+                            {
+                                <div class="tv-law-effect">@effect</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
         </div>
 
         <div class="tv-side">
@@ -145,10 +173,14 @@ else
     // How many anybody can have without the help of something else
     private const int MaxSecrets = 3;
 
+    // Any more would each be too narrow for their names
+    private const int MaxDescribedLaws = 4;
+
     [Parameter] public Guid Link { get; set; }
 
     private readonly CancellationTokenSource _closed = new();
     private readonly Dictionary<Guid, string?> _descriptions = [];
+    private readonly Dictionary<Guid, string?> _effects = [];
     private Companion? _companion;
     private CompanionState? _state;
     private CompanionTimes? _times;
@@ -207,12 +239,12 @@ else
         try
         {
             if (_companion != null && await CompanionClient.GetRevisionAsync(Link) == _companion.Revision)
-                return await DescribeObjectivesAsync();
+                return await DescribeAsync();
 
             _companion = await CompanionClient.GetAsync(Link);
             _state = _companion.Replay();
             _times = _companion.MeasureTimes();
-            await DescribeObjectivesAsync();
+            await DescribeAsync();
             return true;
         }
         catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -222,9 +254,28 @@ else
         }
         catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
         {
-            // The game may have been loaded without what its objectives say
+            // The game may have been loaded without what its objectives and laws say
             return true;
         }
+    }
+
+    /// <returns>Whether there was anything to look up</returns>
+    private async Task<bool> DescribeAsync()
+    {
+        var objectives = await DescribeObjectivesAsync();
+        return await DescribeLawsAsync() || objectives;
+    }
+
+    /// <returns>Whether there was anything to look up</returns>
+    private async Task<bool> DescribeLawsAsync()
+    {
+        var missing = _state!.Laws.Select(x => x.AgendaIdentifier).OfType<Guid>().Where(x => !_effects.ContainsKey(x)).ToList();
+        if (missing.Count == 0) return false;
+
+        var all = (await AgendaClient.GetAsync()).ToDictionary(x => x.Identifier, AgendaHelper.DescribeLaw);
+        // Also for one that was deleted, so that it is not asked for forever
+        foreach (var identifier in missing) _effects[identifier] = all.GetValueOrDefault(identifier);
+        return true;
     }
 
     /// <returns>Whether there was anything to look up</returns>

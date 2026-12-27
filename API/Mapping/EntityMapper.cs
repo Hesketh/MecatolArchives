@@ -285,7 +285,8 @@ public static class EntityMapper
         }).ToList(),
         Events = entity.Events.OrderBy(x => x.Number).Select(x => new DTM.CompanionEvent(x.Number,
             (DTM.CompanionEventKind)x.Kind, x.PersonIdentifier, x.Value, x.Text,
-            (DTM.PointSource?)x.Source, x.ObjectiveIdentifier, x.UtcTime)).ToList()
+            (DTM.PointSource?)x.Source, x.ObjectiveIdentifier, x.UtcTime, x.AgendaIdentifier,
+            (DTM.AgendaType?)x.AgendaType)).ToList()
     };
     #endregion
 

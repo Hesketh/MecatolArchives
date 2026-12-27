@@ -32,4 +32,13 @@ public class CompanionEvent
     /// </summary>
     /// <remarks>Not a foreign key, as what happened is kept when an objective is deleted</remarks>
     public Guid? ObjectiveIdentifier { get; set; }
+
+    /// <summary>
+    /// The agenda that was revealed
+    /// </summary>
+    /// <remarks>Not a foreign key, as what happened is kept when an agenda is deleted</remarks>
+    public Guid? AgendaIdentifier { get; set; }
+
+    /// <remarks>As named by the API</remarks>
+    public int? AgendaType { get; set; }
 }

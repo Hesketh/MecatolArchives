@@ -9,7 +9,19 @@ public enum CompanionPhase
 }
 
 /// <param name="Name">Null if nobody typed it in</param>
-public sealed record CompanionAgenda(string? Name, AgendaChoice Choice);
+/// <param name="Type">Null if nobody said</param>
+/// <param name="Identifier">Null if it is not a known one</param>
+public sealed record CompanionAgenda(string? Name, AgendaChoice Choice, AgendaType? Type = null, Guid? Identifier = null);
+
+/// <summary>
+/// A law that has passed and is still in play
+/// </summary>
+/// <param name="Number">That of the event that revealed it</param>
+/// <param name="Name">As it was called when it was revealed</param>
+/// <param name="AgendaIdentifier">Null if it is not a known one</param>
+/// <param name="Elected">Who or what was elected, or null if it was voted for</param>
+/// <param name="Owner">Null unless a player was elected</param>
+public sealed record CompanionLaw(int Number, string Name, Guid? AgendaIdentifier, string? Elected, CompanionPlayerState? Owner);
 
 /// <param name="Outcome">Null if they abstained</param>
 public sealed record CompanionVote(CompanionPlayerState Player, int Votes, string? Outcome);
@@ -92,6 +104,10 @@ public sealed class CompanionState
     private readonly List<CompanionVote> _votes = [];
     private readonly List<CompanionObjective> _objectives = [];
     private readonly HashSet<Guid> _scoredSecrets = [];
+    private readonly List<CompanionLaw> _laws = [];
+
+    // The number of the event that revealed the agenda
+    private int _agendaRevealed;
 
     public CompanionState(IReadOnlyList<CompanionPlayer> players, uint pointGoal)
     {
@@ -121,6 +137,11 @@ public sealed class CompanionState
     /// The secret objectives that somebody has scored, which nobody else can as there is only one of each
     /// </summary>
     public IReadOnlySet<Guid> ScoredSecrets => _scoredSecrets;
+
+    /// <summary>
+    /// The laws in play, in the order that they passed
+    /// </summary>
+    public IReadOnlyList<CompanionLaw> Laws => _laws;
 
     public int Round { get; private set; } = 1;
     public CompanionPhase Phase { get; private set; } = CompanionPhase.Strategy;
@@ -308,6 +329,12 @@ public sealed class CompanionState
                 { Kind: CompanionEventKind.Score, Source: PointSource.PublicObjective or PointSource.SecretObjective }))
             return "That is not for an objective";
 
+        if (next.Kind != CompanionEventKind.RevealAgenda && (next.AgendaIdentifier != null || next.AgendaType != null))
+            return "That is not for an agenda";
+
+        if (next.Kind == CompanionEventKind.DiscardLaw)
+            return FindLaw(next.Value) == null ? "That law is not in play" : null;
+
         if (next.Kind == CompanionEventKind.RevealObjective)
         {
             if (next.ObjectiveIdentifier == null || next.Text == null || next.Value < 1) return "There is no such objective";
@@ -398,6 +425,10 @@ public sealed class CompanionState
         if (next.Kind == CompanionEventKind.RevealAgenda)
         {
             if (_votes.Count > 0) return "Votes have already been cast";
+            if (next.AgendaIdentifier != null && next.Text == null) return "There is no such agenda";
+            if (next.AgendaType is { } type && !Enum.IsDefined(type)) return "There is no such type of agenda";
+            // It could not be told apart from the others in play
+            if (next is { AgendaType: AgendaType.Law, Text: null }) return "A law must have a name";
             return Enum.IsDefined((AgendaChoice)next.Value) ? null : "There is no such kind of agenda";
         }
 
@@ -446,6 +477,13 @@ public sealed class CompanionState
     public CompanionObjective? FindObjective(Guid? identifier)
     {
         return _objectives.FirstOrDefault(x => x.Identifier == identifier);
+    }
+
+    /// <param name="number">That of the event that revealed it</param>
+    /// <returns>A law, or null if it is not in play</returns>
+    public CompanionLaw? FindLaw(int number)
+    {
+        return _laws.FirstOrDefault(x => x.Number == number);
     }
 
     private string? FindTurnProblem(CompanionPlayerState player)
@@ -546,7 +584,9 @@ public sealed class CompanionState
                 break;
 
             case CompanionEventKind.RevealAgenda:
-                Agenda = new CompanionAgenda(happened.Text, (AgendaChoice)happened.Value);
+                Agenda = new CompanionAgenda(happened.Text, (AgendaChoice)happened.Value, happened.AgendaType,
+                    happened.AgendaIdentifier);
+                _agendaRevealed = happened.Number;
                 NextToVote();
                 break;
 
@@ -556,6 +596,7 @@ public sealed class CompanionState
                 break;
 
             case CompanionEventKind.ResolveAgenda:
+                Enact(happened.Text!);
                 if (AgendaNumber == 1) StartAgenda(2);
                 else StartRound();
                 break;
@@ -563,6 +604,10 @@ public sealed class CompanionState
             case CompanionEventKind.RevealObjective:
                 _objectives.Add(new CompanionObjective(happened.ObjectiveIdentifier!.Value, happened.Text!, happened.Value));
                 if (Phase == CompanionPhase.Status && Step == StatusStep.RevealObjective) Step++;
+                break;
+
+            case CompanionEventKind.DiscardLaw:
+                _laws.RemoveAll(x => x.Number == happened.Value);
                 break;
 
             case CompanionEventKind.PauseGame:
@@ -573,6 +618,22 @@ public sealed class CompanionState
                 Paused = false;
                 break;
         }
+    }
+
+    /// <summary>
+    /// Puts the agenda into play if it is a law, unless it was voted against
+    /// </summary>
+    private void Enact(string outcome)
+    {
+        if (Agenda is not { Type: AgendaType.Law, Name: { } name } agenda) return;
+
+        var isElection = agenda.Choice != AgendaChoice.ForOrAgainst;
+        if (!isElection && !outcome.Equals("For", StringComparison.OrdinalIgnoreCase)) return;
+
+        var owner = agenda.Choice == AgendaChoice.Player
+            ? Players.FirstOrDefault(x => x.Person.Name.Equals(outcome, StringComparison.OrdinalIgnoreCase))
+            : null;
+        _laws.Add(new CompanionLaw(_agendaRevealed, name, agenda.Identifier, isElection ? outcome : null, owner));
     }
 
     private void Score(CompanionPlayerState player, CompanionEvent happened)

@@ -54,6 +54,9 @@ public sealed class CompanionController : ControllerBase
         next = next with { Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim() };
         var companion = entity.ToTransfer();
         if (next.ObjectiveIdentifier != null) next = await DescribeObjectiveAsync(companion, next);
+        if (next.AgendaIdentifier != null) next = await DescribeAgendaAsync(next);
+        if (next.Kind == CompanionEventKind.DiscardLaw)
+            next = next with { Text = companion.Replay().FindLaw(next.Value)?.Name };
         if (companion.FindProblem(next) is { } problem) return Conflict(problem);
 
         entity.Events.Add(new DBM.CompanionEvent
@@ -65,7 +68,9 @@ public sealed class CompanionController : ControllerBase
             Value = next.Value,
             Source = (int?)next.Source,
             Text = next.Text,
-            ObjectiveIdentifier = next.ObjectiveIdentifier
+            ObjectiveIdentifier = next.ObjectiveIdentifier,
+            AgendaIdentifier = next.AgendaIdentifier,
+            AgendaType = (int?)next.AgendaType
         });
         entity.ApplyToPlay();
 
@@ -158,6 +163,8 @@ public sealed class CompanionController : ControllerBase
             place.Source = pause.Source;
             place.Text = pause.Text;
             place.ObjectiveIdentifier = pause.ObjectiveIdentifier;
+            place.AgendaIdentifier = pause.AgendaIdentifier;
+            place.AgendaType = pause.AgendaType;
         }
 
         entity.Events.Remove(events[^1]);
@@ -187,7 +194,25 @@ public sealed class CompanionController : ControllerBase
                 break;
         }
 
-        return next with { Text = name?.Length > CompanionEvent.MaxTextLength ? name[..CompanionEvent.MaxTextLength] : name };
+        return next with { Text = Shorten(name) };
+    }
+
+    /// <summary>
+    /// Fills in what is known about the agenda of an event, rather than trusting what was sent
+    /// </summary>
+    /// <returns>The event without its agenda's name if there is no such agenda</returns>
+    private async Task<CompanionEvent> DescribeAgendaAsync(CompanionEvent next)
+    {
+        var agenda = await _db.Agendas.FirstOrDefaultAsync(x => x.Identifier == next.AgendaIdentifier);
+        return next with
+        {
+            Text = Shorten(agenda?.Name), Value = agenda?.Choice ?? 0, AgendaType = (AgendaType?)agenda?.Type
+        };
+    }
+
+    private static string? Shorten(string? name)
+    {
+        return name?.Length > CompanionEvent.MaxTextLength ? name[..CompanionEvent.MaxTextLength] : name;
     }
 
     /// <returns>False if somebody else changed the game at the same time, in which case nothing is saved</returns>

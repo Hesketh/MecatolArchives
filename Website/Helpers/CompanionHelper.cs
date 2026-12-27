@@ -36,6 +36,7 @@ public static class CompanionHelper
             CompanionEventKind.Vote => $"{name} cast {happened.Value} vote{(happened.Value == 1 ? "" : "s")} for {happened.Text}",
             CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}",
             CompanionEventKind.RevealObjective => $"Objective revealed: {happened.Text}",
+            CompanionEventKind.DiscardLaw => $"Law discarded: {happened.Text}",
             CompanionEventKind.StartGame => "The game started",
             CompanionEventKind.PauseGame => "The game was paused",
             CompanionEventKind.ResumeGame => "The game was resumed",

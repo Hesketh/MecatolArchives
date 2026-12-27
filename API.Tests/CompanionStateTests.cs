@@ -62,6 +62,12 @@ public sealed class CompanionStateTests
             return this;
         }
 
+        public string? TryAgenda(string? name, AgendaType? type, AgendaChoice choice = AgendaChoice.ForOrAgainst,
+            CompanionEventKind kind = CompanionEventKind.RevealAgenda)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, kind, null, (int)choice, name, AgendaType: type));
+        }
+
         public string? TryObjective(char player, string objective, int points = 1, PointSource source = PointSource.PublicObjective)
         {
             return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.Score, Id(player), points, objective, source,
@@ -569,6 +575,46 @@ public sealed class CompanionStateTests
         Assert.Equal("It is not the agenda phase", game.Try(CompanionEventKind.RevealAgenda));
         game.Pick(1, 2, 3, 4, 5, 6, 7, 8).FinishActions().FinishStatus();
         Assert.Equal(CompanionPhase.Agenda, game.State.Phase);
+    }
+
+    [Fact]
+    public void Laws_stay_in_play_once_they_have_passed()
+    {
+        var game = StartAgenda();
+        Assert.Equal("A law must have a name", game.TryAgenda(null, AgendaType.Law));
+        Assert.Equal("There is no such type of agenda", game.TryAgenda("Mutiny", (AgendaType)2));
+        Assert.Equal("That is not for an agenda", game.TryAgenda("Mutiny", AgendaType.Law, kind: CompanionEventKind.ResolveAgenda));
+
+        // The one that it replaces never passes
+        Assert.Null(game.TryAgenda("Fleet Regulations", AgendaType.Law));
+        Assert.Empty(Pass("Minister of War", AgendaType.Law, AgendaChoice.Player, "b").Where(x => x.Owner == null));
+        var war = Assert.Single(game.State.Laws);
+        Assert.Equal(("Minister of War", "b", "B"), (war.Name, war.Elected, war.Owner!.Person.Name));
+
+        Pass("Senate Sanctuary", AgendaType.Law, AgendaChoice.CulturalPlanet, "Quann");
+        NextAgendaPhase();
+        Pass("Shared Research", AgendaType.Law, AgendaChoice.ForOrAgainst, "Against");
+        Pass("Mutiny", AgendaType.Directive, AgendaChoice.ForOrAgainst, "For");
+        NextAgendaPhase();
+        Pass("Conventions of War", AgendaType.Law, AgendaChoice.ForOrAgainst, "For");
+        Pass("Not said", null, AgendaChoice.ForOrAgainst, "For");
+        Assert.Equal([("Minister of War", "b"), ("Senate Sanctuary", "Quann"), ("Conventions of War", null)],
+            game.State.Laws.Select(x => (x.Name, x.Elected)));
+        Assert.Null(game.State.Laws[1].Owner);
+
+        // At any time, such as when its owner uses it
+        game.Do(CompanionEventKind.DiscardLaw, value: war.Number);
+        Assert.Equal(["Senate Sanctuary", "Conventions of War"], game.State.Laws.Select(x => x.Name));
+        Assert.Equal("That law is not in play", game.Try(CompanionEventKind.DiscardLaw, value: war.Number));
+
+        IReadOnlyList<CompanionLaw> Pass(string name, AgendaType? type, AgendaChoice choice, string outcome)
+        {
+            Assert.Null(game.TryAgenda(name, type, choice));
+            while (game.Current is { } player) game.Do(CompanionEventKind.Vote, player);
+            return game.Do(CompanionEventKind.ResolveAgenda, text: outcome).State.Laws;
+        }
+
+        void NextAgendaPhase() => game.Pick(1, 2, 3, 4, 5, 6, 7, 8).FinishActions().FinishStatus();
     }
 
     [Fact]
