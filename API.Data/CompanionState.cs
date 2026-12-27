@@ -528,7 +528,8 @@ public sealed class CompanionState
                 break;
 
             case CompanionEventKind.CompleteStep:
-                Step++;
+                // Games from before revealing an objective moved on by itself have both, which must only count once
+                Step = happened.Value + 1;
                 if (Step <= StatusStep.Last) break;
                 ReturnCards();
                 if (CustodiansTaken) StartAgenda(1);
@@ -552,6 +553,7 @@ public sealed class CompanionState
 
             case CompanionEventKind.RevealObjective:
                 _objectives.Add(new CompanionObjective(happened.ObjectiveIdentifier!.Value, happened.Text!, happened.Value));
+                if (Phase == CompanionPhase.Status && Step == StatusStep.RevealObjective) Step++;
                 break;
 
             case CompanionEventKind.PauseGame:

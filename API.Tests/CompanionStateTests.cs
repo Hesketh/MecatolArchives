@@ -77,6 +77,13 @@ public sealed class CompanionStateTests
             return problem;
         }
 
+        /// <summary>Adds something that is no longer allowed, but was when older games were played</summary>
+        public Game Force(CompanionEventKind kind, int value)
+        {
+            _events.Add(new CompanionEvent(_events.Count + 1, kind, null, value));
+            return this;
+        }
+
         public Game Undo()
         {
             _events.RemoveAt(_events.Count - 1);
@@ -479,6 +486,25 @@ public sealed class CompanionStateTests
 
         game.FinishStatus().Pick(1, 2, 3, 4, 5, 6).FinishActions();
         Assert.Equal((false, null), (game.State.Current!.ScoredSecret, game.State.Current.ScoredSecretName));
+    }
+
+    [Fact]
+    public void Revealing_an_objective_completes_its_step()
+    {
+        var game = new Game("ABC").Pick(1, 2, 3, 4, 5, 6).FinishActions().Reveal("Expand Borders");
+        Assert.Equal(StatusStep.ScoreObjectives, game.State.Step);
+        while (game.State.IsScoring) game.Do(CompanionEventKind.EndScoring, game.Current);
+
+        game.Reveal("Diversify Research");
+        Assert.Equal(StatusStep.RevealObjective + 1, game.State.Step);
+        game.Reveal("Corner the Market");
+        Assert.Equal(StatusStep.RevealObjective + 1, game.State.Step);
+        game.Undo().Undo();
+        Assert.Equal(StatusStep.RevealObjective, game.State.Step);
+
+        // Games from before then have an event for the step as well
+        game.Reveal("Diversify Research").Force(CompanionEventKind.CompleteStep, StatusStep.RevealObjective);
+        Assert.Equal(StatusStep.RevealObjective + 1, game.State.Step);
     }
 
     /// <summary>
