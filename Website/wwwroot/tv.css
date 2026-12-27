@@ -409,6 +409,159 @@ body {
     font-size: 2rem;
 }
 
+/* In the agenda phase the track is above what is being voted on, which takes the place of the objectives */
+.tv-voting .tv-board, .tv-voting.tv-with-laws .tv-board {
+    grid-template-rows: 21rem minmax(0, 1fr) auto;
+}
+
+.tv-agenda {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 1.8rem 2.4rem 2.4rem;
+    overflow: hidden;
+    border: 0.4rem solid #c9a45c;
+    border-radius: 1.2rem;
+    background: #17130aee;
+}
+
+.tv-agenda-waiting {
+    align-items: center;
+    justify-content: center;
+    color: #e6c98d;
+    font-size: 5rem;
+    text-align: center;
+}
+
+.tv-agenda-kind {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3rem;
+    height: 4rem;
+    color: #e6c98d;
+    font-size: 3rem;
+    white-space: nowrap;
+}
+
+.tv-agenda-kind > :last-child {
+    margin-left: auto;
+}
+
+.tv-abstained {
+    --token: 4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.tv-agenda-name {
+    flex-shrink: 0;
+    font-weight: bold;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.tv-agenda-text {
+    line-height: 1.15;
+    white-space: pre-line;
+}
+
+.tv-agenda-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    text-align: center;
+}
+
+.tv-outcomes {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(var(--outcomes), minmax(0, 1fr));
+    gap: 1.2rem;
+    /* So that nothing moves with the first vote */
+    height: 15rem;
+}
+
+.tv-sides {
+    --outcomes: 2;
+    flex: 1;
+    height: auto;
+    min-height: 0;
+}
+
+.tv-outcome {
+    --outcome: #c9a45c;
+    min-width: 0;
+    padding: 1.2rem 1.6rem;
+    overflow: hidden;
+    border: 0.3rem solid var(--outcome);
+    border-radius: 1rem;
+    background: #08090de6;
+}
+
+.tv-for {
+    --outcome: #4caf50;
+}
+
+.tv-against {
+    --outcome: #e5483d;
+}
+
+/* The name has a line of its own, except above what voting for or against does */
+.tv-votes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    height: 100%;
+    align-items: center;
+    gap: 0.4rem 1rem;
+}
+
+.tv-outcome-name {
+    display: -webkit-box;
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: 2.6rem;
+    font-weight: bold;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.tv-votes b {
+    font-size: 5rem;
+    line-height: 1;
+}
+
+.tv-votes .tv-tokens {
+    --token: 3.4rem;
+    justify-content: flex-start;
+}
+
+.tv-sides .tv-votes {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: none;
+    height: 7rem;
+    margin-bottom: 1.4rem;
+    border-bottom: 0.2rem solid var(--outcome);
+}
+
+.tv-sides .tv-outcome-name {
+    grid-column: auto;
+    color: var(--outcome);
+    font-size: 4.6rem;
+}
+
+.tv-sides .tv-votes .tv-tokens {
+    flex-wrap: nowrap;
+}
+
 /* The players */
 .tv-side {
     display: flex;

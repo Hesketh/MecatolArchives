@@ -26,9 +26,14 @@ else if (_companion == null || _state == null || _times == null)
 else
 {
     var popped = InProgress && _state is { ResolvingCard: not null, Current: not null };
-    <div class="@($"tv {(popped ? "tv-popped" : null)} {(_state.Laws.Count > 0 ? "tv-with-laws" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
+    // For the whole phase, so that nothing moves between its two agendas
+    var voting = InProgress && _state.Phase == CompanionPhase.Agenda;
+    <div class="@($"tv {(popped ? "tv-popped" : null)} {(voting ? "tv-voting" : null)} {(_state.Laws.Count > 0 ? "tv-with-laws" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
         <div class="tv-board">
-            @Row(_state.Objectives.Where(x => x.Points == 1).ToList(), "tv-stage-1", "I", "1 point")
+            @if (!voting)
+            {
+                @Row(_state.Objectives.Where(x => x.Points == 1).ToList(), "tv-stage-1", "I", "1 point")
+            }
             <div class="tv-track" role="list" aria-label="Points">
                 @for (var i = 0; i <= LastPoint; i++)
                 {
@@ -63,7 +68,14 @@ else
                     </div>
                 </div>
             }
-            @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
+            @if (voting)
+            {
+                @Vote
+            }
+            else
+            {
+                @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
+            }
             @if (_state.Laws.Count > 0)
             {
                 @* Only their names when there is no room for what they do *@
@@ -83,7 +95,7 @@ else
                                     <span class="tv-law-elected">@law.Elected</span>
                                 }
                             </div>
-                            @if (!brief && law.AgendaIdentifier is { } agenda && _effects.GetValueOrDefault(agenda) is { Length: > 0 } effect)
+                            @if (!brief && law.AgendaIdentifier is { } agenda && _agendas.GetValueOrDefault(agenda) is { } known && AgendaHelper.DescribeLaw(known) is { Length: > 0 } effect)
                             {
                                 <div class="tv-law-effect">@effect</div>
                             }
@@ -180,7 +192,7 @@ else
 
     private readonly CancellationTokenSource _closed = new();
     private readonly Dictionary<Guid, string?> _descriptions = [];
-    private readonly Dictionary<Guid, string?> _effects = [];
+    private readonly Dictionary<Guid, Agenda?> _agendas = [];
     private Companion? _companion;
     private CompanionState? _state;
     private CompanionTimes? _times;
@@ -254,7 +266,7 @@ else
         }
         catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
         {
-            // The game may have been loaded without what its objectives and laws say
+            // The game may have been loaded without what its objectives and agendas say
             return true;
         }
     }
@@ -263,18 +275,19 @@ else
     private async Task<bool> DescribeAsync()
     {
         var objectives = await DescribeObjectivesAsync();
-        return await DescribeLawsAsync() || objectives;
+        return await DescribeAgendasAsync() || objectives;
     }
 
     /// <returns>Whether there was anything to look up</returns>
-    private async Task<bool> DescribeLawsAsync()
+    private async Task<bool> DescribeAgendasAsync()
     {
-        var missing = _state!.Laws.Select(x => x.AgendaIdentifier).OfType<Guid>().Where(x => !_effects.ContainsKey(x)).ToList();
+        var missing = _state!.Laws.Select(x => x.AgendaIdentifier).Append(_state.Agenda?.Identifier)
+            .OfType<Guid>().Distinct().Where(x => !_agendas.ContainsKey(x)).ToList();
         if (missing.Count == 0) return false;
 
-        var all = (await AgendaClient.GetAsync()).ToDictionary(x => x.Identifier, AgendaHelper.DescribeLaw);
+        var all = (await AgendaClient.GetAsync()).ToDictionary(x => x.Identifier);
         // Also for one that was deleted, so that it is not asked for forever
-        foreach (var identifier in missing) _effects[identifier] = all.GetValueOrDefault(identifier);
+        foreach (var identifier in missing) _agendas[identifier] = all.GetValueOrDefault(identifier);
         return true;
     }
 
@@ -308,12 +321,94 @@ else
         return $"font-size: {Math.Min(8.6, 74 / (text.Length * 0.5)).ToString("0.##", CultureInfo.InvariantCulture)}rem";
     }
 
+    /// <param name="text">What has to fit, which can have been typed in by an admin</param>
+    /// <param name="width">In rem, as are the others</param>
+    /// <returns>The largest size at which all of it is likely to fit</returns>
+    private static string FitText(string text, double width, double height, double largest)
+    {
+        const double smallest = 1.6;
+        var size = largest;
+        while (size > smallest && text.Split('\n').Sum(x => Math.Max(1, Math.Ceiling(x.Length * size * 0.5 / width))) * size * 1.15 > height)
+            size -= 0.1;
+        return $"font-size: {size.ToString("0.##", CultureInfo.InvariantCulture)}rem";
+    }
+
     private static string DescriptionSize(string? description) => description?.Length switch
     {
         > 85 => "tv-description-longest",
         > 60 => "tv-description-long",
         _ => ""
     };
+
+    /// <summary>
+    /// The agenda that is being voted on, with who voted for what
+    /// </summary>
+    private RenderFragment Vote => _state!.Agenda is { } agenda
+        ? @<div class="tv-agenda" role="region" aria-label="Agenda">
+            @{
+                var known = agenda.Identifier is { } identifier ? _agendas.GetValueOrDefault(identifier) : null;
+                var name = agenda.Name ?? $"Agenda {_state.AgendaNumber}";
+                var description = known?.Description;
+                var abstained = _state.Votes.Where(x => x.Outcome == null).Select(x => x.Player).ToList();
+                // What is left below the name, which is less with laws below it
+                var height = _state.Laws.Count > 0 ? 44 : 61;
+            }
+            <div class="tv-agenda-kind">
+                <span>@(agenda.Type is { } type ? $"{AgendaHelper.Describe(type)} · " : null)@AgendaHelper.Describe(agenda.Choice)</span>
+                @if (abstained.Count > 0)
+                {
+                    <span class="tv-abstained">Abstained @foreach (var player in abstained) { @Token(player) }</span>
+                }
+                <span>Agenda @_state.AgendaNumber of 2</span>
+            </div>
+            <div class="tv-agenda-name" style="@FitText(name, 122, 8.5, 7)">@name</div>
+            @if (agenda.Choice == AgendaChoice.ForOrAgainst)
+            {
+                var introduced = !string.IsNullOrWhiteSpace(description);
+                if (introduced)
+                {
+                    <div class="tv-agenda-text" style="@FitText(description!, 122, 9, 3.4)">@description</div>
+                }
+                <div class="tv-outcomes tv-sides">
+                    @foreach (var (outcome, effect) in new[] { ("For", known?.ForEffect), ("Against", known?.AgainstEffect) })
+                    {
+                        <div @key="outcome" class="@($"tv-outcome tv-{outcome.ToLowerInvariant()}")">
+                            @Votes(outcome)
+                            @if (!string.IsNullOrWhiteSpace(effect))
+                            {
+                                <div class="tv-agenda-text" style="@FitText(effect, 55, height - (introduced ? 26 : 15), 4.8)">@effect</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="tv-agenda-text tv-agenda-main" style="@FitText(description ?? "", 118, height - 18, 5.4)">@description</div>
+                <div class="tv-outcomes" style="@($"--outcomes: {Math.Max(4, _state.Tally.Count)}")">
+                    @foreach (var (outcome, _) in _state.Tally)
+                    {
+                        <div @key="outcome" class="tv-outcome">@Votes(outcome)</div>
+                    }
+                </div>
+            }
+        </div>
+        : @<div class="tv-agenda tv-agenda-waiting">Waiting for the @(_state.AgendaNumber == 1 ? "first" : "second") agenda to be revealed</div>;
+
+    private RenderFragment Votes(string outcome)
+    {
+        var votes = _state!.Votes.Where(x => string.Equals(x.Outcome, outcome, StringComparison.OrdinalIgnoreCase)).ToList();
+        return @<div class="tv-votes">
+            <span class="tv-outcome-name">@outcome</span>
+            <span class="tv-tokens">
+                @foreach (var vote in votes)
+                {
+                    @Token(vote.Player)
+                }
+            </span>
+            <b aria-label="@($"{votes.Sum(x => x.Votes)} votes")">@votes.Sum(x => x.Votes)</b>
+        </div>;
+    }
 
     private RenderFragment Clock(CompanionTimer timer, bool latestUse = false)
     {
