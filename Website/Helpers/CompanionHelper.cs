@@ -20,6 +20,7 @@ public static class CompanionHelper
             CompanionEventKind.TacticalAction => $"{name} took a tactical action",
             CompanionEventKind.StrategicAction => $"{name} used {StrategyCard.Name(happened.Value)}",
             CompanionEventKind.ComponentAction => $"{name} took a component action",
+            CompanionEventKind.CompletePrimary => $"{name} finished the primary of {StrategyCard.Name(StrategyCard.Imperial)}",
             CompanionEventKind.EndTurn => $"{name} ended their turn",
             CompanionEventKind.Pass => $"{name} passed",
             CompanionEventKind.BecomeSpeaker => $"{name} became the speaker",

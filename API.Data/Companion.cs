@@ -57,13 +57,28 @@ public sealed class Companion
         foreach (var happened in Events)
         {
             state.Apply(happened);
-            times.Switch(CompanionTimer.For(state), happened.UtcTime);
+            var timer = CompanionTimer.For(state);
+            if (timer != null && state.IsDoingPrimary && SkipsPrimary(state.Current!.Identifier, happened.Number))
+                timer = CompanionTimer.ForCard(StrategyCard.Imperial);
+            times.Switch(timer, happened.UtcTime);
             if (happened.Kind == CompanionEventKind.StrategicAction) times.CountUse(happened.Value);
         }
 
         if (Status != PlayStatus.InProgress) times.Switch(null, Events.Count == 0 ? default : Events[^1].UtcTime);
         else if (utcNow is { } end) times.Switch(null, end);
         return times;
+    }
+
+    /// <summary>
+    /// Whether the turn went on without the primary of Imperial being finished, as in games from before that was
+    /// recorded. All of its time counted for the card in those.
+    /// </summary>
+    private bool SkipsPrimary(Guid player, int number)
+    {
+        var next = Events.Where(x => x.Number > number).FirstOrDefault(x => x.Kind is CompanionEventKind.CompletePrimary
+            or CompanionEventKind.EndTurn or CompanionEventKind.TacticalAction or CompanionEventKind.StrategicAction
+            or CompanionEventKind.ComponentAction || x.Kind == CompanionEventKind.Eliminate && x.PersonIdentifier == player);
+        return next is { Kind: not (CompanionEventKind.CompletePrimary or CompanionEventKind.Eliminate) };
     }
 
     /// <returns>Why something cannot happen next, or null if it can</returns>

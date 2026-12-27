@@ -127,6 +127,7 @@ public sealed class CompanionStateTests
                 var player = current.Person.Name[0];
                 var card = current.Cards.Except(current.UsedCards).FirstOrDefault();
                 if (state.IsChoosingSpeaker) ReturnSpeaker();
+                else if (state.IsDoingPrimary) Do(CompanionEventKind.CompletePrimary, player);
                 else if (state.HasActed) Do(CompanionEventKind.EndTurn, player);
                 else if (card == 0) Do(CompanionEventKind.Pass, player);
                 else Do(CompanionEventKind.StrategicAction, player, card);
@@ -224,7 +225,7 @@ public sealed class CompanionStateTests
         game.Do(CompanionEventKind.EndTurn, 'C').Do(CompanionEventKind.StrategicAction, 'A', 3).ReturnSpeaker().Do(CompanionEventKind.EndTurn, 'A')
             .Do(CompanionEventKind.StrategicAction, 'B', 5).Do(CompanionEventKind.EndTurn, 'B')
             .Do(CompanionEventKind.Pass, 'C')
-            .Do(CompanionEventKind.StrategicAction, 'A', 8).Do(CompanionEventKind.EndTurn, 'A')
+            .Do(CompanionEventKind.StrategicAction, 'A', 8).Do(CompanionEventKind.CompletePrimary, 'A').Do(CompanionEventKind.EndTurn, 'A')
             .Do(CompanionEventKind.StrategicAction, 'B', 6).Do(CompanionEventKind.EndTurn, 'B')
             .Do(CompanionEventKind.Pass, 'A');
 
@@ -269,6 +270,30 @@ public sealed class CompanionStateTests
 
         Assert.False(game.State.IsChoosingSpeaker);
         game.Do(CompanionEventKind.EndTurn, 'A');
+    }
+
+    [Fact]
+    public void Points_are_scored_with_imperial_before_the_turn_goes_on()
+    {
+        var game = new Game("ABC").Reveal("Expand Borders").Pick(1, 2, 3, 8, 4, 5);
+        Assert.Equal("There is no primary ability to finish", game.Try(CompanionEventKind.CompletePrimary, 'A'));
+        game.Do(CompanionEventKind.StrategicAction, 'A', 8);
+        Assert.Equal((true, false, false), (game.State.IsDoingPrimary, game.State.ImperialObjectiveScored, game.State.ImperialPointScored));
+        foreach (var kind in new[] { CompanionEventKind.EndTurn, CompanionEventKind.TacticalAction, CompanionEventKind.ComponentAction })
+            Assert.Equal("The primary ability of Imperial must be finished first", game.Try(kind, 'A'));
+        Assert.Equal("It is the turn of A", game.Try(CompanionEventKind.CompletePrimary, 'B'));
+
+        // Points of others are not from the card
+        game.Score('B', PointSource.PublicObjective);
+        Assert.False(game.State.ImperialObjectiveScored);
+        Assert.Null(game.TryObjective('A', "Expand Borders"));
+        game.Score('A', PointSource.Imperial);
+        Assert.Equal((true, true, 2), (game.State.ImperialObjectiveScored, game.State.ImperialPointScored, game.State.Find(Game.Id('A')).Points));
+
+        game.Do(CompanionEventKind.CompletePrimary, 'A');
+        Assert.Equal((false, true, 8), (game.State.IsDoingPrimary, game.State.HasActed, game.State.ResolvingCard));
+        game.Do(CompanionEventKind.TacticalAction, 'A').Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Equal('B', game.Current);
     }
 
     [Fact]

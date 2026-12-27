@@ -157,6 +157,22 @@ public sealed class CompanionState
     private bool PoliticsUsed { get; set; }
 
     /// <summary>
+    /// Whether whoever just used Imperial is still scoring points with it, which they must finish before anything else
+    /// in their turn
+    /// </summary>
+    public bool IsDoingPrimary { get; private set; }
+
+    /// <summary>
+    /// Whether an objective has been scored with the Imperial that is being used
+    /// </summary>
+    public bool ImperialObjectiveScored { get; private set; }
+
+    /// <summary>
+    /// Whether the point for controlling Mecatol Rex has been gained with the Imperial that is being used
+    /// </summary>
+    public bool ImperialPointScored { get; private set; }
+
+    /// <summary>
     /// Whether anything has been done since the strategy cards were picked
     /// </summary>
     private bool ActionsStarted { get; set; }
@@ -321,6 +337,9 @@ public sealed class CompanionState
             case CompanionEventKind.EndTurn:
                 return FindTurnProblem(player) ?? (HasActed ? FindChoiceProblem() : "They must take an action or pass");
 
+            case CompanionEventKind.CompletePrimary:
+                return FindTurnProblem(player) ?? (IsDoingPrimary ? null : "There is no primary ability to finish");
+
             case CompanionEventKind.Pass:
                 if (FindTurnProblem(player) is { } passProblem) return passProblem;
                 if (HasActed) return "They have already taken an action this turn";
@@ -423,7 +442,8 @@ public sealed class CompanionState
     /// <returns>What must be chosen before the turn can go on, or null if there is nothing</returns>
     private string? FindChoiceProblem()
     {
-        return IsChoosingSpeaker ? "The new speaker must be chosen first" : null;
+        if (IsChoosingSpeaker) return "The new speaker must be chosen first";
+        return IsDoingPrimary ? "The primary ability of Imperial must be finished first" : null;
     }
 
     private string NotTheirTurn()
@@ -456,12 +476,19 @@ public sealed class CompanionState
             case CompanionEventKind.StrategicAction:
                 player!.UsedCards.Add(happened.Value);
                 PoliticsUsed = happened.Value == StrategyCard.Politics;
+                IsDoingPrimary = happened.Value == StrategyCard.Imperial;
+                ImperialObjectiveScored = ImperialPointScored = false;
                 ResolvingCard = happened.Value;
                 Action = happened.Kind;
                 ActionsStarted = true;
                 break;
+            case CompanionEventKind.CompletePrimary:
+                IsDoingPrimary = false;
+                break;
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
+                // Games from before the primary was finished on its own went straight on to this
+                IsDoingPrimary = false;
                 ResolvingCard = null;
                 Action = happened.Kind;
                 ActionsStarted = true;
@@ -537,6 +564,12 @@ public sealed class CompanionState
         if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
         if (happened is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret }) _scoredSecrets.Add(secret);
         if (happened.Source == PointSource.PublicObjective) FindObjective(happened.ObjectiveIdentifier)?.Score(player);
+        if (IsDoingPrimary && player == Current)
+        {
+            if (happened.Source == PointSource.PublicObjective) ImperialObjectiveScored = true;
+            if (happened.Source == PointSource.Imperial) ImperialPointScored = true;
+        }
+
         if (IsScoring && happened.Source == PointSource.PublicObjective) player.ScoredPublic = true;
         if (IsScoring && happened.Source == PointSource.SecretObjective) player.ScoredSecret = true;
 
@@ -597,7 +630,7 @@ public sealed class CompanionState
 
     private void StartTurn(CompanionPlayerState? player)
     {
-        PoliticsUsed = false;
+        PoliticsUsed = IsDoingPrimary = false;
         Action = null;
         ResolvingCard = null;
         Current = player;

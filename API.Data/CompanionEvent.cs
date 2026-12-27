@@ -57,7 +57,10 @@ public enum CompanionEventKind
     /// <summary>Time stops counting, and nothing else can happen until the game is resumed</summary>
     PauseGame,
 
-    ResumeGame
+    ResumeGame,
+
+    /// <summary>Has done the primary ability of Imperial, so that the others can do the secondary one</summary>
+    CompletePrimary
 }
 
 /// <summary>

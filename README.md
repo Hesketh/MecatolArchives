@@ -44,7 +44,7 @@ A game that was started from a draft is in progress until an admin finishes it b
 The companion follows a game as it is played, and is opened from the page of the draft. It has a link and QR code of its own to share. As with drafts, players do not log in: anybody with the link can say who they are and record what happens for any player, or take back the latest thing that was recorded. Admins can replace the link from the page of the game, or stop the page of the draft from leading to it. Everybody else only sees what has happened in the game on its page. Nothing but the objectives at the start of the game can be recorded until somebody starts it, which they should do once the table has been set up. Rounds follow the rules:
 
 - **Strategy phase:** players take strategy cards in the drafted speaker order in the first round, and then clockwise from the speaker. With three or four players, each takes two. Cards that nobody takes gain a trade good.
-- **Action phase:** turns go in initiative order until everybody has passed, which players can only do once they have used their strategy cards. After an action, the companion shows which strategy card was popped, or which other action was taken, until the end of the turn is confirmed. Whoever uses Politics must choose the new speaker before that. The Naalu Collective go first, unless they give that away before the first action.
+- **Action phase:** turns go in initiative order until everybody has passed, which players can only do once they have used their strategy cards. After an action, the companion shows which strategy card was popped, or which other action was taken, until the end of the turn is confirmed. Whoever uses Politics must choose the new speaker before that, and whoever uses Imperial first scores their points and confirms that its primary is complete. The Naalu Collective go first, unless they give that away before the first action.
 - **Status phase:** players score the revealed public objectives and their secret ones in initiative order, followed by the other steps.
 - **Agenda phase:** once the custodians token has been taken, players vote on two agendas, clockwise from the left of the speaker.
 
@@ -53,7 +53,7 @@ Public objectives are chosen from those under Data as they are revealed, out of 
 The companion also times the game. Time counts for one of these at a time, along with the game as a whole:
 
 - **A player**, while it is their turn to pick a strategy card, take an action or score objectives.
-- **A strategy card**, from when it is used until the turn ends or another action is taken, instead of the player who used it.
+- **A strategy card**, from when it is used until the turn ends or another action is taken, instead of the player who used it. The primary of Imperial still counts for the player.
 - **The status phase**, for the steps that everybody does together.
 - **The agenda phase**, instead of the players that are voting.
 

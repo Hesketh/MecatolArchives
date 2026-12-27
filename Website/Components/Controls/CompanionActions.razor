@@ -19,44 +19,64 @@
                     }
                 </div>
             }
+            else if (State.IsDoingPrimary)
+            {
+                <MudText>What does @current.Person.Name score?</MudText>
+            }
             else
             {
                 <MudText>@(State.ResolvingCard == null ? $"Confirm once {current.Person.Name} is done" : "Confirm once strategy card is resolved")</MudText>
             }
         </div>
     }
-    <div class="companion-buttons">
-        @if (State.HasActed)
-        {
-            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Disabled="State.IsChoosingSpeaker"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">
-                @(State.IsChoosingSpeaker ? "End turn (after choosing the speaker)" : "Confirm end turn")
-            </MudButton>
-        }
-        @if (State.HasActed && !_showActions)
-        {
-            <MudButton FullWidth="true" Disabled="State.IsChoosingSpeaker" OnClick="@(() => _showActions = true)">Take another action</MudButton>
-        }
-        else
-        {
-            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                       OnClick="@(() => TakeAction(CompanionEventKind.TacticalAction))">Tactical action</MudButton>
-            @foreach (var card in unused)
+    @if (State.IsDoingPrimary)
+    {
+        <div class="companion-buttons">
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="State.ImperialObjectiveScored"
+                       StartIcon="@(State.ImperialObjectiveScored ? Icons.Material.Filled.Check : null)"
+                       OnClick="@(() => Score(PointSource.PublicObjective))">@(State.ImperialObjectiveScored ? "Public objective scored" : "Score a public objective")</MudButton>
+            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="State.ImperialPointScored"
+                       StartIcon="@(State.ImperialPointScored ? Icons.Material.Filled.Check : null)"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.Imperial)))">@(State.ImperialPointScored ? "Mecatol Rex scored (1 VP)" : "Score for Mecatol Rex (1 VP)")</MudButton>
+            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompletePrimary, current.Identifier)))">Confirm primary is complete</MudButton>
+        </div>
+    }
+    else
+    {
+        <div class="companion-buttons">
+            @if (State.HasActed)
             {
-                <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                           OnClick="@(() => TakeAction(CompanionEventKind.StrategicAction, card))">Use @card @StrategyCard.Name(card)</MudButton>
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Disabled="State.IsChoosingSpeaker"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">
+                    @(State.IsChoosingSpeaker ? "End turn (after choosing the speaker)" : "Confirm end turn")
+                </MudButton>
             }
-            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                       OnClick="@(() => TakeAction(CompanionEventKind.ComponentAction))">Component action</MudButton>
-        }
-        @if (!State.HasActed)
-        {
-            <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" Disabled="@(unused.Count > 0)"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Pass, current.Identifier)))">
-                @(unused.Count > 0 ? "Pass (after using their strategy cards)" : "Pass")
-            </MudButton>
-        }
-    </div>
+            @if (State.HasActed && !_showActions)
+            {
+                <MudButton FullWidth="true" Disabled="State.IsChoosingSpeaker" OnClick="@(() => _showActions = true)">Take another action</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                           OnClick="@(() => TakeAction(CompanionEventKind.TacticalAction))">Tactical action</MudButton>
+                @foreach (var card in unused)
+                {
+                    <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                               OnClick="@(() => TakeAction(CompanionEventKind.StrategicAction, card))">Use @card @StrategyCard.Name(card)</MudButton>
+                }
+                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                           OnClick="@(() => TakeAction(CompanionEventKind.ComponentAction))">Component action</MudButton>
+            }
+            @if (!State.HasActed)
+            {
+                <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" Disabled="@(unused.Count > 0)"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Pass, current.Identifier)))">
+                    @(unused.Count > 0 ? "Pass (after using their strategy cards)" : "Pass")
+                </MudButton>
+            }
+        </div>
+    }
     @if (!State.CustodiansTaken)
     {
         <MudButton Class="mt-3" Size="Size.Small" StartIcon="@Icons.Material.Filled.AccountBalance"
@@ -83,6 +103,11 @@
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
 
+    /// <summary>
+    /// Asks which objective the current player scored
+    /// </summary>
+    [Parameter, EditorRequired] public Func<PointSource, Task> Score { get; set; } = null!;
+
     // Whether to offer the actions again after one has been taken, as only a few things allow another
     private bool _showActions;
 
@@ -91,7 +116,7 @@
 
     protected override void OnParametersSet()
     {
-        if (!State.HasActed || State.IsChoosingSpeaker) _showActions = false;
+        if (!State.HasActed || State.IsChoosingSpeaker || State.IsDoingPrimary) _showActions = false;
     }
 
     private Task TakeAction(CompanionEventKind kind, int card = 0)

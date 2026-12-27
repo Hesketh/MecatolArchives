@@ -118,6 +118,36 @@ public sealed class CompanionTimesTests
         game.AssertAddsUp(29);
     }
 
+    /// <summary>A game in which A has just used Imperial, 10 minutes after it started</summary>
+    private static Game UseImperial()
+    {
+        var game = new Game().At(0, CompanionEventKind.StartGame);
+        foreach (var (player, card) in "ABCABC".Zip([1, 2, 3, 8, 4, 5])) game.At(0, CompanionEventKind.PickCard, player, card);
+        return game.At(10, CompanionEventKind.StrategicAction, 'A', 8);
+    }
+
+    [Fact]
+    public void The_primary_of_imperial_counts_for_the_player()
+    {
+        var game = UseImperial();
+        Assert.Equal((12, 0, 1), (game.Player('A', 12), game.Card(8, 12), game.Times.UsesOf(8)));
+
+        game.At(13, CompanionEventKind.Score, 'A', 1, source: PointSource.Imperial).At(15, CompanionEventKind.CompletePrimary, 'A')
+            .At(19, CompanionEventKind.EndTurn, 'A');
+        Assert.Equal((15, 4), (game.Player('A', 19), game.Card(8, 19)));
+        game.AssertAddsUp(19);
+    }
+
+    [Fact]
+    public void Imperial_counts_for_the_card_in_games_from_before_its_primary_was_finished()
+    {
+        var game = UseImperial().At(12, CompanionEventKind.PauseGame).At(15, CompanionEventKind.ResumeGame)
+            .At(16, CompanionEventKind.Score, 'A', 1, source: PointSource.Imperial).At(19, CompanionEventKind.EndTurn, 'A', check: false);
+        Assert.Equal((10, 6), (game.Player('A', 19), game.Card(8, 19)));
+        Assert.False(game.State.IsDoingPrimary);
+        game.AssertAddsUp(19);
+    }
+
     [Fact]
     public void Agendas_do_not_count_against_players()
     {

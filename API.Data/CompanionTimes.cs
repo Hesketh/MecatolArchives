@@ -31,7 +31,7 @@ public readonly record struct CompanionTimer(CompanionTimerKind Kind, Guid Playe
     {
         if (!state.IsRunning) return null;
         if (state.Phase == CompanionPhase.Agenda) return AgendaPhase;
-        if (state.ResolvingCard is { } card) return ForCard(card);
+        if (state is { ResolvingCard: { } card, IsDoingPrimary: false }) return ForCard(card);
         return state.Current is { } player ? ForPlayer(player.Identifier) : StatusPhase;
     }
 }
