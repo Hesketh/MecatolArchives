@@ -347,6 +347,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<int?>("AgendaType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Elected")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 

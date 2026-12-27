@@ -68,6 +68,18 @@ public sealed class CompanionStateTests
             return Add(new CompanionEvent(_events.Count + 1, kind, null, (int)choice, name, AgendaType: type));
         }
 
+        public string? TryLaw(string? name, AgendaChoice choice = AgendaChoice.ForOrAgainst, string? elected = null,
+            AgendaType type = AgendaType.Law)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.EnactLaw, null, (int)choice, name,
+                AgendaType: type, Elected: elected));
+        }
+
+        public string? TryChange(CompanionEventKind kind, int law, string? elected)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, kind, null, law, Elected: elected));
+        }
+
         public string? TryObjective(char player, string objective, int points = 1, PointSource source = PointSource.PublicObjective)
         {
             return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.Score, Id(player), points, objective, source,
@@ -615,6 +627,41 @@ public sealed class CompanionStateTests
         }
 
         void NextAgendaPhase() => game.Pick(1, 2, 3, 4, 5, 6, 7, 8).FinishActions().FinishStatus();
+    }
+
+    [Fact]
+    public void Laws_can_be_put_into_play_and_changed_without_a_vote()
+    {
+        // Not only in the agenda phase
+        var game = new Game("ABC");
+        Assert.Equal("A law must have a name", game.TryLaw(null));
+        Assert.Equal("That is not a law", game.TryLaw("Mutiny", type: AgendaType.Directive));
+        Assert.Equal("There is no such kind of agenda", game.TryLaw("Law", (AgendaChoice)99));
+        Assert.Equal("That law does not elect anything", game.TryLaw("Law", elected: "A"));
+        Assert.Equal("Somebody or something must be elected", game.TryLaw("Law", AgendaChoice.Planet));
+        Assert.Equal("They are not in this game", game.TryLaw("Law", AgendaChoice.Player, "Z"));
+        Assert.Equal("That is too long", game.TryLaw("Law", AgendaChoice.Planet, new string('a', 101)));
+        Assert.Equal("That does not elect anything", game.TryChange(CompanionEventKind.EndTurn, 0, "A"));
+
+        Assert.Null(game.TryLaw("Shard of the Throne", AgendaChoice.Player, "A"));
+        Assert.Null(game.TryLaw("Core Mining", AgendaChoice.HazardousPlanet, "Vefut II"));
+        Assert.Null(game.TryLaw("Fleet Regulations"));
+        var (shard, mining, fleet) = (game.State.Laws[0], game.State.Laws[1], game.State.Laws[2]);
+        Assert.Equal(("A", "Vefut II", null), (shard.Owner!.Person.Name, mining.Elected, fleet.Elected));
+
+        Assert.Equal("That law does not elect anything", game.TryChange(CompanionEventKind.ChangeLaw, fleet.Number, "B"));
+        Assert.Equal("They are not in this game", game.TryChange(CompanionEventKind.ChangeLaw, shard.Number, "Z"));
+        Assert.Equal("Somebody or something must be elected", game.TryChange(CompanionEventKind.ChangeLaw, shard.Number, null));
+        Assert.Equal("That law is not in play", game.TryChange(CompanionEventKind.ChangeLaw, 1, "B"));
+        Assert.Null(game.TryChange(CompanionEventKind.ChangeLaw, shard.Number, "B"));
+        Assert.Null(game.TryChange(CompanionEventKind.ChangeLaw, mining.Number, "Quann"));
+        // They stay in the same order
+        Assert.Equal([("Shard of the Throne", "B"), ("Core Mining", null), ("Fleet Regulations", null)],
+            game.State.Laws.Select(x => (x.Name, x.Owner?.Person.Name)));
+        Assert.Equal("Quann", game.State.Laws[1].Elected);
+
+        game.Do(CompanionEventKind.DiscardLaw, value: fleet.Number);
+        Assert.Equal(2, game.State.Laws.Count);
     }
 
     [Fact]

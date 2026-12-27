@@ -279,6 +279,36 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
                 Text: "Made up", AgendaIdentifier: identifier, AgendaType: AgendaType.Directive));
     }
 
+    [Fact]
+    public async Task Laws_can_be_corrected_by_hand()
+    {
+        var (draft, link) = await StartGame();
+        var agendas = AdminClients.GetRequiredService<AgendaClient>();
+        var law = await agendas.CreateAsync(new Post.Agenda { Name = "Shard of the Throne", Choice = AgendaChoice.Player });
+        var directive = await agendas.CreateAsync(new Post.Agenda { Name = "Mutiny", Type = AgendaType.Directive });
+
+        await AssertFails(HttpStatusCode.Conflict, "There is no such agenda", () => Enact(Guid.NewGuid(), "Player 0"));
+        await AssertFails(HttpStatusCode.Conflict, "That is not a law", () => Enact(directive.Identifier, null));
+        await AssertFails(HttpStatusCode.Conflict, "Somebody or something must be elected", () => Enact(law.Identifier, " "));
+        var enacted = (await Enact(law.Identifier, " Player 0 ")).Events[^1];
+        Assert.Equal(("Shard of the Throne", (int)AgendaChoice.Player, "Player 0"), (enacted.Text, enacted.Value, enacted.Elected));
+        await AssertFails(HttpStatusCode.Conflict, "That law is already in play", () => Enact(law.Identifier, "Player 1"));
+
+        var changed = await Add(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: enacted.Number, Elected: "Player 1"));
+        Assert.Equal("Shard of the Throne", changed.Events[^1].Text);
+        Assert.Equal("Player 1", Owner(changed));
+        await Player.UndoAsync(link, changed.Events.Count);
+        Assert.Equal("Player 0", Owner(await Player.GetAsync(link)));
+
+        string Owner(Companion companion) => Assert.Single(companion.Replay().Laws).Owner!.Person.Name;
+
+        async Task<Companion> Add(CompanionEvent next) =>
+            await Player.AddAsync(link, next with { Number = (await Player.GetAsync(link)).Events.Count + 1 });
+
+        Task<Companion> Enact(Guid identifier, string? elected) => Add(new CompanionEvent(0, CompanionEventKind.EnactLaw,
+            Text: "Made up", AgendaIdentifier: identifier, AgendaType: AgendaType.Law, Elected: elected));
+    }
+
     private async Task ReachAgendaPhase(Guid link)
     {
         var companion = await PickCards(link);

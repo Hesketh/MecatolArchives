@@ -4,7 +4,7 @@
 @inject AgendaClient AgendaClient
 @inject ISnackbar Snackbar
 
-@* The laws in play, any of which can be discarded *@
+@* The laws in play, any of which can be repealed or changed *@
 <MudText Typo="Typo.h6" Class="mb-2">LAWS</MudText>
 @foreach (var law in State.Laws)
 {
@@ -14,19 +14,34 @@
             <MudText Typo="Typo.body2" Style="white-space: pre-line">@(law.AgendaIdentifier is { } agenda ? _effects.GetValueOrDefault(agenda) : null)</MudText>
         </div>
         <MudSpacer/>
-        @if (CanChange)
+        @if (IsPlaying)
         {
-            <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" aria-label="@($"Discard {law.Name}")"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number)))">Discard</MudButton>
+            @if (law.Choice != AgendaChoice.ForOrAgainst)
+            {
+                <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" aria-label="@($"Change {law.Name}")"
+                           OnClick="@(() => Edit(law))">Change</MudButton>
+            }
+            <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" aria-label="@($"Repeal {law.Name}")"
+                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number)))">Repeal</MudButton>
         }
     </div>
+}
+@if (IsPlaying)
+{
+    <MudButton Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Edit(null))">Add law</MudButton>
 }
 
 @code
 {
     [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    /// <summary>Whether to have buttons, which can only be used while something can be recorded</summary>
+    [Parameter] public bool IsPlaying { get; set; }
+
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    /// <summary>Has a law changed, or one added if there is none</summary>
+    [Parameter, EditorRequired] public Func<CompanionLaw?, Task> Edit { get; set; } = null!;
 
     // Only for what they say, as everything else is known from the game
     private readonly Dictionary<Guid, string?> _effects = [];

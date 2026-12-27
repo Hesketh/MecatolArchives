@@ -352,6 +352,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<int?>("AgendaType")
                         .HasColumnType("int");
 
+                    b.Property<string>("Elected")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 

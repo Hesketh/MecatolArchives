@@ -63,7 +63,18 @@ public enum CompanionEventKind
     CompletePrimary,
 
     /// <summary>The law that was revealed by the event with the number in the value is no longer in play</summary>
-    DiscardLaw
+    DiscardLaw,
+
+    /// <summary>
+    /// The law with its name as the text is put into play without a vote, with what would have been voted for as the
+    /// value
+    /// </summary>
+    EnactLaw,
+
+    /// <summary>
+    /// Somebody or something else is now elected by the law that was revealed by the event with the number in the value
+    /// </summary>
+    ChangeLaw
 }
 
 /// <summary>
@@ -123,13 +134,15 @@ public enum PointSource
 /// </param>
 /// <param name="UtcTime">Set by the API</param>
 /// <param name="AgendaIdentifier">
-/// The agenda that was revealed, unless it is not a known one. The API sets the text, value and type to those of it, so
+/// The agenda that was revealed or enacted, unless it is not a known one. The API sets the text, value and type to those of it, so
 /// that they are still known if the agenda is deleted.
 /// </param>
-/// <param name="AgendaType">Only for an agenda that is revealed, and null if nobody said</param>
+/// <param name="AgendaType">Only for an agenda that is revealed or enacted, and null if nobody said</param>
+/// <param name="Elected">Only for a law that is enacted or changed, and null if it does not elect anything</param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
     string? Text = null, PointSource? Source = null, Guid? ObjectiveIdentifier = null,
-    DateTime UtcTime = default, Guid? AgendaIdentifier = null, AgendaType? AgendaType = null)
+    DateTime UtcTime = default, Guid? AgendaIdentifier = null, AgendaType? AgendaType = null,
+    string? Elected = null)
 {
     public const int MaxTextLength = 100;
 

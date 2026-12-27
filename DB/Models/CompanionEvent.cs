@@ -41,4 +41,9 @@ public class CompanionEvent
 
     /// <remarks>As named by the API</remarks>
     public int? AgendaType { get; set; }
+
+    /// <summary>
+    /// Who or what a law elects, when it did not come from a vote
+    /// </summary>
+    public string? Elected { get; set; }
 }

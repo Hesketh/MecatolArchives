@@ -51,11 +51,15 @@ public sealed class CompanionController : ControllerBase
         var entity = await LoadAsync(link);
         if (entity == null) return NotFound();
 
-        next = next with { Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim() };
+        next = next with
+        {
+            Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim(),
+            Elected = string.IsNullOrWhiteSpace(next.Elected) ? null : next.Elected.Trim()
+        };
         var companion = entity.ToTransfer();
         if (next.ObjectiveIdentifier != null) next = await DescribeObjectiveAsync(companion, next);
         if (next.AgendaIdentifier != null) next = await DescribeAgendaAsync(next);
-        if (next.Kind == CompanionEventKind.DiscardLaw)
+        if (next.Kind is CompanionEventKind.DiscardLaw or CompanionEventKind.ChangeLaw)
             next = next with { Text = companion.Replay().FindLaw(next.Value)?.Name };
         if (companion.FindProblem(next) is { } problem) return Conflict(problem);
 
@@ -70,7 +74,8 @@ public sealed class CompanionController : ControllerBase
             Text = next.Text,
             ObjectiveIdentifier = next.ObjectiveIdentifier,
             AgendaIdentifier = next.AgendaIdentifier,
-            AgendaType = (int?)next.AgendaType
+            AgendaType = (int?)next.AgendaType,
+            Elected = next.Elected
         });
         entity.ApplyToPlay();
 
@@ -165,6 +170,7 @@ public sealed class CompanionController : ControllerBase
             place.ObjectiveIdentifier = pause.ObjectiveIdentifier;
             place.AgendaIdentifier = pause.AgendaIdentifier;
             place.AgendaType = pause.AgendaType;
+            place.Elected = pause.Elected;
         }
 
         entity.Events.Remove(events[^1]);

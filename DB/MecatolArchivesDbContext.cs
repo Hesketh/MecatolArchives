@@ -179,6 +179,7 @@ public sealed class MecatolArchivesDbContext : DbContext
         {
             happened.HasKey(x => new { x.PlayIdentifier, x.Number });
             happened.Property(x => x.Text).HasMaxLength(100);
+            happened.Property(x => x.Elected).HasMaxLength(100);
         });
 
         modelBuilder.Entity<PlayImage>(image =>

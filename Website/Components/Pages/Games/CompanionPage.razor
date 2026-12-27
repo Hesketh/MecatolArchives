@@ -108,10 +108,10 @@ else
         }
     </MudPaper>
 
-    @if (_state.Laws.Count > 0)
+    @if (_state.Laws.Count > 0 || IsPlaying)
     {
         <MudPaper Class="pa-4 mb-4">
-            <CompanionLaws State="_state" CanChange="CanChange" Act="Act"/>
+            <CompanionLaws State="_state" IsPlaying="IsPlaying" CanChange="CanChange" Act="Act" Edit="EditLaw"/>
         </MudPaper>
     }
 
@@ -398,6 +398,19 @@ else
         };
         var dialog = await DialogService.ShowAsync<ScoreDialog>("Points", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
         if ((await dialog.Result).Data is CompanionEvent scored) await Act(scored);
+    }
+
+    /// <param name="law">Null to add one</param>
+    private async Task EditLaw(CompanionLaw? law)
+    {
+        var parameters = new DialogParameters<LawDialog>
+        {
+            { x => x.State, _state! },
+            { x => x.PlayIdentifier, _companion!.PlayIdentifier },
+            { x => x.Law, law }
+        };
+        var dialog = await DialogService.ShowAsync<LawDialog>(law?.Name ?? "Add law", parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        if ((await dialog.Result).Data is CompanionEvent changed) await Act(changed);
     }
 
     private async Task Eliminate(CompanionPlayerState player)
