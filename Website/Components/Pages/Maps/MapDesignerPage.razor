@@ -49,6 +49,7 @@
         </MudSelect>
         <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino"
                    Disabled="_randomising" OnClick="Randomise">Randomise</MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.Input" Disabled="_randomising" OnClick="Import">Import map string</MudButton>
         <MudButton OnClick="Clear" Disabled="@(_tiles.Count == 0)">Clear</MudButton>
     </div>
 
@@ -492,6 +493,43 @@
         {
             _randomising = false;
         }
+    }
+
+    private async Task Import()
+    {
+        var dialog = await DialogService.ShowAsync<ImportMapDialog>("Import map string",
+            new DialogParameters<ImportMapDialog> { { x => x.Replaces, _tiles.Count > 0 } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+        if ((await dialog.Result).Data is not string text) return;
+
+        // What goes with the tiles has to be known
+        await _loading;
+
+        var map = MapString.Parse(text) ?? [];
+        var layout = MapLayout.Closest(map, IsHome, _layout.PlayerCount);
+        if (layout.ReadTiles(text).Count == 0)
+        {
+            Snackbar.Add("That map string has no tiles to place", Severity.Error);
+            return;
+        }
+
+        _layout = layout;
+        _tiles.Clear();
+        LoadTiles(text);
+        _picked = null;
+
+        var before = _selected;
+        _selected = ExpansionRules.FindRequired(_tiles.Values.Select(x => x.Number), _tileExpansions,
+            _expansions.OrderBy(x => x.Name).Select(x => x.Identifier).ToList(), before).ToList();
+        Refresh();
+
+        var added = _selected.Except(before).Select(NameExpansion).ToList();
+        Snackbar.Add($"Imported a map for {_layout.PlayerCount} players"
+                     + (added.Count > 0 ? $", and chose {string.Join(", ", added)} for its tiles" : null), Severity.Success);
+
+        var lost = _layout.WithoutPlace(map).Select(x => x.Number).ToList();
+        if (lost.Count > 0)
+            Snackbar.Add($"Left out as the map has no place for them: {string.Join(", ", lost)}", Severity.Warning);
     }
 
     private void Clear()

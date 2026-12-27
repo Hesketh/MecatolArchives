@@ -1,0 +1,38 @@
+@using Hesketh.MecatolArchives.API.Data
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            From the TI4 map generator or Tabletop Simulator. The whole address of a map from the generator can be given as well.
+            @if (Replaces)
+            {
+                <text> This replaces the tiles on the map.</text>
+            }
+        </MudText>
+        <MudTextField T="string" @bind-Value="_text" Label="Map string" Immediate="true" AutoFocus="true" Lines="4"
+                      Error="@(!string.IsNullOrWhiteSpace(_text) && !IsMap)" ErrorText="That is not a map string"/>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Disabled="@(!IsMap)" OnClick="Import">Import</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// Whether there are tiles on the map that would be lost
+    /// </summary>
+    [Parameter] public bool Replaces { get; set; }
+
+    private string? _text;
+
+    private bool IsMap => MapString.Parse(_text) is { Count: > 0 };
+
+    private void Import()
+    {
+        MudDialog.Close(DialogResult.Ok(_text));
+    }
+}

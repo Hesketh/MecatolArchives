@@ -19,26 +19,13 @@ public static class MapExpansions
         var tiles = await db.Tiles
             .Where(x => numbers.Contains(x.Number) && x.Expansions.Any())
             .Select(x => new { x.Number, Expansions = x.Expansions.Select(y => y.Identifier).ToList() })
-            .ToDictionaryAsync(x => x.Number, x => x.Expansions);
+            .ToDictionaryAsync(x => x.Number, ICollection<Guid> (x) => x.Expansions);
         var expansions = await db.Expansions.OrderBy(x => x.Name).ToListAsync();
+        var identifiers = expansions.Select(x => x.Identifier).ToList();
 
         foreach (var map in maps)
         {
-            var choices = Numbers(map.Tiles).Where(tiles.ContainsKey).Select(x => tiles[x]).ToList();
-
-            // Tiles that only come with one expansion need it. A tile that comes with several needs any one of them,
-            // for which whichever covers the most of the remaining tiles is taken.
-            var required = choices.Where(x => x.Count == 1).Select(x => x[0]).ToHashSet();
-            var remaining = choices.Where(x => !x.Any(required.Contains)).ToList();
-            while (remaining.Count > 0)
-            {
-                var next = expansions
-                    .OrderByDescending(x => remaining.Count(y => y.Contains(x.Identifier)))
-                    .First().Identifier;
-                required.Add(next);
-                remaining.RemoveAll(x => x.Contains(next));
-            }
-
+            var required = ExpansionRules.FindRequired(Numbers(map.Tiles), tiles, identifiers, []);
             var wanted = expansions.Where(x => required.Contains(x.Identifier)).ToList();
             map.Expansions.Clear();
             foreach (var expansion in wanted)

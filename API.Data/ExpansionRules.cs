@@ -11,6 +11,33 @@ public static class ExpansionRules
         return expansions is not { Count: > 0 } || expansions.Any(chosen.Contains);
     }
 
+    /// <summary>
+    /// Works out the expansions that are needed for all of the given tiles
+    /// </summary>
+    /// <param name="expansions">Every expansion, with those to take first when several would do as well at the start</param>
+    /// <param name="chosen">Those already chosen, which are included whether or not they are needed</param>
+    public static HashSet<Guid> FindRequired(IEnumerable<string> tiles,
+        IReadOnlyDictionary<string, ICollection<Guid>> tileExpansions, IReadOnlyCollection<Guid> expansions,
+        IEnumerable<Guid> chosen)
+    {
+        var choices = tiles.Select(tileExpansions.GetValueOrDefault).OfType<ICollection<Guid>>()
+            .Where(x => x.Count > 0).ToList();
+
+        // Tiles that only come with one expansion need it. A tile that comes with several needs any one of them,
+        // for which whichever covers the most of the remaining tiles is taken.
+        var required = choices.Where(x => x.Count == 1).Select(x => x.First()).Concat(chosen).ToHashSet();
+        var remaining = choices.Where(x => !x.Any(required.Contains)).ToList();
+        while (remaining.Count > 0)
+        {
+            var next = expansions.MaxBy(x => remaining.Count(y => y.Contains(x)));
+            // None of the expansions given have what is left
+            if (remaining.RemoveAll(x => x.Contains(next)) == 0) break;
+            required.Add(next);
+        }
+
+        return required;
+    }
+
     /// <returns>
     /// The secret objectives that can be used with the chosen expansions, leaving out those that have a later version
     /// which can be used as well

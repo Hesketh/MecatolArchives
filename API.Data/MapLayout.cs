@@ -104,6 +104,41 @@ public sealed class MapLayout
     }
 
     /// <summary>
+    /// The layout that a map was most likely made for, as map strings do not say how many players they are for
+    /// </summary>
+    /// <param name="isHome">Whether a tile is a home system. Places for one that are not filled in are always known.</param>
+    /// <param name="preferredCount">The number of players to choose when others would do as well</param>
+    public static MapLayout Closest(IReadOnlyCollection<MapTile> map, Func<string, bool> isHome, int preferredCount)
+    {
+        var homes = map.Where(x => x.Number == null || isHome(x.Number)).Select(x => (x.Q, x.R)).ToHashSet();
+
+        return Layouts.Values
+            // Where the homes are only counts when there are any. A few stray tiles should not outweigh them.
+            .OrderBy(x => x.WithoutPlace(map).Count() + (homes.Count == 0 ? 0 : x.HomeDifferences(homes)))
+            .ThenBy(x => x.PlayerCount == preferredCount ? 0 : 1)
+            .ThenBy(x => x.PlayerCount)
+            .First();
+    }
+
+    /// <returns>The tiles of a map that this layout has no place for, and does not already have there</returns>
+    public IEnumerable<MapTile> WithoutPlace(IEnumerable<MapTile> map)
+    {
+        return map.Where(x => x.Number != null && At(x.Q, x.R) switch
+        {
+            { Kind: MapSlotKind.Open or MapSlotKind.Home } => false,
+            { Kind: MapSlotKind.Mecatol or MapSlotKind.Hyperlane } slot => slot.Number != x.Number || slot.Rotation != x.Rotation,
+            _ => true
+        });
+    }
+
+    private int HomeDifferences(IEnumerable<(int Q, int R)> homes)
+    {
+        var expected = Slots.Where(x => x.Kind == MapSlotKind.Home).Select(x => (x.Q, x.R)).ToHashSet();
+        expected.SymmetricExceptWith(homes);
+        return expected.Count;
+    }
+
+    /// <summary>
     /// This layout with the hyperlanes that have been placed on it as part of it, so that what they join is adjacent
     /// </summary>
     /// <param name="map">A map string of this layout</param>

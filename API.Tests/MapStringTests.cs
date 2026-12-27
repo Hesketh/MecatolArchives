@@ -61,6 +61,71 @@ public sealed class MapStringTests
     }
 
     [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void The_number_of_players_is_found_from_the_homes(int players)
+    {
+        var layout = MapLayout.For(players);
+        var open = layout.Slots.Where(x => x.Kind == MapSlotKind.Open).ToDictionary(x => x.Index, x => $"{100 + x.Index}");
+        var homes = layout.Slots.Where(x => x.Kind == MapSlotKind.Home).ToDictionary(x => x.Index, x => $"{1000 + x.Index}");
+
+        // Whether or not the homes have been filled in
+        foreach (var text in new[] { layout.ToMapString(open), layout.ToMapString(open.Concat(homes).ToDictionary()) })
+        foreach (var preferred in new[] { 3, 6, 8 })
+        {
+            var map = MapString.Parse(text)!;
+            Assert.Same(layout, MapLayout.Closest(map, x => x.Length == 4, preferred));
+            Assert.Empty(layout.WithoutPlace(map));
+        }
+    }
+
+    [Fact]
+    public void A_stray_tile_does_not_change_the_number_of_players()
+    {
+        var layout = MapLayout.For(3);
+        var open = layout.Slots.Where(x => x.Kind == MapSlotKind.Open).ToDictionary(x => x.Index, x => $"{100 + x.Index}");
+        // In the fourth ring, where the larger layouts have a home
+        var map = MapString.Parse($"{layout.ToMapString(open)} -1 50")!;
+
+        Assert.Same(layout, MapLayout.Closest(map, _ => false, 6));
+        Assert.Equal(["50"], layout.WithoutPlace(map).Select(x => x.Number));
+    }
+
+    [Fact]
+    public void The_number_of_players_is_kept_without_homes_to_go_by()
+    {
+        Assert.Equal(5, MapLayout.Closest(MapString.Parse("19 20 21")!, _ => false, 5).PlayerCount);
+    }
+
+    [Fact]
+    public void Tiles_without_a_place_are_found()
+    {
+        // Mecatol Rex is not in the centre, and the last is in a fourth ring
+        var map = MapString.Parse($"{{40}} 18 {string.Join(' ', Enumerable.Repeat("-1", 35))} 41")!;
+
+        Assert.Equal(["40", "41"], MapLayout.For(6).WithoutPlace(map).Select(x => x.Number));
+    }
+
+    [Fact]
+    public void Expansions_are_chosen_for_tiles_that_need_them()
+    {
+        var (first, second, third) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var tiles = new Dictionary<string, ICollection<Guid>>
+        {
+            ["50"] = [first], ["51"] = [first, second], ["52"] = [second, third], ["53"] = []
+        };
+
+        Assert.Equal([], ExpansionRules.FindRequired(["19", "53"], tiles, [first, second, third], []));
+        Assert.Equal([first], ExpansionRules.FindRequired(["50", "51"], tiles, [first, second, third], []));
+        Assert.Equal([second], ExpansionRules.FindRequired(["51", "52"], tiles, [first, second, third], []));
+        Assert.Equal([third], ExpansionRules.FindRequired(["52"], tiles, [first, second, third], [third]));
+    }
+
+    [Theory]
     [InlineData("Race for Mecatol")]
     [InlineData("19 20 twenty")]
     [InlineData("19 DS_khrask")]
