@@ -12,7 +12,8 @@
         <MudButton FullWidth="true" Disabled="current.ScoredPublic"
                    OnClick="@(() => Score(PointSource.PublicObjective))">Another public objective</MudButton>
         <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredSecret"
-                   OnClick="@(() => Score(PointSource.SecretObjective))">Secret objective (1 VP)</MudButton>
+                   StartIcon="@(current.ScoredSecret ? Icons.Material.Filled.Check : null)"
+                   OnClick="@(() => Score(PointSource.SecretObjective))">@(current.ScoredSecret ? $"Scored: {current.ScoredSecretName ?? "secret objective"} (1 VP)" : "Secret objective (1 VP)")</MudButton>
         <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
                    OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndScoring, current.Identifier)))">@current.Person.Name is done scoring</MudButton>
     </div>

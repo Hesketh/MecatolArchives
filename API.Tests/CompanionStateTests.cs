@@ -468,6 +468,19 @@ public sealed class CompanionStateTests
         Assert.Null(game.TryObjective('B', "Mine Rare Minerals", source: PointSource.SecretObjective));
     }
 
+    [Fact]
+    public void The_secret_objective_of_a_status_phase_is_known_until_the_next_one()
+    {
+        var game = new Game("ABC").Pick(1, 2, 3, 4, 5, 6).FinishActions();
+        Assert.Null(game.TryObjective('A', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        Assert.Equal((true, "Become the Gatekeeper"), (game.State.Current!.ScoredSecret, game.State.Current.ScoredSecretName));
+        game.Do(CompanionEventKind.EndScoring, 'A').Score('B', PointSource.SecretObjective);
+        Assert.Equal((true, null), (game.State.Current!.ScoredSecret, game.State.Current.ScoredSecretName));
+
+        game.FinishStatus().Pick(1, 2, 3, 4, 5, 6).FinishActions();
+        Assert.Equal((false, null), (game.State.Current!.ScoredSecret, game.State.Current.ScoredSecretName));
+    }
+
     /// <summary>
     /// A game that has got to its first agenda, with C as the speaker
     /// </summary>

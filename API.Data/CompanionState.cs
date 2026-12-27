@@ -59,6 +59,12 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     // What they have done in the current status phase
     public bool ScoredPublic { get; internal set; }
     public bool ScoredSecret { get; internal set; }
+
+    /// <summary>
+    /// The name of the secret objective, or the note of one that was not listed. Null if there was neither.
+    /// </summary>
+    public string? ScoredSecretName { get; internal set; }
+
     internal bool FinishedScoring { get; set; }
 }
 
@@ -571,7 +577,11 @@ public sealed class CompanionState
         }
 
         if (IsScoring && happened.Source == PointSource.PublicObjective) player.ScoredPublic = true;
-        if (IsScoring && happened.Source == PointSource.SecretObjective) player.ScoredSecret = true;
+        if (IsScoring && happened.Source == PointSource.SecretObjective)
+        {
+            player.ScoredSecret = true;
+            player.ScoredSecretName = happened.Text;
+        }
 
         // Somebody else may still be there when whoever was first loses points
         if (ReachedGoal?.Points < PointGoal) ReachedGoal = null;
@@ -642,7 +652,11 @@ public sealed class CompanionState
         Phase = CompanionPhase.Status;
         Step = StatusStep.ScoreObjectives;
         foreach (var player in Players)
+        {
             player.ScoredPublic = player.ScoredSecret = player.FinishedScoring = false;
+            player.ScoredSecretName = null;
+        }
+
         NextToScore();
     }
 
