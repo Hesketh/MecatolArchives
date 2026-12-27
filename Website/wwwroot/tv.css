@@ -1,0 +1,583 @@
+/* The companion on a TV. Only its layout loads this, as it changes the size of everything. */
+
+/* 1rem is 10px at 1080p, and all sizes follow the screen */
+html {
+    font-size: min(0.52083vw, 0.92593vh);
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #05070c;
+    color: white;
+    font-family: MyriadPro, sans-serif;
+}
+
+.tv, .tv-message {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(#05070ccc, #05070ccc), url(images/nebula/nebula.png) center / cover, #05070c;
+    line-height: 1.1;
+}
+
+.tv *, .tv-message {
+    box-sizing: border-box;
+}
+
+.tv-message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10rem;
+    font-size: 5rem;
+    text-align: center;
+}
+
+.tv {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 53rem;
+    gap: 2.4rem;
+    padding: 2.4rem;
+}
+
+/* The strategy cards, in the colours of the game */
+.tv-card-1 { --card: #d8352a; }
+.tv-card-2 { --card: #e87a22; }
+.tv-card-3 { --card: #d9b51c; }
+.tv-card-4 { --card: #3c9a45; }
+.tv-card-5 { --card: #1f9e93; }
+.tv-card-6 { --card: #3a86d8; }
+.tv-card-7 { --card: #3a51b8; }
+.tv-card-8 { --card: #8a45b8; }
+
+/* The track, with the objectives above and below it */
+.tv-board {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 21rem minmax(0, 1fr);
+    gap: 1.6rem;
+    min-width: 0;
+    min-height: 0;
+}
+
+.tv-popped .tv-board {
+    grid-template-rows: minmax(0, 1fr) 17rem 19rem minmax(0, 1fr);
+}
+
+.tv-row {
+    display: grid;
+    grid-template-columns: 4rem repeat(var(--objectives), minmax(0, 1fr));
+    gap: 1.2rem;
+    min-height: 0;
+}
+
+.tv-stage-1 {
+    --stage: #f08a24;
+}
+
+.tv-stage-2 {
+    --stage: #3d9be0;
+}
+
+.tv-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(180deg);
+    color: var(--stage);
+    font-size: 2.4rem;
+    font-weight: bold;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+}
+
+.tv-objective {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 1.2rem 1.2rem 1rem;
+    overflow: hidden;
+    border: 0.3rem solid var(--stage);
+    border-radius: 1rem;
+    background: #08090de6;
+    text-align: center;
+}
+
+.tv-objective-name {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 6.4rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 0.2rem solid var(--stage);
+    font-size: 2.5rem;
+    font-weight: bold;
+    line-height: 1.08;
+    text-transform: uppercase;
+}
+
+.tv-description {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 0.4rem 0;
+    overflow: hidden;
+    font-size: 3.2rem;
+    line-height: 1.12;
+    white-space: pre-line;
+}
+
+.tv-description-long {
+    font-size: 2.7rem;
+}
+
+.tv-description-longest {
+    font-size: 2.5rem;
+}
+
+.tv-popped .tv-description {
+    font-size: 2.9rem;
+}
+
+.tv-popped .tv-description-long {
+    font-size: 2.4rem;
+}
+
+.tv-popped .tv-description-longest {
+    font-size: 2.05rem;
+}
+
+/* Those that have not been revealed yet */
+.tv-hidden {
+    align-items: center;
+    justify-content: center;
+    border-style: dashed;
+    color: var(--stage);
+    font-family: AmbroiseFirmin, serif;
+    font-size: 7rem;
+    font-weight: bold;
+    opacity: 0.38;
+}
+
+.tv-tokens {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.tv-objective .tv-tokens {
+    --token: 4.9rem;
+    flex-shrink: 0;
+    height: 10.2rem;
+}
+
+.tv-popped .tv-objective .tv-tokens {
+    --token: 3.7rem;
+    height: 7.8rem;
+}
+
+.tv-token {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--token);
+    height: var(--token);
+    padding-top: 0.08em;
+    border: 0.25rem solid white;
+    border-radius: 50%;
+    background: var(--player);
+    font-size: calc(var(--token) * 0.4);
+    font-weight: bold;
+    line-height: 1;
+    /* An outline, as the colour behind can be anything */
+    text-shadow: 0.12rem 0 black, -0.12rem 0 black, 0 0.12rem black, 0 -0.12rem black, 0.1rem 0.1rem black, -0.1rem -0.1rem black, 0.1rem -0.1rem black, -0.1rem 0.1rem black;
+}
+
+.tv-track {
+    display: flex;
+    overflow: hidden;
+    border: 0.3rem solid #ff3b2f;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, #2a0705, #b3150c);
+}
+
+.tv-space {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding-top: 0.8rem;
+}
+
+.tv-space + .tv-space {
+    border-left: 0.15rem solid #ff3b2f99;
+}
+
+.tv-number {
+    font-size: 4.6rem;
+    font-weight: bold;
+    line-height: 1;
+    opacity: 0.55;
+}
+
+.tv-space-taken .tv-number, .tv-goal .tv-number {
+    opacity: 1;
+}
+
+.tv-goal {
+    background: #ffd70055;
+}
+
+.tv-goal .tv-number {
+    color: #ffe36b;
+}
+
+.tv-track .tv-tokens {
+    flex: 1;
+    min-height: 0;
+}
+
+.tv-tokens-1 {
+    --token: 7rem;
+}
+
+.tv-tokens-2 {
+    --token: 5rem;
+}
+
+.tv-tokens-many {
+    --token: 3.4rem;
+    gap: 0.2rem;
+}
+
+.tv-popped .tv-tokens-many {
+    --token: 2.6rem;
+}
+
+/* Which strategy card is being used, for as long as it is */
+.tv-announcement {
+    display: flex;
+    align-items: center;
+    gap: 3rem;
+    padding: 0 3rem;
+    overflow: hidden;
+    border: 0.5rem solid var(--card);
+    border-radius: 1.2rem;
+    background: #131b28;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--card) 75%, black), color-mix(in srgb, var(--card) 28%, #05070c));
+    white-space: nowrap;
+    animation: tv-announce 0.5s ease-out;
+}
+
+.tv-announcement-number {
+    padding-top: 0.05em;
+    font-family: AmbroiseFirmin, serif;
+    font-size: 14rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.tv-announcement-text {
+    padding-top: 0.08em;
+    line-height: 1;
+}
+
+@keyframes tv-announce {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+}
+
+/* The players */
+.tv-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    min-height: 0;
+}
+
+.tv-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 1.2rem;
+    padding: 0 0.4rem;
+    color: #c9d3d8;
+    font-size: 2.8rem;
+    line-height: 1;
+}
+
+.tv-heading b {
+    flex: 1;
+    color: white;
+    font-size: 4rem;
+}
+
+/* Only there to begin with, and also gone if the browser was made full screen in another way */
+.tv-fullscreen {
+    align-self: center;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: 3.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+@media (display-mode: fullscreen) {
+    .tv-fullscreen {
+        display: none;
+    }
+
+    .tv {
+        cursor: none;
+    }
+}
+
+.tv-player {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1.4rem minmax(0, 1fr) 9rem;
+    min-height: 0;
+    max-height: 30rem;
+    overflow: hidden;
+    border: 0.2rem solid #ffffff24;
+    border-radius: 1rem;
+    background: #11151dee;
+}
+
+.tv-current {
+    border-color: white;
+    background: #28313fee;
+    box-shadow: 0 0 2.4rem #ffffff66;
+}
+
+.tv-eliminated {
+    opacity: 0.45;
+}
+
+.tv-colour {
+    background: var(--player);
+}
+
+/* The cards and what was scored are beside each other, unless there are two cards */
+.tv-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: space-evenly;
+    align-items: center;
+    min-width: 0;
+    padding: 0.4rem 1.4rem 0.4rem 1.6rem;
+}
+
+.tv-who {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.tv-who img {
+    flex-shrink: 0;
+    width: 3.6rem;
+    height: 3.6rem;
+    object-fit: contain;
+}
+
+.tv-name, .tv-faction {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-name {
+    font-size: 3.4rem;
+    font-weight: bold;
+}
+
+/* Only has what is left over, so that the name is not cut short for it */
+.tv-faction {
+    flex: 1 1 0;
+    color: #aebac1;
+    font-size: 2.1rem;
+}
+
+.tv-tag {
+    flex-shrink: 0;
+    padding: 0.35rem 0.9rem 0.2rem;
+    border-radius: 0.5rem;
+    background: #ffffff26;
+    font-size: 1.9rem;
+    font-weight: bold;
+}
+
+.tv-cards {
+    display: flex;
+    gap: 0.8rem;
+    min-width: 0;
+    /* So that nothing moves when cards are picked and returned */
+    min-height: 4.1rem;
+}
+
+.tv-card {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding-right: 1rem;
+    overflow: hidden;
+    border: 0.2rem solid var(--card);
+    border-radius: 0.6rem;
+    background: #131b28;
+    background: color-mix(in srgb, var(--card) 35%, #0b0e14);
+    font-size: 2.6rem;
+    line-height: 1;
+}
+
+.tv-card b {
+    padding: 0.55rem 0.9rem 0.25rem;
+    background: var(--card);
+    font-size: 3.1rem;
+    text-shadow: 0 0 0.4rem black;
+}
+
+.tv-card-used {
+    opacity: 0.5;
+}
+
+.tv-card-used span {
+    text-decoration: line-through;
+}
+
+.tv-card-resolving {
+    border-color: white;
+    background: var(--card);
+}
+
+.tv-scored, .tv-secrets {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.tv-scored {
+    gap: 1.2rem;
+}
+
+.tv-other {
+    min-width: 4.7rem;
+    padding: 0.5rem 0.6rem 0.2rem;
+    border-radius: 0.6rem;
+    background: #f3c94b;
+    color: #1b1400;
+    font-size: 2.5rem;
+    font-weight: bold;
+    line-height: 1;
+    text-align: center;
+}
+
+.tv-other-none {
+    background: none;
+    box-shadow: inset 0 0 0 0.2rem #ffffff2e;
+    color: #7d8890;
+}
+
+.tv-secret {
+    flex-shrink: 0;
+    width: 3.2rem;
+    height: 3.2rem;
+    border: 0.3rem solid #ff5a4f88;
+    border-radius: 50%;
+}
+
+.tv-secret-scored {
+    border-color: #ff8a80;
+    background: #e3231a;
+}
+
+.tv-total {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff12;
+    font-size: 6.8rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.tv-key {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0 0.4rem;
+    color: #c9d3d8;
+    font-size: 2rem;
+}
+
+.tv-key .tv-secret {
+    margin-left: 1.6rem;
+}
+
+/* Up to 4 players, who have two strategy cards each */
+.tv-few .tv-details {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.tv-few .tv-scored {
+    grid-row: 2;
+}
+
+.tv-few .tv-name {
+    font-size: 4rem;
+}
+
+.tv-few .tv-secret {
+    width: 3.8rem;
+    height: 3.8rem;
+}
+
+.tv-few .tv-total {
+    font-size: 8.4rem;
+}
+
+/* 7 or 8 players */
+.tv-many .tv-side {
+    gap: 0.8rem;
+}
+
+.tv-many .tv-name {
+    font-size: 2.9rem;
+}
+
+.tv-many .tv-faction {
+    display: none;
+}
+
+.tv-many .tv-who img {
+    width: 3rem;
+    height: 3rem;
+}
+
+.tv-many .tv-cards {
+    min-height: 3.6rem;
+}
+
+.tv-many .tv-card {
+    font-size: 2.3rem;
+}
+
+.tv-many .tv-card b {
+    font-size: 2.6rem;
+}
+
+.tv-many .tv-total {
+    font-size: 5.6rem;
+}

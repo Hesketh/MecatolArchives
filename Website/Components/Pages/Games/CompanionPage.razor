@@ -46,6 +46,7 @@ else
                 <MudButton StartIcon="@Icons.Material.Filled.SwitchAccount" title="Change player" aria-label="@($"Change player, currently {NameViewer(_me)}")"
                            OnClick="@(() => ChooseWhoAsync(true))">@NameViewer(_me)</MudButton>
             }
+            <MudIconButton Icon="@Icons.Material.Filled.Tv" title="Show on a TV" aria-label="Show on a TV" Href="@($"companion/{Link}/tv")" Target="_blank"/>
             <MudIconButton Icon="@Icons.Material.Filled.QrCode2" title="Share" aria-label="Share" OnClick="Share"/>
         </div>
 

@@ -56,6 +56,15 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     public bool Eliminated { get; internal set; }
     public int Points { get; internal set; }
 
+    /// <summary>How many secret objectives they have scored in the whole game</summary>
+    public int SecretsScored { get; internal set; }
+
+    /// <summary>
+    /// Those of their points that are for neither a secret objective nor a public one that was revealed, such as for the
+    /// custodians token. Negative if they have lost more than they gained.
+    /// </summary>
+    public int OtherPoints { get; internal set; }
+
     // What they have done in the current status phase
     public bool ScoredPublic { get; internal set; }
     public bool ScoredSecret { get; internal set; }
@@ -571,7 +580,10 @@ public sealed class CompanionState
         player.Points += happened.Value;
         if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
         if (happened is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret }) _scoredSecrets.Add(secret);
-        if (happened.Source == PointSource.PublicObjective) FindObjective(happened.ObjectiveIdentifier)?.Score(player);
+        var objective = happened.Source == PointSource.PublicObjective ? FindObjective(happened.ObjectiveIdentifier) : null;
+        objective?.Score(player);
+        if (happened.Source == PointSource.SecretObjective) player.SecretsScored++;
+        else if (objective == null) player.OtherPoints += happened.Value;
         if (IsDoingPrimary && player == Current)
         {
             if (happened.Source == PointSource.PublicObjective) ImperialObjectiveScored = true;

@@ -50,6 +50,8 @@ The companion follows a game as it is played, and is opened from the page of the
 
 Public objectives are chosen from those under Data as they are revealed, out of the ones from the base game and the expansions of the game, including the ones at the start of the game. One worth 1 or 2 points can also be revealed at random. They are shown around a point track, with those worth 1 point above it and the rest below, along with who has scored each of them. Each player can score a public objective once, and a secret objective can only be scored by one player. Names are kept with the game, so objectives can still be changed or deleted.
 
+Adding `/tv` to the link of a companion, or choosing the TV button on it, shows the game on a screen next to the table. It has the point track and the objectives, and for each player their strategy cards, total points, how many secret objectives they have scored and their points for anything else. While a strategy card is being used, it says who popped it. Nothing can be changed from it, and it follows the game by itself. It fits any landscape screen, and is made for 1080p.
+
 The companion also times the game. Time counts for one of these at a time, along with the game as a whole:
 
 - **A player**, while it is their turn to pick a strategy card, take an action or score objectives.

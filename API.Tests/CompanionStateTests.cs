@@ -582,6 +582,24 @@ public sealed class CompanionStateTests
     }
 
     [Fact]
+    public void Points_are_counted_by_what_they_were_for()
+    {
+        var game = new Game("ABC").Reveal("Monument").Reveal("Wealth", 2);
+        Assert.Null(game.TryObjective('A', "Monument"));
+        Assert.Null(game.TryObjective('A', "Wealth", 2));
+        Assert.Null(game.TryObjective('A', "Spark", source: PointSource.SecretObjective));
+        // Neither of these is in a list
+        game.Score('A', PointSource.SecretObjective).Score('A', PointSource.PublicObjective);
+        game.Score('A', PointSource.SupportForTheThrone).Score('A', PointSource.Agenda, 2).Score('A', PointSource.SupportForTheThrone, -1);
+        game.Score('B', PointSource.SecretObjective).Score('B', PointSource.Agenda, -1);
+
+        var players = game.State.Players;
+        Assert.Equal((8, 2, 3), (players[0].Points, players[0].SecretsScored, players[0].OtherPoints));
+        Assert.Equal((0, 1, -1), (players[1].Points, players[1].SecretsScored, players[1].OtherPoints));
+        Assert.Equal((0, 0, 0), (players[2].Points, players[2].SecretsScored, players[2].OtherPoints));
+    }
+
+    [Fact]
     public void Whoever_reaches_the_point_goal_first_wins()
     {
         var game = new Game("ABC");
