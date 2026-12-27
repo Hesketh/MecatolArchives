@@ -49,8 +49,8 @@ else
                     <MudSelectItem T="CompanionPlayerState" Value="player">@player.Person.Name</MudSelectItem>
                 }
             </MudSelect>
-            <MudNumericField T="int" Label="Votes" @bind-Value="_votes" Min="0" Max="CompanionState.MaxVotes" Immediate="true"/>
             @OutcomePicker
+            <Numpad Label="Votes" @bind-Value="_votes" Max="CompanionState.MaxVotes"/>
             <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
                        Disabled="@(_votes < 1 || string.IsNullOrWhiteSpace(_outcome))"
                        OnClick="@(() => Vote(_votes, _outcome))">Cast votes</MudButton>
@@ -141,7 +141,16 @@ else
         _isLaw = false;
     }
 
-    private RenderFragment OutcomePicker => State.Agenda!.Choice is not (AgendaChoice.ForOrAgainst or AgendaChoice.Player)
+    // All that can be voted for, or null if that is not known and has to be typed in
+    private IEnumerable<string>? Outcomes => State.Agenda!.Choice switch
+    {
+        AgendaChoice.ForOrAgainst => ["For", "Against"],
+        AgendaChoice.Player => State.Players.Where(x => !x.Eliminated).Select(x => x.Person.Name).Distinct(),
+        AgendaChoice.StrategyCard => StrategyCard.All.Select(StrategyCard.Name),
+        _ => null
+    };
+
+    private RenderFragment OutcomePicker => Outcomes is not { } outcomes
         ? @<div>
             <MudTextField T="string" Label="Outcome" @bind-Value="_outcome" Immediate="true" MaxLength="CompanionEvent.MaxTextLength"/>
             @foreach (var outcome in Suggestions)
@@ -149,8 +158,8 @@ else
                 <MudButton @key="outcome" Size="Size.Small" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>
             }
         </div>
-        : @<div class="d-flex flex-wrap gap-2">
-            @foreach (var outcome in State.Agenda!.Choice == AgendaChoice.Player ? State.Players.Where(x => !x.Eliminated).Select(x => x.Person.Name).Distinct() : ["For", "Against"])
+        : @<div class="companion-touch d-flex flex-wrap gap-2">
+            @foreach (var outcome in outcomes)
             {
                 <MudButton @key="outcome" Color="Color.Primary" Variant="@(_outcome == outcome ? MudBlazor.Variant.Filled : MudBlazor.Variant.Outlined)"
                            aria-pressed="@(_outcome == outcome ? "true" : "false")" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>

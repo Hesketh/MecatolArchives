@@ -1,0 +1,48 @@
+@* For typing in a number without the keyboard of a phone. Once a key has the focus, a real keyboard can be used too. *@
+<div class="numpad" role="group" aria-label="@Label" @onkeydown="TypeAsync">
+    <div class="numpad-value"><span>@Label</span><b role="status">@Value</b></div>
+    @for (var i = 1; i <= 9; i++)
+    {
+        @Key(i)
+    }
+    <MudButton Variant="MudBlazor.Variant.Outlined" Disabled="@(Value == 0)" OnClick="@(() => ValueChanged.InvokeAsync(0))">Clear</MudButton>
+    @Key(0)
+    <MudButton Variant="MudBlazor.Variant.Outlined" Disabled="@(Value == 0)" aria-label="Delete the last digit" OnClick="DeleteAsync">
+        <MudIcon Icon="@Icons.Material.Filled.Backspace"/>
+    </MudButton>
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+    [Parameter, EditorRequired] public int Max { get; set; }
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    private RenderFragment Key(int digit)
+    {
+        return @<MudButton @key="digit" Class="numpad-digit" Variant="MudBlazor.Variant.Outlined" OnClick="@(() => AddAsync(digit))">@digit</MudButton>;
+    }
+
+    // A digit that would make it too large is ignored
+    private Task AddAsync(int digit)
+    {
+        var next = Value * 10 + digit;
+        return next > Max ? Task.CompletedTask : ValueChanged.InvokeAsync(next);
+    }
+
+    private Task DeleteAsync()
+    {
+        return ValueChanged.InvokeAsync(Value / 10);
+    }
+
+    private Task TypeAsync(KeyboardEventArgs pressed)
+    {
+        return pressed.Key switch
+        {
+            [>= '0' and <= '9'] => AddAsync(pressed.Key[0] - '0'),
+            "Backspace" => DeleteAsync(),
+            _ => Task.CompletedTask
+        };
+    }
+}
