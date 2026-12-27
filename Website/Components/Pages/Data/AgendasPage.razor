@@ -1,0 +1,203 @@
+@page "/data/agendas"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject AgendaClient AgendaClient
+@inject ExpansionClient ExpansionClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Agendas</PageTitle>
+
+<MudDataGrid T="Agenda" Items="@_agendas"
+             ReadOnly="@(!Authenticated)"
+             EditMode="DataGridEditMode.Form"
+             CommittedItemChanges="CommitItemChanges"
+             EditTrigger="DataGridEditTrigger.Manual"
+             @ref="_dataGrid">
+    <ColGroup>
+        <col style="width: auto"/>
+        <col style="width: 100px"/>
+        <col style="width: auto"/>
+        <col style="width: 50%"/>
+        <col style="width: auto"/>
+        <col style="width: auto"/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <col style="width: 100px"/>
+        }
+    </ColGroup>
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">AGENDAS</MudText>
+        <MudSpacer/>
+        @if (!_dataGrid.ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Add" aria-label="Add agenda" OnClick="CreateNew"/>
+        }
+    </ToolBarContent>
+    <Columns>
+        <PropertyColumn Property="x => x.Name"/>
+        <TemplateColumn Title="Type" SortBy="x => AgendaHelper.Describe(x.Type)">
+            <CellTemplate>
+                @AgendaHelper.Describe(context.Item.Type)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="AgendaType" @bind-Value="context.Item.Type" Label="Type" ToStringFunc="AgendaHelper.Describe">
+                    @foreach (var type in Enum.GetValues<AgendaType>())
+                    {
+                        <MudSelectItem T="AgendaType" Value="@type">@AgendaHelper.Describe(type)</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Vote" SortBy="x => AgendaHelper.Describe(x.Choice)">
+            <CellTemplate>
+                @AgendaHelper.Describe(context.Item.Choice)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="AgendaChoice" @bind-Value="context.Item.Choice" Label="Vote" ToStringFunc="AgendaHelper.Describe">
+                    @foreach (var choice in Enum.GetValues<AgendaChoice>())
+                    {
+                        <MudSelectItem T="AgendaChoice" Value="@choice">@AgendaHelper.Describe(choice)</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Effect" Sortable="false">
+            <CellTemplate>
+                <MudText Typo="Typo.body2" Style="white-space: pre-line">@context.Item.Description</MudText>
+                @if (!string.IsNullOrEmpty(context.Item.ForEffect))
+                {
+                    <MudText Typo="Typo.body2" Style="white-space: pre-line"><b>For:</b> @context.Item.ForEffect</MudText>
+                }
+                @if (!string.IsNullOrEmpty(context.Item.AgainstEffect))
+                {
+                    <MudText Typo="Typo.body2" Style="white-space: pre-line"><b>Against:</b> @context.Item.AgainstEffect</MudText>
+                }
+            </CellTemplate>
+            <EditTemplate>
+                <MudTextField T="string?" @bind-Value="context.Item.Description" Label="Description" Lines="4" MaxLength="2000" Counter="2000"/>
+                <MudTextField T="string?" @bind-Value="context.Item.ForEffect" Label="For" Lines="3" MaxLength="2000" Counter="2000"
+                              HelperText="Only when voting for or against"/>
+                <MudTextField T="string?" @bind-Value="context.Item.AgainstEffect" Label="Against" Lines="3" MaxLength="2000" Counter="2000"
+                              HelperText="Only when voting for or against"/>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Expansion" SortBy="x => NameExpansion(x.ExpansionIdentifier)">
+            <CellTemplate>
+                @NameExpansion(context.Item.ExpansionIdentifier)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="Guid?" @bind-Value="context.Item.ExpansionIdentifier" Label="Expansion" Clearable="true"
+                           HelperText="Leave empty for the base game" ToStringFunc="NameExpansion">
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || context.Item.ExpansionIdentifier == x.Identifier))
+                    {
+                        <MudSelectItem T="Guid?" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Removed by" SortBy="x => NameExpansions(x.RemovedByIdentifiers)">
+            <CellTemplate>
+                @NameExpansions(context.Item.RemovedByIdentifiers)
+            </CellTemplate>
+            <EditTemplate>
+                <MudSelect T="Guid" MultiSelection="true" Label="Removed by"
+                           HelperText="The expansions that take it out of the deck"
+                           SelectedValues="context.Item.RemovedByIdentifiers"
+                           SelectedValuesChanged="@(values => context.Item.RemovedByIdentifiers = values.ToList())"
+                           ToStringFunc="@(x => NameExpansion(x))">
+                    @foreach (var expansion in _expansions.Where(x => !x.Hidden || context.Item.RemovedByIdentifiers.Contains(x.Identifier)))
+                    {
+                        <MudSelectItem T="Guid" Value="@expansion.Identifier">@expansion.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
+                <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="@context.Actions.StartEditingItemAsync"/>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code
+{
+    private MudDataGrid<Agenda> _dataGrid = null!;
+    private List<Agenda> _agendas = [];
+    private List<Expansion> _expansions = [];
+
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _expansions = (await ExpansionClient.GetAsync()).ToList();
+        _agendas = (await AgendaClient.GetAsync()).ToList();
+    }
+
+    private string? NameExpansion(Guid? identifier)
+    {
+        return _expansions.FirstOrDefault(x => x.Identifier == identifier)?.Name;
+    }
+
+    private string NameExpansions(IEnumerable<Guid> identifiers)
+    {
+        return string.Join(", ", _expansions.Where(x => identifiers.Contains(x.Identifier)).Select(x => x.Name));
+    }
+
+    private Task Refresh()
+    {
+        return Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(Agenda agenda)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete {agenda.Name}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => AgendaClient.DeleteAsync(agenda.Identifier), $"Could not delete {agenda.Name}");
+        await Refresh();
+    }
+
+    private async Task CreateNew()
+    {
+        await _dataGrid.SetEditingItemAsync(new Agenda());
+        StateHasChanged();
+    }
+
+    private async Task CommitItemChanges(Agenda agenda)
+    {
+        await Snackbar.TryAsync(async () =>
+        {
+            if (agenda.Identifier != Guid.Empty)
+            {
+                await AgendaClient.UpdateAsync(agenda);
+            }
+            else
+            {
+                await AgendaClient.CreateAsync(new API.Data.Post.Agenda
+                {
+                    Name = agenda.Name,
+                    Type = agenda.Type,
+                    Choice = agenda.Choice,
+                    Description = agenda.Description,
+                    ForEffect = agenda.ForEffect,
+                    AgainstEffect = agenda.AgainstEffect,
+                    ExpansionIdentifier = agenda.ExpansionIdentifier,
+                    RemovedByIdentifiers = agenda.RemovedByIdentifiers
+                });
+            }
+        }, $"Could not save {agenda.Name}");
+
+        // Also undoes the changes shown in the list when they could not be saved
+        await Refresh();
+    }
+}

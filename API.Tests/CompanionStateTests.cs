@@ -531,7 +531,7 @@ public sealed class CompanionStateTests
         Assert.Equal((1, CompanionPhase.Agenda, 1), (game.State.Round, game.State.Phase, game.State.AgendaNumber));
         Assert.All(game.State.Players, x => Assert.Empty(x.Cards));
         Assert.Equal("The agenda has not been revealed", game.Try(CompanionEventKind.Vote, 'D'));
-        Assert.Equal("There is no such kind of agenda", game.Try(CompanionEventKind.RevealAgenda, value: 7));
+        Assert.Equal("There is no such kind of agenda", game.Try(CompanionEventKind.RevealAgenda, value: 99));
 
         // The first one is replaced
         game.Do(CompanionEventKind.RevealAgenda, text: "Mutiny")

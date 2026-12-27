@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddClients(this IServiceCollection serviceCollection, Uri apiAddress)
     {
         serviceCollection.AddHttpClient<AdminClient>(client => { client.BaseAddress = apiAddress; });
+        serviceCollection.AddHttpClient<AgendaClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<ColourClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<ExpansionClient>(client => { client.BaseAddress = apiAddress; });
         serviceCollection.AddHttpClient<FactionClient>(client => { client.BaseAddress = apiAddress; });

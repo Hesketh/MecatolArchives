@@ -11,6 +11,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     {
     }
 
+    public DbSet<Agenda> Agendas { get; set; } = null!;
     public DbSet<Colour> Colours { get; set; } = null!;
     public DbSet<Companion> Companions { get; set; } = null!;
     public DbSet<Draft> Drafts { get; set; } = null!;
@@ -70,6 +71,19 @@ public sealed class MecatolArchivesDbContext : DbContext
 
         // Wanted wherever an event is, including as part of a game
         modelBuilder.Entity<GalacticEvent>().Navigation(x => x.Expansions).AutoInclude();
+
+        modelBuilder.Entity<Agenda>(agenda =>
+        {
+            agenda.Property(x => x.Description).HasMaxLength(2000);
+            agenda.Property(x => x.ForEffect).HasMaxLength(2000);
+            agenda.Property(x => x.AgainstEffect).HasMaxLength(2000);
+            agenda.HasOne(x => x.Expansion).WithMany(x => x.Agendas)
+                .HasForeignKey(x => x.ExpansionIdentifier)
+                .OnDelete(DeleteBehavior.Restrict);
+            agenda.HasMany(x => x.RemovedBy).WithMany()
+                .UsingEntity(x => x.ToTable("AgendaRemovals"));
+            agenda.Navigation(x => x.RemovedBy).AutoInclude();
+        });
 
         modelBuilder.Entity<PublicObjective>(objective =>
         {

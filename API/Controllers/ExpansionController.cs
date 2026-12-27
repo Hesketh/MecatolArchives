@@ -53,6 +53,9 @@ public sealed class ExpansionController : ControllerBase
     [HttpDelete("{identifier}")]
     public async Task<IActionResult> Delete(Guid identifier)
     {
+        if (await _db.Agendas.AnyAsync(x => x.ExpansionIdentifier == identifier))
+            return Conflict("It has agendas");
+
         if (await _db.GalacticEvents.AnyAsync(x => x.Expansions.Any(y => y.Identifier == identifier)))
             return Conflict("It has galactic events");
 

@@ -22,6 +22,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AgendaExpansion", b =>
+                {
+                    b.Property<Guid>("AgendaIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RemovedByIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AgendaIdentifier", "RemovedByIdentifier");
+
+                    b.HasIndex("RemovedByIdentifier");
+
+                    b.ToTable("AgendaRemovals", (string)null);
+                });
+
             modelBuilder.Entity("DraftExpansion", b =>
                 {
                     b.Property<Guid>("DraftIdentifier")
@@ -185,6 +200,44 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.HasIndex("PlaysIdentifier");
 
                     b.ToTable("GalacticEventPlay");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Agenda", b =>
+                {
+                    b.Property<Guid>("Identifier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AgainstEffect")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("Choice")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid?>("ExpansionIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ForEffect")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Identifier");
+
+                    b.HasIndex("ExpansionIdentifier");
+
+                    b.ToTable("Agendas");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Colour", b =>
@@ -1138,6 +1191,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.ToTable("PlayVariant");
                 });
 
+            modelBuilder.Entity("AgendaExpansion", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Agenda", null)
+                        .WithMany()
+                        .HasForeignKey("AgendaIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedByIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DraftExpansion", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Draft", null)
@@ -1301,6 +1369,16 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasForeignKey("PlaysIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Agenda", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Expansion", "Expansion")
+                        .WithMany("Agendas")
+                        .HasForeignKey("ExpansionIdentifier")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Expansion");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
@@ -1543,6 +1621,8 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Expansion", b =>
                 {
+                    b.Navigation("Agendas");
+
                     b.Navigation("PublicObjectives");
 
                     b.Navigation("SecretObjectives");

@@ -15,6 +15,19 @@ namespace Hesketh.MecatolArchives.API.Tests;
 public sealed class MigrationTests
 {
     [Fact]
+    public void Migrations_are_up_to_date_for_both_databases()
+    {
+        // Neither is connected to
+        using var sqlite = new MecatolArchivesDbContext(new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite("Data Source=:memory:", x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options);
+        Assert.False(sqlite.Database.HasPendingModelChanges());
+
+        using var mssql = new MecatolArchivesDbContext(new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlServer("Server=unused", x => x.MigrationsAssembly("DB.Migrations.Mssql")).Options);
+        Assert.False(mssql.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public async Task Variants_are_split_into_house_rules_draft_plans_and_expansions()
     {
         var cancel = TestContext.Current.CancellationToken;

@@ -18,6 +18,7 @@ public class Expansion : IEntity, INamed
     
     public virtual ICollection<Play> Plays { get; set; } = null!;
     public virtual ICollection<GalacticEvent> GalacticEvents { get; set; } = null!;
+    public virtual ICollection<Agenda> Agendas { get; set; } = null!;
     public virtual ICollection<PublicObjective> PublicObjectives { get; set; } = null!;
     public virtual ICollection<SecretObjective> SecretObjectives { get; set; } = null!;
     public virtual ICollection<Faction> Factions { get; set; } = null!;

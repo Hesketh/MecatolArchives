@@ -32,6 +32,15 @@ public static class ExpansionRules
         }
     }
 
+    /// <returns>
+    /// The agendas that can be used with the chosen expansions, leaving out those that any of them removes
+    /// </returns>
+    public static IEnumerable<Agenda> FindAvailable(IEnumerable<Agenda> agendas, ICollection<Guid> chosen)
+    {
+        return agendas.Where(x => (x.ExpansionIdentifier is not { } expansion || chosen.Contains(expansion))
+                                  && !x.RemovedByIdentifiers.Any(chosen.Contains));
+    }
+
     /// <returns>Whether every tile of a map can be used with the chosen expansions</returns>
     public static bool IsAvailable(string map, IReadOnlyDictionary<string, ICollection<Guid>> tileExpansions,
         ICollection<Guid> chosen)

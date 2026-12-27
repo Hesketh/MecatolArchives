@@ -111,6 +111,45 @@ public static class EntityMapper
     }
     #endregion
 
+    #region Agenda
+    public static DTM.Agenda ToTransfer(this DBM.Agenda entity) => new()
+    {
+        Identifier = entity.Identifier,
+        Name = entity.Name,
+        Type = (DTM.AgendaType)entity.Type,
+        Choice = (DTM.AgendaChoice)entity.Choice,
+        Description = entity.Description,
+        ForEffect = entity.ForEffect,
+        AgainstEffect = entity.AgainstEffect,
+        ExpansionIdentifier = entity.ExpansionIdentifier,
+        RemovedByIdentifiers = entity.RemovedBy.Select(x => x.Identifier).ToList()
+    };
+
+    /// <remarks>The expansions that remove it must be looked up and set by the caller</remarks>
+    public static DBM.Agenda ToEntity(this DTPost.Agenda model) => new()
+    {
+        Name = model.Name,
+        Type = (int)model.Type,
+        Choice = (int)model.Choice,
+        Description = model.Description,
+        ForEffect = model.ForEffect,
+        AgainstEffect = model.AgainstEffect,
+        ExpansionIdentifier = model.ExpansionIdentifier
+    };
+
+    /// <remarks>The expansions that remove it must be looked up and set by the caller</remarks>
+    public static void ApplyTo(this DTM.Agenda model, DBM.Agenda entity)
+    {
+        entity.Name = model.Name;
+        entity.Type = (int)model.Type;
+        entity.Choice = (int)model.Choice;
+        entity.Description = model.Description;
+        entity.ForEffect = model.ForEffect;
+        entity.AgainstEffect = model.AgainstEffect;
+        entity.ExpansionIdentifier = model.ExpansionIdentifier;
+    }
+    #endregion
+
     #region PublicObjective
     public static DTM.PublicObjective ToTransfer(this DBM.PublicObjective entity) => new()
     {

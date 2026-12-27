@@ -74,6 +74,7 @@ public sealed class CrudTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Theory]
+    [InlineData("agendas")]
     [InlineData("colours")]
     [InlineData("expansions")]
     [InlineData("variants")]

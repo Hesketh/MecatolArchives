@@ -92,7 +92,7 @@ else
         if (State.Agenda == null) _name = null;
     }
 
-    private RenderFragment OutcomePicker => State.Agenda!.Choice == AgendaChoice.Other
+    private RenderFragment OutcomePicker => State.Agenda!.Choice is not (AgendaChoice.ForOrAgainst or AgendaChoice.Player)
         ? @<div>
             <MudTextField T="string" Label="Outcome" @bind-Value="_outcome" Immediate="true" MaxLength="CompanionEvent.MaxTextLength"/>
             @foreach (var (outcome, _) in State.Tally)

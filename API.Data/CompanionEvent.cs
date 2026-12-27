@@ -73,8 +73,23 @@ public enum AgendaChoice
     ForOrAgainst,
     Player,
 
-    /// <summary>Such as a planet or a strategy card</summary>
-    Other
+    /// <summary>Anything that is not listed here</summary>
+    Other,
+
+    Planet,
+    CulturalPlanet,
+    HazardousPlanet,
+    IndustrialPlanet,
+
+    /// <summary>A planet other than Mecatol Rex that is not in a home system</summary>
+    NonHomePlanet,
+
+    Law,
+    StrategyCard,
+    ScoredSecretObjective,
+
+    /// <summary>Whatever the next agenda of the deck is voted on for, as with Covert Legislation</summary>
+    NextAgenda
 }
 
 /// <summary>
