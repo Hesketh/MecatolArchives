@@ -507,6 +507,89 @@
     gap: 8px;
 }
 
+/* The strategy cards, in the colours of the game */
+.strategy-card-1 { --card: #d8352a; }
+.strategy-card-2 { --card: #e87a22; }
+.strategy-card-3 { --card: #d9b51c; }
+.strategy-card-4 { --card: #3c9a45; }
+.strategy-card-5 { --card: #1f9e93; }
+.strategy-card-6 { --card: #3a86d8; }
+.strategy-card-7 { --card: #3a51b8; }
+.strategy-card-8 { --card: #8a45b8; }
+
+/* Everything that is pressed while playing is large enough for a finger */
+.companion-buttons > .mud-button-root, .companion-touch > .mud-button-root {
+    min-height: 48px;
+}
+
+.companion-buttons > .mud-button-root.mud-button-filled, .companion-buttons > .mud-button-root.mud-button-outlined {
+    min-height: 60px;
+}
+
+/* The actions to choose from, all of the same size: below each other on phones, and otherwise beside each other */
+.companion-actions {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: 10px;
+}
+
+.companion-action.mud-button-root {
+    --action: color-mix(in srgb, var(--card, #64748b) 72%, black);
+    min-height: 72px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background-color: var(--action);
+    color: white;
+    font-size: 1.15rem;
+    font-weight: bold;
+    line-height: 1.2;
+    touch-action: manipulation;
+}
+
+/* Touch screens would keep the look of hovering after a press */
+@media (hover: hover) {
+    .companion-action.mud-button-root:hover {
+        background-color: color-mix(in srgb, var(--action) 88%, white);
+    }
+}
+
+.companion-action .mud-button-label {
+    justify-content: flex-start;
+    gap: 16px;
+}
+
+.companion-action-circle {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: white;
+    color: var(--action);
+    font-size: 1.75rem;
+    line-height: 1;
+}
+
+@media (min-width: 720px) {
+    .companion-actions {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+    }
+
+    .companion-action.mud-button-root {
+        min-height: 128px;
+        padding: 12px 8px;
+    }
+
+    .companion-action .mud-button-label {
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+    }
+}
+
 /* What has just been done, until the turn is ended */
 .companion-pressed {
     padding: 12px 16px;

@@ -3,7 +3,7 @@
 @implements IDisposable
 
 @* How long something in a game has taken, which goes up while it is being timed *@
-<span class="companion-clock" role="timer">@CompanionHelper.Describe(Times.Of(Timer, DateTime.UtcNow))</span>
+<span class="companion-clock" role="timer">@CompanionHelper.Describe(LatestUse ? Times.OfLatestUse(Timer.Card, DateTime.UtcNow) : Times.Of(Timer, DateTime.UtcNow))</span>
 
 @code
 {
@@ -11,6 +11,9 @@
 
     [Parameter, EditorRequired] public CompanionTimes Times { get; set; } = null!;
     [Parameter, EditorRequired] public CompanionTimer Timer { get; set; }
+
+    /// <summary>Only the last time that a strategy card was used, rather than all of them</summary>
+    [Parameter] public bool LatestUse { get; set; }
 
     private readonly CancellationTokenSource _closed = new();
     private bool _ticking;

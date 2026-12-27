@@ -5,7 +5,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" OnClick="Finish">Finish game</MudButton>
+<MudButton Variant="Variant" Color="Color.Primary" OnClick="Finish">Finish game</MudButton>
 
 @code
 {
@@ -15,6 +15,8 @@
     /// Who seems to have won, if anybody has yet
     /// </summary>
     [Parameter] public Guid? Winner { get; set; }
+
+    [Parameter] public MudBlazor.Variant Variant { get; set; } = MudBlazor.Variant.Filled;
 
     [Parameter] public EventCallback Finished { get; set; }
 

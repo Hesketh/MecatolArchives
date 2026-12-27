@@ -43,6 +43,7 @@ public sealed class CompanionTimes
 {
     private readonly Dictionary<CompanionTimer, TimeSpan> _counted = [];
     private readonly Dictionary<int, int> _uses = [];
+    private readonly Dictionary<int, TimeSpan> _beforeLatestUse = [];
     private DateTime _since;
 
     /// <summary>
@@ -63,6 +64,13 @@ public sealed class CompanionTimes
         return IsRunning(timer) && utcNow > _since ? counted + (utcNow - _since) : counted;
     }
 
+    /// <param name="utcNow">Only matters while the card is being timed</param>
+    /// <returns>How much of the time of a strategy card is from the last time that it was used</returns>
+    public TimeSpan OfLatestUse(int card, DateTime utcNow)
+    {
+        return Of(CompanionTimer.ForCard(card), utcNow) - _beforeLatestUse.GetValueOrDefault(card);
+    }
+
     /// <returns>How many times a strategy card has been used</returns>
     public int UsesOf(int card)
     {
@@ -72,6 +80,8 @@ public sealed class CompanionTimes
     internal void CountUse(int card)
     {
         _uses[card] = UsesOf(card) + 1;
+        // What is running has only just been switched to, so none of the new use has been counted yet
+        _beforeLatestUse[card] = _counted.GetValueOrDefault(CompanionTimer.ForCard(card));
     }
 
     /// <summary>

@@ -4,6 +4,7 @@
 @using System.Net
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
 @using Hesketh.MecatolArchives.Website.Components.Layout
 @using Hesketh.MecatolArchives.Website.Helpers
 @implements IDisposable
@@ -17,7 +18,7 @@
 {
     <div class="tv-message">This link does not lead to a game. An admin may have replaced it with a new one.</div>
 }
-else if (_companion == null || _state == null)
+else if (_companion == null || _state == null || _times == null)
 {
     <div class="tv-message">Loading the game</div>
 }
@@ -49,9 +50,16 @@ else
                 var card = _state.ResolvingCard!.Value;
                 var name = _state.Current!.Person.Name;
                 // Makes room for itself, so that nothing is ever behind it
-                <div @key="@($"{name} {card}")" class="@($"tv-announcement tv-card-{card}")" role="status">
+                <div @key="@($"{name} {card}")" class="@($"tv-announcement strategy-card-{card}")" role="status">
                     <span class="tv-announcement-number">@card</span>
                     <span class="tv-announcement-text" style="@FitAnnouncement($"{name} popped {StrategyCard.Name(card)}")"><b>@name</b> popped <b>@StrategyCard.Name(card)</b></span>
+                    <div class="tv-announcement-times">
+                        @Clock(CompanionTimer.ForCard(card), latestUse: true)
+                        <div class="tv-announcement-total">
+                            <span>Game total</span>
+                            @Clock(CompanionTimer.ForCard(card))
+                        </div>
+                    </div>
                 </div>
             }
             @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
@@ -60,6 +68,10 @@ else
         <div class="tv-side">
             <div class="tv-heading">
                 <b>Round @_state.Round</b>
+                <span class="tv-game-time" title="Whole game">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">@((MarkupString)Icons.Material.Filled.Timer)</svg>
+                    @Clock(CompanionTimer.Game)
+                </span>
                 <span>@Situation</span>
                 <button type="button" class="tv-fullscreen" title="Full screen" aria-label="Full screen"
                         onclick="document.documentElement.requestFullscreen(); navigator.wakeLock?.request('screen').catch(() => {})">&#x26F6;</button>
@@ -94,7 +106,7 @@ else
                             @foreach (var card in player.Cards)
                             {
                                 var resolving = popped && player == _state.Current && card == _state.ResolvingCard;
-                                <span @key="card" class="@($"tv-card tv-card-{card} {(resolving ? "tv-card-resolving" : player.UsedCards.Contains(card) ? "tv-card-used" : null)}")">
+                                <span @key="card" class="@($"tv-card strategy-card-{card} {(resolving ? "tv-card-resolving" : player.UsedCards.Contains(card) ? "tv-card-used" : null)}")">
                                     <b>@card</b><span>@StrategyCard.Name(card)</span>
                                 </span>
                             }
@@ -109,7 +121,10 @@ else
                             </span>
                         </div>
                     </div>
-                    <div class="tv-total">@player.Points</div>
+                    <div class="tv-total">
+                        <span>@player.Points</span>
+                        @Clock(CompanionTimer.ForPlayer(player.Identifier))
+                    </div>
                 </div>
             }
             <div class="tv-key">
@@ -136,6 +151,7 @@ else
     private readonly Dictionary<Guid, string?> _descriptions = [];
     private Companion? _companion;
     private CompanionState? _state;
+    private CompanionTimes? _times;
     private bool _notFound;
 
     private bool InProgress => _companion?.Status == PlayStatus.InProgress;
@@ -195,6 +211,7 @@ else
 
             _companion = await CompanionClient.GetAsync(Link);
             _state = _companion.Replay();
+            _times = _companion.MeasureTimes();
             await DescribeObjectivesAsync();
             return true;
         }
@@ -233,10 +250,11 @@ else
         _ => "tv-tokens-many"
     };
 
-    // By how long it is, as names can be of any length. The space for it is 112 units wide, and a letter about half its size.
+    // By how long it is, as names can be of any length. The space for it is 74 units wide
+    // next to times with hours, and a letter about half its size.
     private static string FitAnnouncement(string text)
     {
-        return $"font-size: {Math.Min(8.6, 112 / (text.Length * 0.5)).ToString("0.##", CultureInfo.InvariantCulture)}rem";
+        return $"font-size: {Math.Min(8.6, 74 / (text.Length * 0.5)).ToString("0.##", CultureInfo.InvariantCulture)}rem";
     }
 
     private static string DescriptionSize(string? description) => description?.Length switch
@@ -245,6 +263,11 @@ else
         > 60 => "tv-description-long",
         _ => ""
     };
+
+    private RenderFragment Clock(CompanionTimer timer, bool latestUse = false)
+    {
+        return @<span class="@($"tv-clock {(_times!.IsRunning(timer) ? "tv-clock-running" : null)}")"><CompanionTime Times="_times" Timer="timer" LatestUse="latestUse"/></span>;
+    }
 
     private static RenderFragment Token(CompanionPlayerState player)
     {

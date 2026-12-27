@@ -40,16 +40,6 @@ body {
     padding: 2.4rem;
 }
 
-/* The strategy cards, in the colours of the game */
-.tv-card-1 { --card: #d8352a; }
-.tv-card-2 { --card: #e87a22; }
-.tv-card-3 { --card: #d9b51c; }
-.tv-card-4 { --card: #3c9a45; }
-.tv-card-5 { --card: #1f9e93; }
-.tv-card-6 { --card: #3a86d8; }
-.tv-card-7 { --card: #3a51b8; }
-.tv-card-8 { --card: #8a45b8; }
-
 /* The track, with the objectives above and below it */
 .tv-board {
     display: grid;
@@ -289,6 +279,29 @@ body {
     line-height: 1;
 }
 
+.tv-announcement-times {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2.4rem;
+    margin-left: auto;
+    padding-top: 0.6rem;
+    font-size: 7rem;
+}
+
+.tv-announcement-total {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    font-size: 3.2rem;
+    line-height: 1;
+}
+
+.tv-announcement-total > span:first-child {
+    font-size: 2rem;
+    opacity: 0.8;
+}
+
 @keyframes tv-announce {
     from {
         opacity: 0;
@@ -307,17 +320,42 @@ body {
 .tv-heading {
     display: flex;
     align-items: baseline;
-    gap: 1.2rem;
+    gap: 0.9rem;
     padding: 0 0.4rem;
     color: #c9d3d8;
-    font-size: 2.8rem;
+    font-size: 2.4rem;
+    white-space: nowrap;
     line-height: 1;
 }
 
 .tv-heading b {
     flex: 1;
     color: white;
-    font-size: 4rem;
+    font-size: 3.6rem;
+}
+
+.tv-game-time {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 3.2rem;
+}
+
+.tv-game-time svg {
+    width: 3rem;
+    height: 3rem;
+}
+
+/* Those that are not going up are dimmed */
+.tv-clock {
+    font-variant-numeric: tabular-nums;
+    font-weight: bold;
+    line-height: 1;
+    opacity: 0.6;
+}
+
+.tv-clock-running {
+    opacity: 1;
 }
 
 /* Only there to begin with, and also gone if the browser was made full screen in another way */
@@ -505,12 +543,18 @@ body {
 
 .tv-total {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 0.4rem;
     background: #ffffff12;
     font-size: 6.8rem;
     font-weight: bold;
     line-height: 1;
+}
+
+.tv-total .tv-clock {
+    font-size: 2.4rem;
 }
 
 .tv-key {

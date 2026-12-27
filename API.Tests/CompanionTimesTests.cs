@@ -72,6 +72,7 @@ public sealed class CompanionTimesTests
         public double Minutes(CompanionTimer timer, double at) => Times.Of(timer, Start.AddMinutes(at)).TotalMinutes;
         public double Player(char player, double at) => Minutes(CompanionTimer.ForPlayer(Id(player)), at);
         public double Card(int card, double at) => Minutes(CompanionTimer.ForCard(card), at);
+        public double LatestUse(int card, double at) => Times.OfLatestUse(card, Start.AddMinutes(at)).TotalMinutes;
         public double Whole(double at) => Minutes(CompanionTimer.Game, at);
 
         /// <summary>Everything other than the whole game, which must add up to it</summary>
@@ -116,6 +117,21 @@ public sealed class CompanionTimesTests
             .At(22, CompanionEventKind.Score, 'A', 1, source: PointSource.Imperial).At(24, CompanionEventKind.TacticalAction, 'A');
         Assert.Equal((4, 1 + 1 + 5), (game.Card(3, 29), game.Player('A', 29)));
         game.AssertAddsUp(29);
+    }
+
+    [Fact]
+    public void Each_use_of_a_strategy_card_is_also_timed_by_itself()
+    {
+        var game = new Game().At(0, CompanionEventKind.StartGame).Pick(0)
+            .At(1, CompanionEventKind.StrategicAction, 'A', 1).At(6, CompanionEventKind.EndTurn, 'A');
+        Assert.Equal((5, 5), (game.LatestUse(1, 8), game.Card(1, 8)));
+
+        // As if it was a later round, with a pause that does not count
+        game.At(10, CompanionEventKind.StrategicAction, 'A', 1, check: false);
+        Assert.Equal((0, 5), (game.LatestUse(1, 10), game.Card(1, 10)));
+        game.At(12, CompanionEventKind.PauseGame, check: false).At(20, CompanionEventKind.ResumeGame, check: false);
+        Assert.Equal((3, 8, 2), (game.LatestUse(1, 21), game.Card(1, 21), game.Times.UsesOf(1)));
+        Assert.Equal(0, game.LatestUse(2, 21));
     }
 
     /// <summary>A game in which A has just used Imperial, 10 minutes after it started</summary>

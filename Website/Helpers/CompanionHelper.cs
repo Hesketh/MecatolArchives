@@ -62,19 +62,6 @@ public static class CompanionHelper
         return hours > 0 ? $"{hours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
     }
 
-    /// <returns>What a timer is for</returns>
-    public static string Describe(CompanionTimer timer, CompanionState state)
-    {
-        return timer.Kind switch
-        {
-            CompanionTimerKind.Player => state.Find(timer.Player).Person.Name,
-            CompanionTimerKind.StrategyCard => StrategyCard.Name(timer.Card),
-            CompanionTimerKind.StatusPhase => "Status phase",
-            CompanionTimerKind.AgendaPhase => "Agenda phase",
-            _ => "Whole game"
-        };
-    }
-
     /// <param name="expansion">What something comes with, or null if that is the base game</param>
     public static bool IsInGame(Guid? expansion, Play play)
     {

@@ -62,19 +62,11 @@ else
             {
                 <MudAlert Severity="Severity.Warning" Class="mb-2">
                     @winner.Person.Name has reached @_companion.PointGoal points and wins.
-                    @(Authenticated ? null : "An admin can now finish the game.")
+                    @(Authenticated ? "Finish the game at the bottom of the page." : "An admin can now finish the game.")
                 </MudAlert>
-            }
-            @if (Authenticated)
-            {
-                <div class="mb-2"><FinishGameButton PlayIdentifier="_companion.PlayIdentifier" Winner="_state.ReachedGoal?.Identifier" Finished="Load"/></div>
             }
             <MudAlert Severity="@(!_state.IsRunning ? Severity.Warning : IsMyTurn ? Severity.Success : Severity.Info)" Class="mb-4">
                 @Prompt
-                @if (_times.Running is { } running)
-                {
-                    <div>@CompanionHelper.Describe(running, _state): <CompanionTime Times="_times" Timer="running"/></div>
-                }
             </MudAlert>
             @if (IsPlaying && !_state.Started)
             {
@@ -155,6 +147,12 @@ else
             </div>
         }
         <CompanionHistory Companion="_companion"/>
+        @if (Authenticated && _companion.Status == PlayStatus.InProgress)
+        {
+            <div class="d-flex justify-end mt-3">
+                <FinishGameButton Variant="MudBlazor.Variant.Text" PlayIdentifier="_companion.PlayIdentifier" Winner="_state.ReachedGoal?.Identifier" Finished="Load"/>
+            </div>
+        }
     </MudPaper>
 }
 

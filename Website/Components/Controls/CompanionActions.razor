@@ -11,7 +11,7 @@
             @if (State.IsChoosingSpeaker)
             {
                 <MudText Class="mt-2 mb-2">Who is the new speaker?</MudText>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="companion-touch d-flex flex-wrap gap-2">
                     @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.Speaker))
                     {
                         <MudButton @key="player.Identifier" Variant="MudBlazor.Variant.Filled" Color="Color.Primary"
@@ -58,28 +58,39 @@
             }
             else
             {
-                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                           OnClick="@(() => TakeAction(CompanionEventKind.TacticalAction))">Tactical action</MudButton>
-                @foreach (var card in unused)
-                {
-                    <MudButton @key="card" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                               OnClick="@(() => TakeAction(CompanionEventKind.StrategicAction, card))">Use @card @StrategyCard.Name(card)</MudButton>
-                }
-                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                           OnClick="@(() => TakeAction(CompanionEventKind.ComponentAction))">Component action</MudButton>
+                <div class="companion-actions">
+                    <MudButton Variant="MudBlazor.Variant.Filled" Class="companion-action"
+                               OnClick="@(() => TakeAction(CompanionEventKind.TacticalAction))">
+                        <span class="companion-action-circle"><MudIcon Icon="@Icons.Material.Filled.RocketLaunch"/></span>
+                        <span>Tactical action</span>
+                    </MudButton>
+                    @foreach (var card in unused)
+                    {
+                        <MudButton @key="card" Variant="MudBlazor.Variant.Filled" Class="@($"companion-action strategy-card-{card}")"
+                                   aria-label="@($"Use {card} {StrategyCard.Name(card)}")"
+                                   OnClick="@(() => TakeAction(CompanionEventKind.StrategicAction, card))">
+                            <span class="companion-action-circle">@card</span>
+                            <span>@StrategyCard.Name(card)</span>
+                        </MudButton>
+                    }
+                    <MudButton Variant="MudBlazor.Variant.Filled" Class="companion-action"
+                               OnClick="@(() => TakeAction(CompanionEventKind.ComponentAction))">
+                        <span class="companion-action-circle"><MudIcon Icon="@Icons.Material.Filled.Extension"/></span>
+                        <span>Component action</span>
+                    </MudButton>
+                </div>
             }
-            @if (!State.HasActed)
+            @* Players can only pass once they have used their strategy cards *@
+            @if (!State.HasActed && unused.Count == 0)
             {
-                <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" Disabled="@(unused.Count > 0)"
-                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Pass, current.Identifier)))">
-                    @(unused.Count > 0 ? "Pass (after using their strategy cards)" : "Pass")
-                </MudButton>
+                <MudButton Variant="MudBlazor.Variant.Outlined" Size="Size.Large" FullWidth="true"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Pass, current.Identifier)))">Pass</MudButton>
             }
         </div>
     }
     @if (!State.CustodiansTaken)
     {
-        <MudButton Class="mt-3" Size="Size.Small" StartIcon="@Icons.Material.Filled.AccountBalance"
+        <MudButton Class="mt-3" Style="min-height: 48px" StartIcon="@Icons.Material.Filled.AccountBalance"
                    OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.Custodians)))">
             @current.Person.Name takes the custodians token (1 VP)
         </MudButton>
@@ -87,10 +98,10 @@
     @if (State.CanChangeFirst)
     {
         <MudText Typo="Typo.caption" Class="mt-3" Style="display: block">First in initiative order, if the Naalu gave that away</MudText>
-        <div class="d-flex flex-wrap gap-1">
+        <div class="companion-touch d-flex flex-wrap gap-1">
             @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.First))
             {
-                <MudButton @key="player.Identifier" Size="Size.Small"
+                <MudButton @key="player.Identifier"
                            OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.GoFirst, player.Identifier)))">@player.Person.Name</MudButton>
             }
         </div>
