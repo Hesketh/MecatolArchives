@@ -7,7 +7,7 @@
     @if (State.HasActed)
     {
         <div class="companion-pressed mb-3" role="status">
-            <MudText Typo="Typo.h5">@Pressed pressed</MudText>
+            <MudText Typo="Typo.h5">@Taken</MudText>
             @if (State.IsChoosingSpeaker)
             {
                 <MudText Class="mt-2 mb-2">Who is the new speaker?</MudText>
@@ -21,7 +21,7 @@
             }
             else
             {
-                <MudText>Confirm once @current.Person.Name is done.</MudText>
+                <MudText>@(State.ResolvingCard == null ? $"Confirm once {current.Person.Name} is done" : "Confirm once strategy card is resolved")</MudText>
             }
         </div>
     }
@@ -86,8 +86,8 @@
     // Whether to offer the actions again after one has been taken, as only a few things allow another
     private bool _showActions;
 
-    private string Pressed => State.ResolvingCard is { } card ? StrategyCard.Name(card)
-        : State.Action == CompanionEventKind.TacticalAction ? "Tactical action" : "Component action";
+    private string Taken => State.ResolvingCard is { } card ? $"{StrategyCard.Name(card)} Popped"
+        : State.Action == CompanionEventKind.TacticalAction ? "Tactical action pressed" : "Component action pressed";
 
     protected override void OnParametersSet()
     {
