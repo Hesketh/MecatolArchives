@@ -26,12 +26,18 @@
         <MudSpacer/>
         @if (CanChange && step == State.Step && !State.IsScoring)
         {
-            @if (step == StatusStep.RevealObjective)
-            {
-                <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" OnClick="Reveal">Reveal</MudButton>
-            }
-            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Name(step)}")"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: step)))">Done</MudButton>
+            <div class="d-flex flex-wrap justify-end gap-2">
+                @if (step == StatusStep.RevealObjective)
+                {
+                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" OnClick="Reveal">Reveal</MudButton>
+                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 1 point objective"
+                               OnClick="@(() => RevealRandom(1))">Random 1 point</MudButton>
+                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 2 point objective"
+                               OnClick="@(() => RevealRandom(2))">Random 2 point</MudButton>
+                }
+                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Name(step)}")"
+                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: step)))">Done</MudButton>
+            </div>
         }
     </div>
 }
@@ -51,4 +57,9 @@
     /// Asks which public objective was revealed
     /// </summary>
     [Parameter, EditorRequired] public Func<Task> Reveal { get; set; } = null!;
+
+    /// <summary>
+    /// Reveals any public objective that is worth a number of points
+    /// </summary>
+    [Parameter, EditorRequired] public Func<int, Task> RevealRandom { get; set; } = null!;
 }
