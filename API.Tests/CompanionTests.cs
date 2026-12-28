@@ -228,6 +228,23 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Players_can_give_away_the_strategy_card_that_they_picked()
+    {
+        var (draft, control) = await StartGame();
+        var link = draft.CompanionLink!.Value;
+        await Player.AddAsync(control, new CompanionEvent(2, CompanionEventKind.EnactLaw, Text: "Checks and Balances", AgendaType: AgendaType.Law));
+        var state = (await Player.GetAsync(link)).Replay();
+        var (current, other) = (state.Current!.Identifier, state.CardRecipients.First().Identifier);
+
+        await Do(link, CompanionEventKind.PickCard, current, 1);
+        var companion = await Do(link, CompanionEventKind.GiveCard, other, 1);
+
+        Assert.Equal([1], companion.Replay().Find(other).Cards);
+        Assert.Equal(current, companion.FindWhoCanUndo());
+        await AssertFails(HttpStatusCode.Conflict, null, () => Do(link, CompanionEventKind.GiveCard, current, 1));
+    }
+
+    [Fact]
     public async Task Players_can_finish_what_a_strategy_card_asks_of_them()
     {
         var (draft, control) = await StartGame();

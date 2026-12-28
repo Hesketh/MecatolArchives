@@ -274,6 +274,100 @@ public sealed class CompanionStateTests
     }
 
     [Fact]
+    public void Checks_and_balances_has_players_pick_for_each_other()
+    {
+        var game = new Game("ABCDE");
+        Assert.Null(game.TryLaw("Checks and Balances"));
+        Assert.Equal((true, "BCDE"), (game.State.GivesCards, Names(game.State.CardRecipients)));
+        game.PickOnly(1);
+        Assert.Equal((1, 'A'), (game.State.CardToGive, game.Current!.Value));
+        Assert.Equal("Leadership must be given to another player first", game.Try(CompanionEventKind.PickCard, 'A', 2));
+        Assert.Equal("That is not the strategy card that was picked", game.Try(CompanionEventKind.GiveCard, 'B', 2));
+        Assert.Equal("A cannot be given a strategy card", game.Try(CompanionEventKind.GiveCard, 'A', 1));
+
+        // B still picks after being given one, but cannot be given another
+        game.Do(CompanionEventKind.GiveCard, 'B', 1);
+        Assert.Equal((null, 'B'), (game.State.CardToGive, game.Current!.Value));
+        game.PickOnly(2).Do(CompanionEventKind.GiveCard, 'A', 2).PickOnly(3);
+        Assert.Equal("B cannot be given a strategy card", game.Try(CompanionEventKind.GiveCard, 'B', 3));
+        game.Do(CompanionEventKind.GiveCard, 'D', 3).PickOnly(4).Do(CompanionEventKind.GiveCard, 'C', 4);
+
+        // Nobody else is left without one, so the last player keeps it
+        game.PickOnly(8);
+        Assert.Equal((true, null), (game.State.IsCheckingCards, game.State.CardToGive));
+        Assert.Equal(["2", "1", "4", "3", "8"], game.State.Players.Select(x => string.Concat(x.Cards)));
+        game.Do(CompanionEventKind.ConfirmCards);
+        Assert.Equal('B', game.Current);
+    }
+
+    [Theory]
+    [InlineData("ABC")]
+    [InlineData("ABCD")]
+    [InlineData("ABCDEFGH")]
+    public void Everybody_has_enough_strategy_cards_with_checks_and_balances(string players)
+    {
+        var game = new Game(players);
+        Assert.Null(game.TryLaw("Checks and Balances"));
+        var picked = "";
+        for (var card = 1; !game.State.IsCheckingCards; card++)
+        {
+            picked += game.Current;
+            game.PickOnly(card);
+            if (game.State.CardToGive != null) game.Do(CompanionEventKind.GiveCard, game.State.CardRecipients.Last().Person.Name[0], card);
+        }
+
+        Assert.All(game.State.Players, x => Assert.Equal(game.State.CardsPerPlayer, x.Cards.Count));
+        Assert.Equal(string.Concat(Enumerable.Repeat(players, game.State.CardsPerPlayer)), picked);
+    }
+
+    [Fact]
+    public void Checks_and_balances_can_be_interrupted()
+    {
+        var game = new Game("ABCDE");
+        Assert.Null(game.TryLaw("Checks and Balances"));
+        var law = game.State.Laws[0].Number;
+
+        // Whoever picked it keeps it if the law is repealed
+        game.PickOnly(1).Do(CompanionEventKind.DiscardLaw, value: law);
+        Assert.Equal((null, 'B', "1"), (game.State.CardToGive, game.Current!.Value, string.Concat(game.State.Players[0].Cards)));
+        game.Undo().Do(CompanionEventKind.GiveCard, 'E', 1).PickOnly(2);
+
+        // The card is given back when they are eliminated
+        game.Do(CompanionEventKind.Eliminate, 'B');
+        Assert.Equal((null, 'C', null), (game.State.CardToGive, game.Current!.Value, game.State.HolderOf(2)));
+        // C picks for A, D for C, and E already has one but D does not
+        game.PickOnly(2).Do(CompanionEventKind.GiveCard, 'A', 2).PickOnly(3).Do(CompanionEventKind.GiveCard, 'C', 3).PickOnly(4)
+            .Do(CompanionEventKind.GiveCard, 'D', 4);
+        Assert.True(game.State.IsCheckingCards);
+    }
+
+    [Fact]
+    public void Everybody_gets_a_card_after_an_elimination_with_checks_and_balances()
+    {
+        var game = new Game("ABCDE");
+        Assert.Null(game.TryLaw("Checks and Balances"));
+        // The card that E was given goes with them
+        game.PickOnly(1).Do(CompanionEventKind.GiveCard, 'E', 1).PickOnly(2).Do(CompanionEventKind.GiveCard, 'C', 2)
+            .Do(CompanionEventKind.Eliminate, 'E').PickOnly(3).Do(CompanionEventKind.GiveCard, 'A', 3)
+            .PickOnly(4).Do(CompanionEventKind.GiveCard, 'B', 4);
+        // Everybody has picked, but D has no card yet
+        Assert.Equal('D', game.Current);
+        game.PickOnly(5);
+        Assert.Equal((true, "5"), (game.State.IsCheckingCards, string.Concat(game.State.Players[3].Cards)));
+    }
+
+    [Fact]
+    public void Games_from_before_strategy_cards_were_given_go_on()
+    {
+        var game = new Game("ABC");
+        Assert.Null(game.TryLaw("Checks and Balances"));
+        for (var card = 1; card <= 6; card++) game.Force(CompanionEventKind.PickCard, card, "ABC"[(card - 1) % 3]);
+        Assert.Equal(["14", "25", "36"], game.State.Players.Select(x => string.Concat(x.Cards)));
+        game.Force(CompanionEventKind.TacticalAction, 0, 'A');
+        Assert.Equal((CompanionPhase.Action, null), (game.State.Phase, game.State.CardToGive));
+    }
+
+    [Fact]
     public void Games_from_before_strategy_cards_were_confirmed_go_straight_on()
     {
         var game = new Game("ABC").PickOnly(1, 2, 3, 4, 5, 6).Force(CompanionEventKind.TacticalAction, 0, 'A');

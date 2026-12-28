@@ -21,6 +21,8 @@ public static class CompanionHelper
         return state.Phase switch
         {
             CompanionPhase.Strategy when state.IsCheckingCards => "Do any strategy cards change hands?",
+            CompanionPhase.Strategy when state.CardToGive is { } card => $"{turn} to give {StrategyCard.Name(card)} to another player",
+            CompanionPhase.Strategy when state.GivesCards && state.CardRecipients.Any() => $"{turn} to pick a strategy card for another player",
             CompanionPhase.Strategy => $"{turn} to pick a strategy card",
             CompanionPhase.Status when state.IsScoring => $"{turn} to score objectives",
             CompanionPhase.Status => StatusStep.Describe(state.Step),

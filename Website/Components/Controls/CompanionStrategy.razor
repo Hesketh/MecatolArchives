@@ -1,31 +1,47 @@
 @using Hesketh.MecatolArchives.API.Data
 
-@* The strategy phase, in which players take strategy cards *@
-<CompanionStep>
-    <div class="cards">
-        @foreach (var card in StrategyCard.All)
-        {
-            var holder = State.HolderOf(card);
-            var tradeGoods = State.TradeGoodsOn(card);
-            <button type="button" @key="card" class="@($"key card strategy-card-{card}")" disabled="@(holder != null || !CanChange)"
-                    aria-label="@($"Pick {StrategyCard.Name(card)}")"
-                    @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.PickCard, State.Current?.Identifier, card)))">
-                <span class="card-number">@card</span>
-                <span>
-                    @StrategyCard.Name(card)
-                    @if (holder != null)
-                    {
-                        <small>@holder.Person.Name</small>
-                    }
-                    else if (tradeGoods > 0)
-                    {
-                        <small>+@tradeGoods trade good@(tradeGoods == 1 ? "" : "s")</small>
-                    }
-                </span>
-            </button>
-        }
-    </div>
-</CompanionStep>
+@* The strategy phase, in which players take strategy cards, or pick them for each other with Checks and Balances *@
+@if (State.CardToGive is { } given)
+{
+    <CompanionStep>
+        <div class="@($"taken strategy-card-{given}")">Who gets @StrategyCard.Name(given)?</div>
+        <div class="choices choices-many">
+            @foreach (var player in State.CardRecipients)
+            {
+                <button type="button" @key="player.Identifier" class="key" disabled="@(!CanChange)"
+                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.GiveCard, player.Identifier, given)))">@player.Person.Name</button>
+            }
+        </div>
+    </CompanionStep>
+}
+else
+{
+    <CompanionStep>
+        <div class="cards">
+            @foreach (var card in StrategyCard.All)
+            {
+                var holder = State.HolderOf(card);
+                var tradeGoods = State.TradeGoodsOn(card);
+                <button type="button" @key="card" class="@($"key card strategy-card-{card}")" disabled="@(holder != null || !CanChange)"
+                        aria-label="@($"Pick {StrategyCard.Name(card)}")"
+                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.PickCard, State.Current?.Identifier, card)))">
+                    <span class="card-number">@card</span>
+                    <span>
+                        @StrategyCard.Name(card)
+                        @if (holder != null)
+                        {
+                            <small>@holder.Person.Name</small>
+                        }
+                        else if (tradeGoods > 0)
+                        {
+                            <small>+@tradeGoods trade good@(tradeGoods == 1 ? "" : "s")</small>
+                        }
+                    </span>
+                </button>
+            }
+        </div>
+    </CompanionStep>
+}
 
 @code
 {

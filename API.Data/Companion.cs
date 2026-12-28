@@ -128,6 +128,7 @@ public sealed class Companion
                 or CompanionEventKind.ComponentAction or CompanionEventKind.CompletePrimary
                 or CompanionEventKind.EndTurn or CompanionEventKind.Pass => true,
             CompanionEventKind.BecomeSpeaker => state.IsChoosingSpeaker,
+            CompanionEventKind.GiveCard => state.CardToGive != null,
             CompanionEventKind.Score when next.PersonIdentifier == state.Current?.Identifier => next.Source switch
             {
                 PointSource.Custodians => true,

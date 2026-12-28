@@ -95,6 +95,9 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     public string? ScoredSecretName { get; internal set; }
 
     internal bool FinishedScoring { get; set; }
+
+    /// <summary>How many strategy cards they have picked this round, for themselves or for others</summary>
+    internal int Picks { get; set; }
 }
 
 /// <summary>
@@ -106,6 +109,9 @@ public sealed class CompanionState
 
     // Goes first in the initiative order, unless they give that away
     private static readonly Guid Naalu = Guid.Parse("2002e0b3-603f-4b66-8268-2ca8ab2bfce4");
+
+    // Known by its name, as each site has its own agendas
+    private const string ChecksAndBalances = "Checks and Balances";
 
     private readonly int[] _tradeGoods = new int[StrategyCard.All.Count() + 1];
 
@@ -164,6 +170,22 @@ public sealed class CompanionState
     /// Whose turn it is, or null when there is something for everybody to do
     /// </summary>
     public CompanionPlayerState? Current { get; private set; }
+
+    /// <summary>
+    /// Whether players pick strategy cards for each other instead of for themselves
+    /// </summary>
+    public bool GivesCards => _laws.Any(x => x.Name.Trim().Equals(ChecksAndBalances, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The strategy card that was just picked and must be given to another player, or null if there is none
+    /// </summary>
+    public int? CardToGive { get; private set; }
+
+    /// <summary>
+    /// Who the current player can give a strategy card to. If there is nobody, they keep it.
+    /// </summary>
+    public IEnumerable<CompanionPlayerState> CardRecipients =>
+        Players.Where(x => x != Current && !x.Eliminated && x.Cards.Count < CardsPerPlayer);
 
     /// <summary>
     /// Whether all of the strategy cards have been picked, so that they can be changed before the action phase starts,
@@ -385,8 +407,13 @@ public sealed class CompanionState
             case CompanionEventKind.PickCard:
                 if (Phase != CompanionPhase.Strategy) return "It is not the strategy phase";
                 if (player != Current) return NotTheirTurn();
+                if (CardToGive is { } picked) return $"{StrategyCard.Name(picked)} must be given to another player first";
                 if (!StrategyCard.All.Contains(next.Value)) return "There is no such strategy card";
                 return HolderOf(next.Value) == null ? null : "That strategy card has already been picked";
+
+            case CompanionEventKind.GiveCard when CardToGive != null:
+                if (next.Value != CardToGive) return "That is not the strategy card that was picked";
+                return CardRecipients.Contains(player) ? null : $"{player.Person.Name} cannot be given a strategy card";
 
             case CompanionEventKind.GiveCard:
                 if (!IsCheckingCards) return NotCheckingCards;
@@ -600,12 +627,17 @@ public sealed class CompanionState
         {
             case CompanionEventKind.PickCard:
                 player!.Cards.Add(happened.Value);
+                player.Picks++;
                 _tradeGoods[happened.Value] = 0;
+                // Games from before cards could be given just went on, with whoever picked them keeping them
+                CardToGive = GivesCards ? happened.Value : null;
                 UpdatePicking();
                 break;
 
             case CompanionEventKind.GiveCard:
                 GiveCard(happened.Value, player);
+                CardToGive = null;
+                UpdatePicking();
                 break;
 
             case CompanionEventKind.SwapCards:
@@ -706,10 +738,12 @@ public sealed class CompanionState
 
             case CompanionEventKind.DiscardLaw:
                 _laws.RemoveAll(x => x.Number == happened.Value);
+                if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 break;
 
             case CompanionEventKind.EnactLaw:
                 Enact(happened.Number, happened.Text!, happened.AgendaIdentifier, (AgendaChoice)happened.Value, happened.Elected);
+                if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 break;
 
             case CompanionEventKind.ChangeLaw:
@@ -821,15 +855,27 @@ public sealed class CompanionState
         // Nobody has to pick again, whoever has the cards now
         if (IsCheckingCards) return;
 
-        Current = Enumerable.Range(1, CardsPerPlayer)
-            .Select(count => PickOrder.FirstOrDefault(x => x.Cards.Count < count))
+        if (CardToGive != null && GivesCards && !Current!.Eliminated && CardRecipients.Any()) return;
+
+        CardToGive = null;
+        var withoutCards = FindPicker(x => x.Cards.Count);
+        IsCheckingCards = withoutCards == null;
+        // Somebody who has been given a card still picks one, unless everybody has theirs after an elimination
+        Current = IsCheckingCards || !GivesCards ? withoutCards : FindPicker(x => x.Picks) ?? withoutCards;
+    }
+
+    /// <returns>The first with the fewest, or null if everybody has enough</returns>
+    private CompanionPlayerState? FindPicker(Func<CompanionPlayerState, int> count)
+    {
+        return Enumerable.Range(1, CardsPerPlayer)
+            .Select(enough => PickOrder.FirstOrDefault(x => count(x) < enough))
             .FirstOrDefault(x => x != null);
-        IsCheckingCards = Current == null;
     }
 
     private void StartActions()
     {
         IsCheckingCards = false;
+        CardToGive = null;
         foreach (var card in StrategyCard.All.Where(x => HolderOf(x) == null))
             _tradeGoods[card]++;
 
@@ -899,6 +945,7 @@ public sealed class CompanionState
         {
             player.Cards.Clear();
             player.UsedCards.Clear();
+            player.Picks = 0;
             player.Passed = false;
         }
     }
