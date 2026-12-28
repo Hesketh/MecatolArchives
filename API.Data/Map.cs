@@ -28,6 +28,9 @@ public sealed class Map : IEntity
     [StringLength(MaxTilesLength)]
     public string Tiles { get; set; } = null!;
 
+    [MaxLength(MapTags.MaxCount, ErrorMessage = "There must be no more than 20 tags")]
+    public ICollection<string> Tags { get; set; } = [];
+
     /// <summary>
     /// The expansions needed for the tiles of the map. Worked out by the API, so ignored when saving.
     /// </summary>

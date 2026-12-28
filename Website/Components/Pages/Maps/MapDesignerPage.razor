@@ -3,6 +3,7 @@
 @using System.Globalization
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
 @using Hesketh.MecatolArchives.Website.Components.Dialogs
 @using Hesketh.MecatolArchives.Website.Helpers
 @using Hesketh.MecatolArchives.Website.Services
@@ -30,6 +31,7 @@
     {
         <MudText Typo="Typo.subtitle1">@_saved.Name</MudText>
         <MudText Typo="Typo.body2" Class="mb-2" Style="white-space: pre-line">@_saved.Description</MudText>
+        <TagList Tags="_saved.Tags"/>
     }
 
     <div class="d-flex flex-wrap align-center gap-4 mb-2">
@@ -219,7 +221,7 @@
     /// What had not been saved when logging in
     /// </summary>
     private sealed record Draft(Guid? Identifier, DateTime SavedUtc, int PlayerCount, Guid[] Expansions,
-        string? Tiles, PaletteKind Shown, string Name, string? Description);
+        string? Tiles, PaletteKind Shown, string Name, string? Description, string[]? Tags);
 
     private const string DraftKey = "MapDraft";
 
@@ -245,6 +247,7 @@
     private Map? _saved;
     private string _name = string.Empty;
     private string? _description;
+    private List<string> _tags = [];
     private HashSet<string> _factionHomes = [];
     private PaletteKind _shownKind;
     private bool _randomising;
@@ -289,6 +292,7 @@
         _saved = null;
         _name = string.Empty;
         _description = null;
+        _tags = [];
         _selected = [];
         _tiles.Clear();
         _picked = null;
@@ -307,6 +311,7 @@
             _saved = await MapClient.GetAsync(identifier);
             _name = _saved.Name;
             _description = _saved.Description;
+            _tags = _saved.Tags.ToList();
             _selected = _saved.ExpansionIdentifiers.ToList();
             _layout = MapLayout.For(_saved.PlayerCount, MapString.Parse(_saved.Tiles) ?? [], IsHome);
             LoadTiles(_saved.Tiles);
@@ -330,7 +335,7 @@
         _layout = MapLayout.For(draft.PlayerCount, MapString.Parse(draft.Tiles) ?? [], IsHome);
         _selected = draft.Expansions;
         _shownKind = draft.Shown;
-        (_name, _description) = (draft.Name, draft.Description);
+        (_name, _description, _tags) = (draft.Name, draft.Description, draft.Tags?.ToList() ?? []);
         _tiles.Clear();
         LoadTiles(draft.Tiles);
 
@@ -341,7 +346,7 @@
     private Task KeepDraft()
     {
         return Preferences.SetPreferenceAsync(DraftKey, new Draft(Identifier, DateTime.UtcNow, _layout.PlayerCount,
-            _selected.ToArray(), FullMapText, _shownKind, _name, _description));
+            _selected.ToArray(), FullMapText, _shownKind, _name, _description, _tags.ToArray()));
     }
 
     private void LoadTiles(string? map)
@@ -636,17 +641,23 @@
             return;
         }
 
+        List<string> existingTags = [];
+        await Snackbar.TryAsync(async () => existingTags = MapTags.Tidy((await MapClient.GetAsync()).SelectMany(x => x.Tags), []),
+            "Could not load the tags of other maps");
+
         var parameters = new DialogParameters<SaveMapDialog>
         {
             { x => x.Name, _name },
-            { x => x.Description, _description }
+            { x => x.Description, _description },
+            { x => x.Tags, _tags },
+            { x => x.ExistingTags, existingTags }
         };
         var dialog = await DialogService.ShowAsync<SaveMapDialog>("Save map", parameters,
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
         if ((await dialog.Result).Data is not SaveMapDialog.Details details) return;
 
         // Kept even if the save fails, so that they need not be typed again
-        (_name, _description) = (details.Name, details.Description);
+        (_name, _description, _tags) = (details.Name, details.Description, details.Tags);
 
         _saving = true;
         await Snackbar.TryAsync(async () =>
@@ -655,7 +666,7 @@
             {
                 _saved = await MapClient.CreateAsync(new API.Data.Post.Map
                 {
-                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText
+                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText, Tags = _tags
                 });
                 // Already showing it, so there is nothing to load
                 _shown = _saved.Identifier;
@@ -666,7 +677,7 @@
                 _saved = await MapClient.UpdateAsync(new Map
                 {
                     Identifier = _saved.Identifier,
-                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText
+                    Name = _name, Description = _description, PlayerCount = _layout.PlayerCount, Tiles = MapText, Tags = _tags
                 });
             }
 

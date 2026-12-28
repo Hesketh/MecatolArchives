@@ -44,6 +44,7 @@ public sealed class MapTests(SqliteApiFactory factory) : ApiTest(factory)
         created.Description = null;
         created.PlayerCount = 4;
         created.Tiles = "{18} 904";
+        created.Tags = ["Balanced", "Large"];
         await Maps.UpdateAsync(created);
         Assert.Equivalent(created, await Maps.GetAsync(created.Identifier), strict: true);
         Assert.Contains(await Maps.GetAsync(), x => x.Identifier == created.Identifier);
@@ -83,6 +84,51 @@ public sealed class MapTests(SqliteApiFactory factory) : ApiTest(factory)
         Assert.Equal([first.Identifier], (await Maps.GetAsync(map.Identifier)).ExpansionIdentifiers);
 
         await Maps.DeleteAsync(map.Identifier);
+    }
+
+    [Fact]
+    public async Task Tags_are_shared_between_maps()
+    {
+        var first = NewMap();
+        first.Tags = ["  Two   words ", "Shared", "shared", " "];
+        var created = await Maps.CreateAsync(first);
+        Assert.Equal(["Shared", "Two words"], created.Tags);
+
+        // The spelling of one that is only on this map can be changed
+        created.Tags = ["SHARED"];
+        created = await Maps.UpdateAsync(created);
+        Assert.Equal(["SHARED"], created.Tags);
+
+        var second = NewMap();
+        second.Tags = ["shared", "Other"];
+        var other = await Maps.CreateAsync(second);
+        Assert.Equal(["Other", "SHARED"], (await Maps.GetAsync(other.Identifier)).Tags);
+
+        await Maps.DeleteAsync(created.Identifier);
+        await Maps.DeleteAsync(other.Identifier);
+    }
+
+    [Fact]
+    public async Task Too_many_or_too_long_tags_are_refused()
+    {
+        var map = NewMap();
+        map.Tags = [new string('a', MapTags.MaxLength + 1)];
+        await AssertFails(HttpStatusCode.BadRequest, "Tags must be no longer than 50 characters",
+            () => Maps.CreateAsync(map));
+
+        map.Tags = Enumerable.Range(0, MapTags.MaxCount + 1).Select(x => x.ToString()).ToList();
+        await AssertFails(HttpStatusCode.BadRequest, null, () => Maps.CreateAsync(map));
+    }
+
+    [Theory]
+    [InlineData("", new[] { "Balanced", "Large", "Unbalanced" })]
+    [InlineData("bal", new[] { "Balanced", "Unbalanced", "bal" })]
+    [InlineData(" balanced ", new[] { "Balanced", "Unbalanced" })]
+    [InlineData("new one", new[] { "new one" })]
+    [InlineData("chosen", new string[0])]
+    public void Existing_tags_are_suggested_before_a_new_one(string typed, string[] expected)
+    {
+        Assert.Equal(expected, MapTags.Suggest(typed, ["Unbalanced", "Large", "Balanced", "Chosen"], ["Chosen"]));
     }
 
     [Fact]

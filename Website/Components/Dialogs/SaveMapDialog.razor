@@ -1,9 +1,11 @@
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
 
 <MudDialog>
     <DialogContent>
         <MudTextField T="string" @bind-Value="_name" Label="Name" Immediate="true" AutoFocus="true" MaxLength="@Map.MaxNameLength"/>
         <MudTextField T="string" @bind-Value="_description" Label="Description" Immediate="true" Lines="3" MaxLength="@Map.MaxDescriptionLength"/>
+        <TagEditor @bind-Tags="_tags" TypedChanged="@(x => _typed = x)" Existing="ExistingTags"/>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
@@ -14,24 +16,31 @@
 
 @code
 {
-    public sealed record Details(string Name, string? Description);
+    public sealed record Details(string Name, string? Description, List<string> Tags);
 
     [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
 
     [Parameter] public string Name { get; set; } = string.Empty;
     [Parameter] public string? Description { get; set; }
+    [Parameter] public IReadOnlyList<string> Tags { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> ExistingTags { get; set; } = [];
 
     private string _name = string.Empty;
     private string? _description;
+    private List<string> _tags = [];
+    private string? _typed;
 
     protected override void OnInitialized()
     {
         _name = Name;
         _description = Description;
+        _tags = Tags.ToList();
     }
 
     private void Save()
     {
-        MudDialog.Close(DialogResult.Ok(new Details(_name.Trim(), _description)));
+        // Includes a tag that was typed without then being chosen from the list
+        var tags = MapTags.Tidy([.._tags, _typed], ExistingTags);
+        MudDialog.Close(DialogResult.Ok(new Details(_name.Trim(), _description, tags)));
     }
 }

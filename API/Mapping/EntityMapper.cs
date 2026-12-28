@@ -215,10 +215,11 @@ public static class EntityMapper
         Description = entity.Description,
         PlayerCount = entity.PlayerCount,
         Tiles = entity.Tiles,
+        Tags = entity.Tags.ToList(),
         ExpansionIdentifiers = entity.Expansions.Select(x => x.Identifier).ToList()
     };
 
-    /// <remarks>The expansions must be worked out and set by the caller</remarks>
+    /// <remarks>The expansions must be worked out, and the tags tidied up, and set by the caller</remarks>
     public static DBM.Map ToEntity(this DTPost.Map model) => new()
     {
         Name = model.Name,
@@ -227,7 +228,7 @@ public static class EntityMapper
         Tiles = model.Tiles
     };
 
-    /// <remarks>The expansions must be worked out and set by the caller</remarks>
+    /// <remarks>The expansions must be worked out, and the tags tidied up, and set by the caller</remarks>
     public static void ApplyTo(this DTM.Map model, DBM.Map entity)
     {
         entity.Name = model.Name;

@@ -863,6 +863,10 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<int>("PlayerCount")
                         .HasColumnType("int");
 
+                    b.PrimitiveCollection<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Tiles")
                         .IsRequired()
                         .HasMaxLength(1000)

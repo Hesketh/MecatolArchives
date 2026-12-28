@@ -17,4 +17,7 @@ public sealed class Map
     [Required]
     [StringLength(Data.Map.MaxTilesLength)]
     public string Tiles { get; set; } = null!;
+
+    [MaxLength(MapTags.MaxCount, ErrorMessage = "There must be no more than 20 tags")]
+    public ICollection<string> Tags { get; set; } = [];
 }

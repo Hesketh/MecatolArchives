@@ -43,8 +43,10 @@ public sealed class MapController : ControllerBase
     public async Task<ActionResult<Data.Map>> Post(Data.Post.Map model)
     {
         if (!IsMap(model.Tiles)) return BadRequest("That is not a map string");
+        if (!AreTags(model.Tags)) return BadRequest($"Tags must be no longer than {MapTags.MaxLength} characters");
 
         var entity = model.ToEntity();
+        entity.Tags = await TidyTagsAsync(model.Tags);
         await MapExpansions.UpdateAsync(_db, [entity]);
         _db.Maps.Add(entity);
         await _db.SaveChangesAsync();
@@ -56,11 +58,13 @@ public sealed class MapController : ControllerBase
     public async Task<ActionResult<Data.Map>> Put(Data.Map model)
     {
         if (!IsMap(model.Tiles)) return BadRequest("That is not a map string");
+        if (!AreTags(model.Tags)) return BadRequest($"Tags must be no longer than {MapTags.MaxLength} characters");
 
         var entity = await _db.Maps.FirstOrDefaultAsync(x => x.Identifier == model.Identifier);
         if (entity == null) return NotFound();
 
         model.ApplyTo(entity);
+        entity.Tags = await TidyTagsAsync(model.Tags, entity.Identifier);
         await MapExpansions.UpdateAsync(_db, [entity]);
         await _db.SaveChangesAsync();
 
@@ -71,6 +75,20 @@ public sealed class MapController : ControllerBase
     public async Task<IActionResult> Delete(Guid identifier)
     {
         return await _crud.DeleteAsync(identifier);
+    }
+
+    private static bool AreTags(IEnumerable<string?> tags)
+    {
+        return tags.All(x => x == null || x.Length <= MapTags.MaxLength);
+    }
+
+    /// <summary>
+    /// Keeps to the spelling of the tags on other maps. One that is only on this map can be spelt differently.
+    /// </summary>
+    private async Task<List<string>> TidyTagsAsync(IEnumerable<string> tags, Guid? identifier = null)
+    {
+        var others = await _db.Maps.Where(x => x.Identifier != identifier).Select(x => x.Tags).ToListAsync();
+        return MapTags.Tidy(tags, others.SelectMany(x => x));
     }
 
     private static bool IsMap(string tiles)

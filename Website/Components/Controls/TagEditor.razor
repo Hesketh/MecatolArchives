@@ -1,0 +1,52 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@if (Tags.Count > 0)
+{
+    <div class="d-flex flex-wrap mt-3">
+        @foreach (var tag in Tags)
+        {
+            <MudChip @key="tag" Size="Size.Small" OnClose="@(() => TagsChanged.InvokeAsync(Tags.Where(x => x != tag).ToList()))">@tag</MudChip>
+        }
+    </div>
+}
+<MudAutocomplete T="string" @ref="_input" Label="Tags" ValueChanged="Add" TextChanged="TypedChanged"
+                 SearchFunc="@(text => Task.FromResult<IEnumerable<string>>(MapTags.Suggest(text, Existing, Tags)))"
+                 MaxItems="null" CoerceText="false" MaxLength="@MapTags.MaxLength" Disabled="@(Tags.Count >= MapTags.MaxCount)"
+                 HelperText="Choose a tag, or type a new one">
+    <ItemTemplate Context="tag">
+        @if (Existing.Any(x => MapTags.Same(x, tag)))
+        {
+            @tag
+        }
+        else
+        {
+            <span>Add new tag “@tag”</span>
+        }
+    </ItemTemplate>
+</MudAutocomplete>
+
+@code
+{
+    [Parameter, EditorRequired] public List<string> Tags { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> TagsChanged { get; set; }
+
+    /// <summary>
+    /// The tags in use on any map, which are suggested before a new one
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Existing { get; set; } = [];
+
+    /// <summary>
+    /// Called with what has been typed but not yet added
+    /// </summary>
+    [Parameter] public EventCallback<string?> TypedChanged { get; set; }
+
+    private MudAutocomplete<string> _input = null!;
+
+    private async Task Add(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return;
+
+        await TagsChanged.InvokeAsync(MapTags.Tidy([..Tags, tag], Existing));
+        await _input.Clear();
+    }
+}

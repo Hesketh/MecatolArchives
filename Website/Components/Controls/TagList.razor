@@ -1,0 +1,14 @@
+@if (Tags.Count > 0)
+{
+    <div class="d-flex flex-wrap mb-2">
+        @foreach (var tag in Tags)
+        {
+            <MudChip @key="tag" Size="Size.Small" Variant="MudBlazor.Variant.Outlined">@tag</MudChip>
+        }
+    </div>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public ICollection<string> Tags { get; set; } = [];
+}
