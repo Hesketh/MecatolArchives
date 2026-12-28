@@ -51,6 +51,12 @@ public sealed class CompanionClient : Client
         return GetAsync<Companion>($"plays/{playIdentifier}/companion");
     }
 
+    /// <returns>A number that is different after every change to the game</returns>
+    public Task<int> GetRevisionByPlayAsync(Guid playIdentifier)
+    {
+        return GetAsync<int>($"plays/{playIdentifier}/companion/revision");
+    }
+
     /// <summary>
     /// The link to the companion of a game, which only admins can look up
     /// </summary>

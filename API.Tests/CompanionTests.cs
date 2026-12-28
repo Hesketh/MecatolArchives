@@ -173,6 +173,30 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Anybody_can_find_and_follow_the_games_in_progress()
+    {
+        var (draft, link) = await StartGame();
+        var play = draft.PlayIdentifier!.Value;
+        var finished = await CreatePlay([await CreatePlayer(winner: true)]);
+
+        var listed = (await Plays.GetAsync(new PlayFilter { Status = PlayStatus.InProgress })).ToList();
+        Assert.Contains(listed, x => x.Identifier == play);
+        Assert.All(listed, x => Assert.Equal(PlayStatus.InProgress, x.Status));
+        var others = (await Plays.GetAsync(new PlayFilter { Status = PlayStatus.Finished })).ToList();
+        Assert.Contains(others, x => x.Identifier == finished.Identifier);
+        Assert.DoesNotContain(others, x => x.Identifier == play);
+
+        var revision = await Player.GetRevisionByPlayAsync(play);
+        Assert.Equal((await Player.GetByPlayAsync(play)).Revision, revision);
+        await PickCards(link);
+        Assert.Equal(await Player.GetRevisionAsync(link), await Player.GetRevisionByPlayAsync(play));
+        Assert.True(await Player.GetRevisionByPlayAsync(play) > revision);
+
+        // Those that were added by hand have nothing to follow
+        await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetRevisionByPlayAsync(finished.Identifier));
+    }
+
+    [Fact]
     public async Task Links_can_be_replaced_and_hidden_from_the_draft()
     {
         var (draft, link) = await StartGame();

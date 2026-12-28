@@ -9,6 +9,9 @@ public static class PlayFilterExtensions
     /// </summary>
     public static IQueryable<DBM.Play> Matching(this IQueryable<DBM.Play> plays, PlayFilter filter)
     {
+        if (filter.Status is { } status)
+            plays = plays.Where(x => x.Status == (int)status);
+
         if (filter.PlayerCounts.Length > 0)
             plays = plays.Where(x => filter.PlayerCounts.Contains(x.Players.Count));
 

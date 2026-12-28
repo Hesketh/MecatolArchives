@@ -1,4 +1,5 @@
 @page "/companion/{Link:guid}/tv"
+@page "/games/{PlayIdentifier:guid}/tv"
 @layout TvLayout
 @using System.Globalization
 @using System.Net
@@ -19,7 +20,7 @@
 
 @if (_notFound)
 {
-    <div class="tv-message">This link does not lead to a game. An admin may have replaced it with a new one.</div>
+    <div class="tv-message">@(IsPublic ? "This game does not have a TV display" : "This link does not lead to a game. An admin may have replaced it with a new one.")</div>
 }
 else if (_companion == null || _state == null || _times == null)
 {
@@ -175,7 +176,8 @@ else
             </div>
         </div>
     </div>
-    @if (SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
+    @* Anybody can open a game by itself, so that must not give away the link that lets players change it *@
+    @if (!IsPublic && SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
     {
         @* Covers the game, as it is only there while it is open on the control page *@
         <div class="tv-share">
@@ -201,7 +203,12 @@ else
     // Any more would each be too narrow for their names
     private const int MaxDescribedLaws = 4;
 
-    [Parameter] public Guid Link { get; set; }
+    /// <summary>
+    /// The link for players, which is not there when the game was opened from the list of those in progress
+    /// </summary>
+    [Parameter] public Guid? Link { get; set; }
+
+    [Parameter] public Guid PlayIdentifier { get; set; }
 
     private readonly CancellationTokenSource _closed = new();
     private readonly Dictionary<Guid, string?> _descriptions = [];
@@ -210,6 +217,8 @@ else
     private CompanionState? _state;
     private CompanionTimes? _times;
     private bool _notFound;
+
+    private bool IsPublic => Link == null;
 
     private bool InProgress => _companion?.Status == PlayStatus.InProgress;
 
@@ -270,10 +279,10 @@ else
 
         try
         {
-            if (_companion != null && await CompanionClient.GetRevisionAsync(Link) == _companion.Revision)
+            if (_companion != null && await GetRevisionAsync() == _companion.Revision)
                 return await DescribeAsync();
 
-            _companion = await CompanionClient.GetAsync(Link);
+            _companion = await (Link is { } link ? CompanionClient.GetAsync(link) : CompanionClient.GetByPlayAsync(PlayIdentifier));
             _state = _companion.Replay();
             _times = _companion.MeasureTimes();
             await DescribeAsync();
@@ -289,6 +298,11 @@ else
             // The game may have been loaded without what its objectives and agendas say
             return true;
         }
+    }
+
+    private Task<int> GetRevisionAsync()
+    {
+        return Link is { } link ? CompanionClient.GetRevisionAsync(link) : CompanionClient.GetRevisionByPlayAsync(PlayIdentifier);
     }
 
     /// <returns>Whether there was anything to look up</returns>

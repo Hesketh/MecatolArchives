@@ -657,6 +657,13 @@ body {
     cursor: pointer;
 }
 
+/* There is nothing to press it with on a TV, where the app is always full screen */
+@media (any-pointer: none) {
+    .tv-fullscreen {
+        display: none;
+    }
+}
+
 @media (display-mode: fullscreen) {
     .tv-fullscreen {
         display: none;
@@ -911,4 +918,97 @@ body {
 
 .tv-many .tv-total {
     font-size: 5.6rem;
+}
+
+/* The games in progress, to choose from with a remote */
+.tv-games {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+    padding: 5rem 8rem 0;
+    box-sizing: border-box;
+    background: linear-gradient(#05070ccc, #05070ccc), url(images/nebula/nebula.png) center / cover, #05070c;
+    line-height: 1.15;
+}
+
+.tv-games * {
+    box-sizing: border-box;
+}
+
+.tv-games-heading {
+    font-size: 5.6rem;
+    font-weight: bold;
+}
+
+.tv-games-none {
+    font-size: 3.6rem;
+}
+
+/* The padding leaves room for the outline of whichever is chosen */
+.tv-games-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2.4rem;
+    min-height: 0;
+    padding: 1rem 1rem 5rem;
+    overflow-y: auto;
+    scroll-padding: 2rem 0 5rem;
+    scrollbar-width: none;
+}
+
+.tv-game {
+    flex-shrink: 0;
+    padding: 2.4rem 3rem;
+    border: 0.4rem solid #ffffff40;
+    border-radius: 1.6rem;
+    background: #08090de6;
+    color: inherit;
+    text-decoration: none;
+}
+
+.tv-game:focus, .tv-game:hover {
+    border-color: white;
+    outline: none;
+    background: #232a3d;
+}
+
+.tv-game:focus {
+    box-shadow: 0 0 0 0.6rem #3d9be0;
+}
+
+.tv-game-about {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1.8rem;
+    font-size: 3.2rem;
+}
+
+.tv-game-players {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.4rem 3rem;
+}
+
+.tv-game-player {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1rem;
+    padding-left: 1.4rem;
+    border-left: 0.8rem solid var(--colour);
+    font-size: 3rem;
+}
+
+.tv-game-player > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tv-game-faction {
+    grid-column: 1 / -1;
+    font-size: 2.2rem;
+    opacity: 0.75;
 }

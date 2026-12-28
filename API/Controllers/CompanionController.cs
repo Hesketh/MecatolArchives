@@ -110,6 +110,16 @@ public sealed class CompanionController : ControllerBase
         return link == null ? NotFound() : await Get(link.Value);
     }
 
+    /// <returns>As for a link, a number that is different after every change</returns>
+    [HttpGet("plays/{identifier}/companion/revision")]
+    [AllowAnonymous]
+    public async Task<ActionResult<int>> GetRevisionByPlay(Guid identifier)
+    {
+        var revision = await _db.Companions.Where(x => x.PlayIdentifier == identifier)
+            .Select(x => (int?)x.Revision).FirstOrDefaultAsync();
+        return revision == null ? NotFound() : revision.Value;
+    }
+
     [HttpGet("plays/{identifier}/companion/access")]
     public async Task<ActionResult<CompanionAccess>> GetAccess(Guid identifier)
     {

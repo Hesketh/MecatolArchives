@@ -49,6 +49,8 @@ The companion follows a game as it is played. It has three pages, which admins c
 - **Player** is for everybody else, and is also opened from the page of the draft. It has a link and QR code to share. As with drafts, players do not log in: anybody with the link can say who they are. They can see everything about the game, including which secret objectives each player has scored and what those say, and on their own turn pick a strategy card, take their actions and what follows from those, such as choosing the speaker, take the custodians token, and pass. They can take back the last thing that they did until something else happens. Scoring in the status phase and voting are done from the control page.
 - **TV display** shows the game on a screen next to the table. While the link for players is being shared from the control page, its QR code covers the game here as well.
 
+The games in progress are also listed at `/tv`, for anybody to open the TV display of one without being given a link. As anybody can see those, they never show the QR code for players.
+
 The control page has a link of its own, so that it goes on working without staying logged in. Anybody with that link can change the game, so it is only shown to admins. The link for players only allows what the player whose turn it is can do, but not that it really is them, as they only choose their name. Admins can replace both links from the page of the game, or stop the page of the draft from leading to the one for players. Everybody else only sees what has happened in the game on its page. Nothing but the objectives at the start of the game can be recorded until it is started from the control page, which should be done once the table has been set up. Rounds follow the rules:
 
 - **Strategy phase:** players take strategy cards in the drafted speaker order in the first round, and then clockwise from the speaker. With three or four players, each takes two. While the law Checks and Balances is in play, whoever picks a card then gives it to another player that does not have enough of them yet, and only keeps it if there is nobody. The law is known by its name. Once they all have theirs, whoever controls the game can swap cards or give them to somebody else, such as for Imperial Arbiter, before starting the action phase. Cards that nobody has by then gain a trade good.
@@ -74,6 +76,20 @@ Games can be paused, and nothing can be recorded until they are resumed. Taking 
 
 Points say what they were for, and can also be recorded outside of the status phase. Support for the Throne also says whose it is, and each player can only support one other player at a time. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
 
+### App for TVs
+`AndroidTv` is an app for Google TV and Android TV, such as a Chromecast with Google TV. It opens the list at `/tv`, where games are chosen with the arrows and middle button of a remote or gamepad, and back returns to the list. The pages come from the website, so the app rarely needs an update itself.
+
+It needs the Android workload of .NET 11, and is not part of the solution, as the build server does not have that:
+
+```
+dotnet publish AndroidTv/AndroidTv.csproj
+adb connect <address of the TV>:<port>
+adb install -r AndroidTv/bin/Release/net11.0-android/publish/dev.hesketh.mecatolarchives.tv-Signed.apk
+```
+
+It shows https://ti.hesketh.dev/ unless built with another address, such as `-p:WebsiteUrl=http://192.168.1.10:8080/`. It is signed with the debug key of whoever builds it, and an update has to be signed with the same key as what is already installed. `ApplicationVersion` in the project should go up with each update.
+
+### Factions and pictures
 Each faction can be given the tile of its home system under Data > Factions. Where that tile is on the map of a game, the player of the faction is shown on it.
 
 Admins can add pictures to a game from its page, as PNG, WebP or JPEG images of up to 10 MB. Only admins can see them. They are kept in the database.

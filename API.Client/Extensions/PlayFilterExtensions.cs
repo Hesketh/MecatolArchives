@@ -12,6 +12,7 @@ internal static class PlayFilterExtensions
             .Concat(filter.WithFactions.Select(x => $"withFactions={x}"))
             .Concat(filter.WithoutFactions.Select(x => $"withoutFactions={x}"))
             .Concat(filter.WithExpansions.Select(x => $"withExpansions={x}"))
-            .Concat(filter.WithoutExpansions.Select(x => $"withoutExpansions={x}")));
+            .Concat(filter.WithoutExpansions.Select(x => $"withoutExpansions={x}"))
+            .Concat(filter.Status is { } status ? [$"status={status}"] : Array.Empty<string>()));
     }
 }

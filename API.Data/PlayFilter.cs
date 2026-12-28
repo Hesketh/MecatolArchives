@@ -6,6 +6,11 @@ namespace Hesketh.MecatolArchives.API.Data;
 public class PlayFilter
 {
     /// <summary>
+    /// Whether the game is finished, in progress or abandoned, or any of those if null
+    /// </summary>
+    public PlayStatus? Status { get; set; }
+
+    /// <summary>
     /// The game had one of these numbers of players, or any number if empty
     /// </summary>
     public int[] PlayerCounts { get; set; } = [];

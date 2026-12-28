@@ -1,0 +1,106 @@
+@page "/tv"
+@layout TvLayout
+@using System.Globalization
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Layout
+@implements IDisposable
+@inject PlayClient PlayClient
+@inject IJSRuntime JS
+
+@* Where the app for TVs starts. Everything has to work with nothing but the arrows and the middle of a remote. *@
+<PageTitle>Games in progress</PageTitle>
+
+<div class="tv-games">
+    @* Not a heading element, as the router would move the focus to it *@
+    <div class="tv-games-heading" role="heading" aria-level="1">Games in progress</div>
+    @if (_plays == null)
+    {
+        <div class="tv-games-none" role="status">@(_failed ? "The games could not be loaded. Trying again" : "Loading the games")</div>
+    }
+    else if (_plays.Count == 0)
+    {
+        <div class="tv-games-none" role="status">There are none at the moment. A game is shown here as soon as it is started.</div>
+    }
+    else
+    {
+        <div class="tv-games-list">
+            @foreach (var play in _plays)
+            {
+                <a @key="play.Identifier" class="tv-game" href="@($"games/{play.Identifier}/tv")">
+                    <div class="tv-game-about">
+                        <b>@play.UtcDate.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</b>
+                        <span>First to @play.PointGoal points</span>
+                    </div>
+                    <div class="tv-game-players">
+                        @foreach (var player in play.Players.OrderByDescending(x => x.Points).ThenBy(x => x.Person.Name))
+                        {
+                            <div @key="player.Identifier" class="tv-game-player" style="@($"--colour: {player.Colour?.Hex ?? "gray"}")">
+                                <span>@player.Person.Name</span>
+                                <b>@player.Points</b>
+                                <span class="tv-game-faction">@player.Faction?.Name</span>
+                            </div>
+                        }
+                    </div>
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@code
+{
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(10);
+
+    private readonly CancellationTokenSource _closed = new();
+    private ICollection<Play>? _plays;
+    private bool _failed;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            // Every time, as the chosen game may have just finished
+            await JS.InvokeVoidAsync("tvGames.start", _closed.Token);
+            if (!firstRender) return;
+
+            using var timer = new PeriodicTimer(CheckInterval);
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or JSDisconnectedException)
+        {
+            // The page has been closed
+        }
+    }
+
+    /// <summary>
+    /// Nobody is there to act on a problem, so what was there before is kept until the next time
+    /// </summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _plays = await PlayClient.GetAsync(new PlayFilter { Status = PlayStatus.InProgress });
+            _failed = false;
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _failed = true;
+        }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+}

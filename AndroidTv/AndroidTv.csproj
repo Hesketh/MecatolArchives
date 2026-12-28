@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Not in the solution, as it needs the Android workload, which the build server does not have.
+		Build it with: dotnet publish AndroidTv/AndroidTv.csproj
+	-->
+	<PropertyGroup>
+		<TargetFramework>net11.0-android</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+		<!-- Chromecasts are 32-bit even though their processors are not -->
+		<RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
+		<ApplicationId>dev.hesketh.mecatolarchives.tv</ApplicationId>
+		<!-- Has to go up for an update to be installed over an older version -->
+		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<!-- An app bundle is only for the Play Store -->
+		<AndroidPackageFormat>apk</AndroidPackageFormat>
+		<!-- Which website to show. Another can be chosen with -p:WebsiteUrl=... -->
+		<WebsiteUrl Condition="'$(WebsiteUrl)' == ''">https://ti.hesketh.dev/</WebsiteUrl>
+		<_AllowHttp>false</_AllowHttp>
+		<_AllowHttp Condition="$(WebsiteUrl.StartsWith('http://'))">true</_AllowHttp>
+		<AndroidManifestPlaceholders>allowHttp=$(_AllowHttp)</AndroidManifestPlaceholders>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<AssemblyMetadata Include="WebsiteUrl" Value="$(WebsiteUrl)" />
+	</ItemGroup>
+
+</Project>
