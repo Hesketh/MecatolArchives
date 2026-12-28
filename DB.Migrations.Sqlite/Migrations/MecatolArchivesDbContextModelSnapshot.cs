@@ -1073,6 +1073,25 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("SecretObjectives");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.StrategyCardCue", b =>
+                {
+                    b.Property<int>("Card")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Card");
+
+                    b.ToTable("StrategyCardCues");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Tile", b =>
                 {
                     b.Property<string>("Number")

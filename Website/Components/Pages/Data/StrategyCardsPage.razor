@@ -1,0 +1,107 @@
+@page "/data/strategy-cards"
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject StrategyCardClient StrategyCardClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Strategy Cards</PageTitle>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h6">STRATEGY CARDS</MudText>
+    <MudText Typo="Typo.body2" Class="my-2">
+        The TV display of a game plays the audio cue of a strategy card when it is used. Each is a WAV, MP3, Ogg or M4A file of up to 2 MB.
+    </MudText>
+
+    @if (_uploading)
+    {
+        <MudProgressLinear Indeterminate="true"/>
+    }
+
+    <MudSimpleTable Dense="true">
+        <tbody>
+            @foreach (var card in StrategyCard.All)
+            {
+                var hasCue = _cues.Contains(card);
+                <tr @key="card">
+                    <td>@card @StrategyCard.Name(card)</td>
+                    <td>
+                        @if (hasCue)
+                        {
+                            <audio controls preload="none" src="@($"{StrategyCardCueHelper.GetCue(card)}?v={_version}")" aria-label="@($"Audio cue of {StrategyCard.Name(card)}")"></audio>
+                        }
+                        else
+                        {
+                            <text>No audio cue</text>
+                        }
+                    </td>
+                    @if (Authenticated)
+                    {
+                        <td>
+                            <MudButton HtmlTag="label" for="@($"cue-{card}")" Variant="MudBlazor.Variant.Outlined" Size="Size.Small" Disabled="_uploading">@(hasCue ? "Replace" : "Upload")</MudButton>
+                            <InputFile id="@($"cue-{card}")" accept="audio/*,.wav,.mp3,.ogg,.m4a" style="display: none" OnChange="@(args => Upload(card, args.File))"/>
+                            @if (hasCue)
+                            {
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="@($"Delete the audio cue of {StrategyCard.Name(card)}")" OnClick="@(() => Delete(card))"/>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+@code
+{
+    private HashSet<int> _cues = [];
+    private bool _uploading;
+
+    // Added to the address of the cues, as they are otherwise not loaded again until the page is
+    private long _version;
+
+    [CascadingParameter] public bool Authenticated { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _cues = (await StrategyCardClient.GetCuesAsync()).ToHashSet();
+    }
+
+    private async Task Upload(int card, IBrowserFile file)
+    {
+        if (file.Size > StrategyCardCue.MaxBytes)
+        {
+            Snackbar.Add("The audio cue must be no larger than 2 MB", Severity.Error);
+            return;
+        }
+
+        _uploading = true;
+        await Snackbar.TryAsync(async () =>
+        {
+            await using var stream = file.OpenReadStream(StrategyCardCue.MaxBytes);
+            using var content = new MemoryStream();
+            await stream.CopyToAsync(content);
+            await StrategyCardClient.UpdateCueAsync(card, content.ToArray());
+        }, $"Could not upload the audio cue of {StrategyCard.Name(card)}");
+        _uploading = false;
+        _version = DateTime.UtcNow.Ticks;
+
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+
+    private async Task Delete(int card)
+    {
+        var delete = await DialogService.ShowMessageBox("Delete", $"Are you sure you wish to delete the audio cue of {StrategyCard.Name(card)}?", "Yes", "No");
+        if (delete != true)
+            return;
+
+        await Snackbar.TryAsync(() => StrategyCardClient.DeleteCueAsync(card), $"Could not delete the audio cue of {StrategyCard.Name(card)}");
+        await Snackbar.TryAsync(Load, "Could not refresh the list");
+    }
+}

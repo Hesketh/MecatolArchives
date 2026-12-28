@@ -64,6 +64,8 @@ A law stays in play once it has passed, unless it was voted against, along with 
 
 The TV display has the point track, the objectives and the laws in play, and for each player their strategy cards, total points, how many secret objectives they have scored and their points for anything else. What the laws do is left out when there are more than four, and while a strategy card is being used. While one is, it says who popped it and how long that has taken, with the time of the card in the whole game beside it. The time of each player is below their points, and that of the whole game is at the top. Nothing can be changed from it, and it follows the game by itself. It fits any landscape screen, and is made for 1080p.
 
+When a strategy card is used, the TV display plays its audio cue. Admins upload those under Data > Strategy Cards, as WAV, MP3, Ogg or M4A files of up to 2 MB, and a card without one is silent. They are kept in the database and none come with the site. Browsers can refuse to play sounds on a page that nobody has clicked on, so press the full screen button of the TV display once at the start of a game. The app for TVs does not need that from version 1.1.
+
 The companion also times the game. Time counts for one of these at a time, along with the game as a whole:
 
 - **A player**, while it is their turn to pick a strategy card, take an action or score objectives.

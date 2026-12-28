@@ -42,6 +42,7 @@ app.MapAuthenticationEndpoints();
 app.MapFactionIcons();
 app.MapTileImages();
 app.MapPlayImages();
+app.MapStrategyCardCues();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

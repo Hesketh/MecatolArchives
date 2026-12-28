@@ -28,6 +28,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Player> Players { get; set; } = null!;
     public DbSet<PublicObjective> PublicObjectives { get; set; } = null!;
     public DbSet<SecretObjective> SecretObjectives { get; set; } = null!;
+    public DbSet<StrategyCardCue> StrategyCardCues { get; set; } = null!;
     public DbSet<Tile> Tiles { get; set; } = null!;
     public DbSet<Variant> Variants { get; set; } = null!;
 
@@ -190,6 +191,13 @@ public sealed class MecatolArchivesDbContext : DbContext
                 .HasForeignKey(x => x.PlayIdentifier)
                 .OnDelete(DeleteBehavior.Cascade);
             image.Property(x => x.ContentType).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<StrategyCardCue>(cue =>
+        {
+            cue.HasKey(x => x.Card);
+            cue.Property(x => x.Card).ValueGeneratedNever();
+            cue.Property(x => x.ContentType).HasMaxLength(50);
         });
 
         SeedExpansions(modelBuilder);

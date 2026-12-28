@@ -14,8 +14,8 @@
 		<RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
 		<ApplicationId>dev.hesketh.mecatolarchives.tv</ApplicationId>
 		<!-- Has to go up for an update to be installed over an older version -->
-		<ApplicationVersion>1</ApplicationVersion>
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>2</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
 		<!-- An app bundle is only for the Play Store -->
 		<AndroidPackageFormat>apk</AndroidPackageFormat>
 		<!-- Which website to show. Another can be chosen with -p:WebsiteUrl=... -->

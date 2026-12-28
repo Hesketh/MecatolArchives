@@ -14,6 +14,7 @@
 @inject PublicObjectiveClient PublicObjectiveClient
 @inject AgendaClient AgendaClient
 @inject SharedCompanions SharedCompanions
+@inject IJSRuntime JS
 
 @* The most important things about a game, for a screen next to the table. Nothing can be changed from it. *@
 <PageTitle>Companion</PageTitle>
@@ -218,6 +219,10 @@ else
     private CompanionTimes? _times;
     private bool _notFound;
 
+    // When a strategy card was last used, and the card to play the audio cue of if that was since the last check
+    private DateTime _lastUse;
+    private int? _cue;
+
     private bool IsPublic => Link == null;
 
     private bool InProgress => _companion?.Status == PlayStatus.InProgress;
@@ -241,14 +246,19 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender || _closed.IsCancellationRequested) return;
 
+        // Taken now, as it cannot be once the page has been closed, which can happen in the middle of a check
+        var closed = _closed.Token;
         using var timer = new PeriodicTimer(CheckInterval);
         try
         {
-            while (await timer.WaitForNextTickAsync(_closed.Token))
+            while (await timer.WaitForNextTickAsync(closed))
+            {
                 if (await CheckAsync())
                     StateHasChanged();
+                await PlayCueAsync();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -282,7 +292,9 @@ else
             if (_companion != null && await GetRevisionAsync() == _companion.Revision)
                 return await DescribeAsync();
 
-            _companion = await (Link is { } link ? CompanionClient.GetAsync(link) : CompanionClient.GetByPlayAsync(PlayIdentifier));
+            var companion = await (Link is { } link ? CompanionClient.GetAsync(link) : CompanionClient.GetByPlayAsync(PlayIdentifier));
+            NoticeUse(companion, opened: _companion == null);
+            _companion = companion;
             _state = _companion.Replay();
             _times = _companion.MeasureTimes();
             await DescribeAsync();
@@ -297,6 +309,31 @@ else
         {
             // The game may have been loaded without what its objectives and agendas say
             return true;
+        }
+    }
+
+    /// <param name="opened">Whether the page has only just been opened, when the latest use may be from long ago</param>
+    private void NoticeUse(Companion companion, bool opened)
+    {
+        // By its time, so that going back to an earlier use by undoing what came after it is not taken for a new one
+        if (companion.Events.LastOrDefault(x => x.Kind == CompanionEventKind.StrategicAction) is not { } use || use.UtcTime <= _lastUse) return;
+
+        _lastUse = use.UtcTime;
+        if (!opened) _cue = use.Value;
+    }
+
+    private async Task PlayCueAsync()
+    {
+        if (_cue is not { } card) return;
+
+        _cue = null;
+        try
+        {
+            await JS.InvokeVoidAsync("audioCues.play", StrategyCardCueHelper.GetCue(card));
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // The game is still followed without the sound
         }
     }
 

@@ -34,10 +34,12 @@
         if (_ticking || _closed.IsCancellationRequested || !Times.IsRunning(Timer)) return;
 
         _ticking = true;
+        // Taken now, as it cannot be once this has been disposed, which can happen in the middle of a tick
+        var closed = _closed.Token;
         using var timer = new PeriodicTimer(Interval);
         try
         {
-            while (Times.IsRunning(Timer) && await timer.WaitForNextTickAsync(_closed.Token))
+            while (Times.IsRunning(Timer) && await timer.WaitForNextTickAsync(closed))
                 StateHasChanged();
         }
         catch (OperationCanceledException)

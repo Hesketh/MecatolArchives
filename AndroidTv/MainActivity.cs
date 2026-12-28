@@ -42,6 +42,8 @@ public sealed class MainActivity : Activity
         var settings = _web.Settings;
         settings.JavaScriptEnabled = true;
         settings.DomStorageEnabled = true;
+        // Nobody touches the remote during a game, so sounds have to play without that
+        settings.MediaPlaybackRequiresUserGesture = false;
         settings.UseWideViewPort = true;
         // The TV display sizes everything by the screen, starting from a smaller size than is normally allowed
         settings.MinimumFontSize = 1;
