@@ -85,7 +85,13 @@ public enum CompanionEventKind
     SwapCards,
 
     /// <summary>The strategy cards are as they should be, so the action phase starts</summary>
-    ConfirmCards
+    ConfirmCards,
+
+    /// <summary>
+    /// Has done all that they want to with the strategy card in the value, which was popped by them or somebody else. The
+    /// turn ends once everybody has.
+    /// </summary>
+    FinishFollowing
 }
 
 /// <summary>

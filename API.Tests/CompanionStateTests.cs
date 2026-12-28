@@ -412,6 +412,36 @@ public sealed class CompanionStateTests
     }
 
     [Fact]
+    public void The_turn_ends_once_everybody_is_done_with_a_strategy_card()
+    {
+        var game = new Game("ABCDE").Pick(3, 2, 4, 5, 6).Do(CompanionEventKind.TacticalAction, 'B');
+        Assert.Equal("That strategy card is not being resolved", game.Try(CompanionEventKind.FinishFollowing, 'A', 2));
+        Assert.Empty(game.State.Following);
+        game.Do(CompanionEventKind.StrategicAction, 'B', 2);
+        Assert.Equal("ABCDE", Names(game.State.Following));
+        Assert.Equal("That strategy card is not being resolved", game.Try(CompanionEventKind.FinishFollowing, 'A', 3));
+
+        foreach (var player in "CBDE") game.Do(CompanionEventKind.FinishFollowing, player, 2);
+        Assert.Equal("C is already done", game.Try(CompanionEventKind.FinishFollowing, 'C', 2));
+        Assert.Equal(("A", 'B', 2), (Names(game.State.Following), game.Current!.Value, game.State.ResolvingCard));
+        game.Do(CompanionEventKind.FinishFollowing, 'A', 2);
+        Assert.Equal(('A', null, false), (game.Current!.Value, game.State.ResolvingCard, game.State.HasActed));
+
+        // Others can be done before the speaker is chosen, but not whoever has to choose
+        game.Do(CompanionEventKind.StrategicAction, 'A', 3).Do(CompanionEventKind.FinishFollowing, 'B', 3);
+        Assert.Equal("ACDE", Names(game.State.Following));
+        Assert.Equal("The new speaker must be chosen first", game.Try(CompanionEventKind.FinishFollowing, 'A', 3));
+        game.Do(CompanionEventKind.BecomeSpeaker, 'D').Do(CompanionEventKind.FinishFollowing, 'A', 3);
+
+        // It can be moved on without the rest, and nobody is waited for once they are eliminated
+        game.Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Equal('C', game.Current);
+        game.Undo().Do(CompanionEventKind.FinishFollowing, 'C', 3).Do(CompanionEventKind.FinishFollowing, 'D', 3)
+            .Do(CompanionEventKind.Eliminate, 'E');
+        Assert.Equal(('C', null), (game.Current!.Value, game.State.ResolvingCard));
+    }
+
+    [Fact]
     public void Using_politics_asks_for_a_new_speaker()
     {
         var game = new Game("ABCDE").Pick(3, 2, 4, 5, 6).Do(CompanionEventKind.StrategicAction, 'B', 2);

@@ -228,6 +228,41 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Players_can_be_done_with_a_strategy_card_at_the_same_time()
+    {
+        var (draft, control) = await StartGame(6);
+        var link = draft.CompanionLink!.Value;
+        var before = await PickCards(link);
+        var (current, card) = (before.Replay().Current!, before.Replay().Current!.Cards.Min);
+        before = await Do(link, CompanionEventKind.StrategicAction, current.Identifier, card);
+        var players = before.Players.Select(x => x.Person.Identifier).ToList();
+        // Nobody has seen that the others are done
+        var number = before.Events.Count + 1;
+
+        await Task.WhenAll(players.Take(4).Select(x => Player.AddAsync(link, Finish(x))));
+        await AssertFails(HttpStatusCode.Conflict, null, () => Player.AddAsync(link, Finish(players[0])));
+        var companion = await Player.AddAsync(control, new CompanionEvent(number, CompanionEventKind.Score, players[0], 1, Source: PointSource.Other));
+        Assert.Equal(players.Skip(4), companion.Replay().Following.Select(x => x.Identifier));
+
+        // Something other than that has happened since then
+        await AssertFails(HttpStatusCode.Conflict, "The game has moved on since then",
+            () => Player.AddAsync(control, new CompanionEvent(number, CompanionEventKind.EndTurn, current.Identifier)));
+
+        companion = await Player.AddAsync(link, Finish(players[4]));
+        Assert.Equal(players[4], companion.FindWhoCanUndo());
+        await Player.UndoAsync(link, companion.Events.Count);
+        await Task.WhenAll(players.Skip(4).Select(x => Player.AddAsync(link, Finish(x))));
+        var state = (await Player.GetAsync(link)).Replay();
+        Assert.Equal((null, true), (state.ResolvingCard, state.Current!.Identifier != current.Identifier));
+
+        // The turn ended by itself, so it must not end the next one
+        await AssertFails(HttpStatusCode.Conflict, "The game has moved on since then",
+            () => Player.AddAsync(control, new CompanionEvent(number + 5, CompanionEventKind.EndTurn, state.Current.Identifier)));
+
+        CompanionEvent Finish(Guid player) => new(number, CompanionEventKind.FinishFollowing, player, card);
+    }
+
+    [Fact]
     public async Task Players_can_give_away_the_strategy_card_that_they_picked()
     {
         var (draft, control) = await StartGame();
@@ -278,7 +313,11 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
                 await Do(link, CompanionEventKind.CompletePrimary, current.Identifier);
             }
 
-            state = (await Do(link, CompanionEventKind.EndTurn, current.Identifier)).Replay();
+            await AssertFails(HttpStatusCode.Conflict, "Only whoever controls the game can do that",
+                () => Do(link, CompanionEventKind.EndTurn, current.Identifier));
+            foreach (var player in state.Players)
+                state = (await Do(link, CompanionEventKind.FinishFollowing, player.Identifier, card)).Replay();
+            Assert.Null(state.ResolvingCard);
         }
 
         Assert.Equal(2, state.Players.Max(x => x.Points));

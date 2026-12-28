@@ -29,8 +29,18 @@ public static class CompanionHelper
             CompanionPhase.Agenda when state.Agenda == null => $"Reveal agenda {state.AgendaNumber} of 2",
             CompanionPhase.Agenda when state.Current == null => "Everybody has voted",
             CompanionPhase.Agenda => $"{turn} to vote",
+            CompanionPhase.Action when state.ResolvingCard is { } card && me != null && state.Current?.Identifier != me =>
+                state.Following.Any(x => x.Identifier == me)
+                    ? $"{name} popped {StrategyCard.Name(card)}. Are you done following?"
+                    : DescribeFollowing(state),
             _ => turn
         };
+    }
+
+    /// <returns>Who is not done with the strategy card that is being resolved</returns>
+    public static string DescribeFollowing(CompanionState state)
+    {
+        return $"Waiting for {string.Join(", ", state.Following.Select(x => x.Person.Name))}";
     }
 
     /// <returns>A line of the history of a game</returns>
@@ -48,6 +58,7 @@ public static class CompanionHelper
             CompanionEventKind.StrategicAction => $"{name} used {StrategyCard.Name(happened.Value)}",
             CompanionEventKind.ComponentAction => $"{name} took a component action",
             CompanionEventKind.CompletePrimary => $"{name} finished the primary of {StrategyCard.Name(StrategyCard.Imperial)}",
+            CompanionEventKind.FinishFollowing => $"{name} is done with {StrategyCard.Name(happened.Value)}",
             CompanionEventKind.EndTurn => $"{name} ended their turn",
             CompanionEventKind.Pass => $"{name} passed",
             CompanionEventKind.BecomeSpeaker => $"{name} became the speaker",

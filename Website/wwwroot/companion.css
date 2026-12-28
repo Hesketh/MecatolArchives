@@ -81,6 +81,12 @@ html, body {
     color: var(--mud-palette-primary-text);
 }
 
+/* Cannot be pressed again, but is not faded as it says that something has been done */
+.key-done:disabled {
+    border-color: var(--mud-palette-success);
+    opacity: 1;
+}
+
 /* A player, with their colour around their name */
 .key-player {
     border: 2px solid var(--player);
@@ -857,6 +863,12 @@ html, body {
 
 .mine-card-used {
     opacity: 0.45;
+}
+
+.player-done {
+    flex-shrink: 0;
+    min-height: 72px;
+    font-size: 1.3rem;
 }
 
 .player-undo {

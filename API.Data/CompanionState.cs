@@ -94,6 +94,9 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     /// </summary>
     public string? ScoredSecretName { get; internal set; }
 
+    /// <summary>Whether they are done with the strategy card that is being resolved</summary>
+    public bool FinishedFollowing { get; internal set; }
+
     internal bool FinishedScoring { get; set; }
 
     /// <summary>How many strategy cards they have picked this round, for themselves or for others</summary>
@@ -207,6 +210,12 @@ public sealed class CompanionState
     /// The strategy card that is being resolved, or null if none is
     /// </summary>
     public int? ResolvingCard { get; private set; }
+
+    /// <summary>
+    /// Who is not done with the strategy card that is being resolved, including whoever popped it
+    /// </summary>
+    public IEnumerable<CompanionPlayerState> Following =>
+        ResolvingCard == null ? [] : Players.Where(x => x is { Eliminated: false, FinishedFollowing: false });
 
     /// <summary>
     /// Whether the game has started, before which objectives can only be revealed
@@ -436,6 +445,12 @@ public sealed class CompanionState
             case CompanionEventKind.EndTurn:
                 return FindTurnProblem(player) ?? (HasActed ? FindChoiceProblem() : "They must take an action or pass");
 
+            case CompanionEventKind.FinishFollowing:
+                if (ResolvingCard == null || next.Value != ResolvingCard) return "That strategy card is not being resolved";
+                if (player.FinishedFollowing) return $"{player.Person.Name} is already done";
+                // The others can know straight away that they will not follow
+                return player == Current ? FindChoiceProblem() : null;
+
             case CompanionEventKind.CompletePrimary:
                 return FindTurnProblem(player) ?? (IsDoingPrimary ? null : "There is no primary ability to finish");
 
@@ -662,11 +677,16 @@ public sealed class CompanionState
                 IsDoingPrimary = happened.Value == StrategyCard.Imperial;
                 ImperialObjectiveScored = ImperialPointScored = false;
                 ResolvingCard = happened.Value;
+                foreach (var follower in Players) follower.FinishedFollowing = false;
                 Action = happened.Kind;
                 ActionsStarted = true;
                 break;
             case CompanionEventKind.CompletePrimary:
                 IsDoingPrimary = false;
+                break;
+            case CompanionEventKind.FinishFollowing:
+                player!.FinishedFollowing = true;
+                if (!Following.Any()) NextTurn();
                 break;
             case CompanionEventKind.TacticalAction:
             case CompanionEventKind.ComponentAction:
@@ -837,6 +857,8 @@ public sealed class CompanionState
             UpdatePicking();
         else if (Phase == CompanionPhase.Action && player == Current)
             StartTurn(next);
+        else if (ResolvingCard != null && !Following.Any())
+            NextTurn();
         else if (IsScoring)
             NextToScore();
         else if (Phase == CompanionPhase.Agenda)

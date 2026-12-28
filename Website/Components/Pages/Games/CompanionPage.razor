@@ -41,7 +41,7 @@ else
             @switch (_tab)
             {
                 case Tab.Turn:
-                    <div class="@($"prompt {(IsMyTurn && State.IsRunning && InProgress ? "prompt-mine" : null)}")" role="status">
+                    <div class="@($"prompt {((IsMyTurn || CanFollow) && State.IsRunning && InProgress ? "prompt-mine" : null)}")" role="status">
                         @if (!InProgress)
                         {
                             <text>The game is over. <a href="@($"games/{Companion.PlayIdentifier}")">See the game</a></text>
@@ -65,6 +65,11 @@ else
                     }
                     else if (Me is { } me)
                     {
+                        @if (InProgress && State.IsRunning && CanFollow)
+                        {
+                            <button type="button" class="key key-main player-done" disabled="@Busy"
+                                    @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.FinishFollowing, me.Identifier, State.ResolvingCard!.Value)))">I am done</button>
+                        }
                         <div class="mine">
                             <div class="mine-points"><b>@me.Points</b> of @Companion.PointGoal points</div>
                             @foreach (var card in me.Cards)
@@ -134,6 +139,9 @@ else
     public static string PreferenceKey(Guid playIdentifier) => $"Companion-{playIdentifier}";
 
     private bool IsMyTurn => State?.Current?.Identifier is { } current && current == _me;
+
+    /// <summary>Whether they still have to say that they are done with the strategy card of somebody else</summary>
+    private bool CanFollow => !IsMyTurn && State!.Following.Any(x => x.Identifier == _me);
 
     private CompanionPlayerState? Me => State!.Players.FirstOrDefault(x => x.Identifier == _me);
 

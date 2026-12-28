@@ -20,6 +20,9 @@ public sealed class CompanionController : ControllerBase
 {
     private const string MovedOn = "The game has moved on since then";
 
+    // More than there can be players
+    private const int MaxAttempts = 10;
+
     private readonly MecatolArchivesDbContext _db;
 
     public CompanionController(MecatolArchivesDbContext db)
@@ -51,41 +54,25 @@ public sealed class CompanionController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<Data.Companion>> PostEvent(Guid link, CompanionEvent next)
     {
-        var entity = await LoadAsync(link);
-        if (entity == null) return NotFound();
-
-        next = next with
+        for (var attempt = 1;; attempt++)
         {
-            Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim(),
-            Elected = string.IsNullOrWhiteSpace(next.Elected) ? null : next.Elected.Trim()
-        };
-        var companion = entity.ToTransfer();
-        if (next.ObjectiveIdentifier != null) next = await DescribeObjectiveAsync(companion, next);
-        if (next.AgendaIdentifier != null) next = await DescribeAgendaAsync(next);
-        if (next.Kind is CompanionEventKind.DiscardLaw or CompanionEventKind.ChangeLaw)
-            next = next with { Text = companion.Replay().FindLaw(next.Value)?.Name };
-        if (companion.FindProblem(next) is { } problem) return Conflict(problem);
-        if (link != entity.ControlLink && companion.FindPlayerProblem(next) is { } playerProblem)
-            return Conflict(playerProblem);
+            var entity = await LoadAsync(link);
+            if (entity == null) return NotFound();
 
-        entity.Events.Add(new DBM.CompanionEvent
-        {
-            Number = next.Number,
-            UtcTime = DateTime.UtcNow,
-            Kind = (int)next.Kind,
-            PersonIdentifier = next.PersonIdentifier,
-            Value = next.Value,
-            Source = (int?)next.Source,
-            Text = next.Text,
-            ObjectiveIdentifier = next.ObjectiveIdentifier,
-            AgendaIdentifier = next.AgendaIdentifier,
-            AgendaType = (int?)next.AgendaType,
-            Elected = next.Elected,
-            SupporterIdentifier = next.SupporterIdentifier
-        });
-        entity.ApplyToPlay();
+            var companion = entity.ToTransfer();
+            var described = await DescribeAsync(companion, companion.MoveAfterFollowers(next));
+            if (companion.FindProblem(described) is { } problem) return Conflict(problem);
+            if (link != entity.ControlLink && companion.FindPlayerProblem(described) is { } playerProblem)
+                return Conflict(playerProblem);
 
-        return await TrySaveAsync(entity) ? ToTransfer(entity, link) : Conflict(MovedOn);
+            entity.Events.Add(ToEntity(described));
+            entity.ApplyToPlay();
+            if (await TrySaveAsync(entity)) return ToTransfer(entity, link);
+
+            // It may still be possible after what somebody else did at the same time, which has to be loaded again
+            if (attempt == MaxAttempts) return Conflict(MovedOn);
+            _db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>
@@ -186,6 +173,36 @@ public sealed class CompanionController : ControllerBase
         }
 
         entity.Events.Remove(events[^1]);
+    }
+
+    private static DBM.CompanionEvent ToEntity(CompanionEvent next) => new()
+    {
+        Number = next.Number,
+        UtcTime = DateTime.UtcNow,
+        Kind = (int)next.Kind,
+        PersonIdentifier = next.PersonIdentifier,
+        Value = next.Value,
+        Source = (int?)next.Source,
+        Text = next.Text,
+        ObjectiveIdentifier = next.ObjectiveIdentifier,
+        AgendaIdentifier = next.AgendaIdentifier,
+        AgendaType = (int?)next.AgendaType,
+        Elected = next.Elected,
+        SupporterIdentifier = next.SupporterIdentifier
+    };
+
+    private async Task<CompanionEvent> DescribeAsync(Data.Companion companion, CompanionEvent next)
+    {
+        next = next with
+        {
+            Text = string.IsNullOrWhiteSpace(next.Text) ? null : next.Text.Trim(),
+            Elected = string.IsNullOrWhiteSpace(next.Elected) ? null : next.Elected.Trim()
+        };
+        if (next.ObjectiveIdentifier != null) next = await DescribeObjectiveAsync(companion, next);
+        if (next.AgendaIdentifier != null) next = await DescribeAgendaAsync(next);
+        if (next.Kind is CompanionEventKind.DiscardLaw or CompanionEventKind.ChangeLaw)
+            next = next with { Text = companion.Replay().FindLaw(next.Value)?.Name };
+        return next;
     }
 
     /// <summary>

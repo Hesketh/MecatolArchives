@@ -1,4 +1,5 @@
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
 
 @* The action phase, in which players take turns until they pass *@
 @if (State.Current is { } current)
@@ -59,6 +60,21 @@
                     </button>
                 </div>
             }
+            @if (IsControl && State.ResolvingCard is { } resolving)
+            {
+                <p>Done with @StrategyCard.Name(resolving)? Players say so themselves, or press their name here</p>
+                <div class="chips" role="group" aria-label="Done following">
+                    @foreach (var player in State.Players.Where(x => !x.Eliminated))
+                    {
+                        <button type="button" @key="player.Identifier" class="@($"key {(player.FinishedFollowing ? "key-done" : null)}")" aria-pressed="@(player.FinishedFollowing ? "true" : "false")"
+                                disabled="@(!CanChange || player.FinishedFollowing || player == current && (State.IsChoosingSpeaker || State.IsDoingPrimary))"
+                                @onclick="@(() => Finish(player))">
+                            <MudIcon Icon="@(player.FinishedFollowing ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
+                            <span>@player.Person.Name</span>
+                        </button>
+                    }
+                </div>
+            }
             @if (IsControl && State.CanChangeFirst)
             {
                 <p>First in initiative order, if the Naalu gave that away</p>
@@ -88,8 +104,22 @@
                 {
                     <button type="button" class="key" disabled="@(!CanChange)" @onclick="@(() => _showActions = true)">Another action</button>
                 }
-                <button type="button" class="key key-main" disabled="@(!CanChange || State.IsChoosingSpeaker)"
-                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">End turn</button>
+                @if (!IsControl && State.ResolvingCard != null)
+                {
+                    @* The turn ends by itself once the others are done as well *@
+                    <button type="button" class="key key-main" disabled="@(!CanChange || State.IsChoosingSpeaker || current.FinishedFollowing)"
+                            @onclick="@(() => Finish(current))">@(current.FinishedFollowing ? CompanionHelper.DescribeFollowing(State) : "I am done")</button>
+                }
+                else
+                {
+                    <button type="button" class="key key-main" disabled="@(!CanChange || State.IsChoosingSpeaker)"
+                            @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndTurn, current.Identifier)))">
+                        <span>End turn @if (State.ResolvingCard != null)
+                        {
+                            <small>for everybody</small>
+                        }</span>
+                    </button>
+                }
             }
             else
             {
@@ -124,6 +154,11 @@
     protected override void OnParametersSet()
     {
         if (!State.HasActed || State.IsChoosingSpeaker || State.IsDoingPrimary) _showActions = false;
+    }
+
+    private Task Finish(CompanionPlayerState player)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.FinishFollowing, player.Identifier, State.ResolvingCard!.Value));
     }
 
     private Task TakeAction(CompanionEventKind kind, int card = 0)

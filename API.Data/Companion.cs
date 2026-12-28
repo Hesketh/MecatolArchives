@@ -108,7 +108,7 @@ public sealed class Companion
     }
 
     /// <summary>
-    /// Whoever can take back the latest thing by themselves, as it was their own turn and nothing has happened since
+    /// Whoever can take back the latest thing by themselves, as they did it and nothing has happened since
     /// </summary>
     /// <returns>Null if nobody can</returns>
     public Guid? FindWhoCanUndo()
@@ -117,7 +117,8 @@ public sealed class Companion
 
         var state = new CompanionState(Players, PointGoal);
         foreach (var happened in Events.SkipLast(1)) state.Apply(happened);
-        return IsForPlayer(state, Events[^1]) ? state.Current?.Identifier : null;
+        if (!IsForPlayer(state, Events[^1])) return null;
+        return Events[^1].Kind == CompanionEventKind.FinishFollowing ? Events[^1].PersonIdentifier : state.Current?.Identifier;
     }
 
     private static bool IsForPlayer(CompanionState state, CompanionEvent next)
@@ -126,7 +127,9 @@ public sealed class Companion
         {
             CompanionEventKind.PickCard or CompanionEventKind.TacticalAction or CompanionEventKind.StrategicAction
                 or CompanionEventKind.ComponentAction or CompanionEventKind.CompletePrimary
-                or CompanionEventKind.EndTurn or CompanionEventKind.Pass => true,
+                or CompanionEventKind.Pass or CompanionEventKind.FinishFollowing => true,
+            // The others may not be done with a strategy card yet
+            CompanionEventKind.EndTurn => state.ResolvingCard == null,
             CompanionEventKind.BecomeSpeaker => state.IsChoosingSpeaker,
             CompanionEventKind.GiveCard => state.CardToGive != null,
             CompanionEventKind.Score when next.PersonIdentifier == state.Current?.Identifier => next.Source switch
@@ -139,6 +142,20 @@ public sealed class Companion
             },
             _ => false
         };
+    }
+
+    /// <summary>
+    /// Everybody finishes following a strategy card at about the same time, before they see that others did. That does
+    /// not get in the way of anything else, so what was meant to be in the same place comes after those.
+    /// </summary>
+    /// <returns>The event with the number that it can have now, or as it was if something else has happened</returns>
+    public CompanionEvent MoveAfterFollowers(CompanionEvent next)
+    {
+        // Each card is only used once in a round, so this cannot be about a later use
+        var canMove = next.Kind == CompanionEventKind.FinishFollowing || next.Number > 0 && next.Number <= Events.Count
+            && Events.Skip(next.Number - 1).All(x => x.Kind == CompanionEventKind.FinishFollowing)
+            && Replay().ResolvingCard != null;
+        return canMove ? next with { Number = Events.Count + 1 } : next;
     }
 
     /// <returns>Why something cannot happen next, or null if it can</returns>
