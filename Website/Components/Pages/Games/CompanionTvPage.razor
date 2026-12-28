@@ -177,8 +177,9 @@ else
             </div>
         </div>
     </div>
-    @* Anybody can open a game by itself, so that must not give away the link that lets players change it *@
-    @if (!IsPublic && SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
+    @* Also when the game was opened from the list of games, as that is how the app for TVs gets here. Anybody can see it there,
+       but only for as long as it is being shared. *@
+    @if (SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
     {
         @* Covers the game, as it is only there while it is open on the control page *@
         <div class="tv-share">
