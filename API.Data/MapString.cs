@@ -74,7 +74,7 @@ public static partial class MapString
         // braces, or when Mecatol Rex is in the string, such as in maps that have it away from the centre.
         if (tokens[0] is ['{', .., '}'])
             tokens[0] = tokens[0][1..^1];
-        else if (!tokens.Contains(MecatolRex))
+        else if (!tokens.Any(MapLayout.IsMecatolRex))
             tokens.Insert(0, MecatolRex);
 
         return tokens;

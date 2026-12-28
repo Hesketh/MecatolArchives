@@ -20,7 +20,11 @@ public enum MapSlotKind
 
 /// <param name="Index">The position in the map string, with 0 being the centre</param>
 /// <param name="Number">The tile that is always here, for Mecatol Rex and hyperlanes</param>
-public sealed record MapSlot(int Index, int Q, int R, MapSlotKind Kind, string? Number = null, int Rotation = 0);
+public sealed record MapSlot(int Index, int Q, int R, MapSlotKind Kind, string? Number = null, int Rotation = 0)
+{
+    /// <summary>Whether tiles can be put here, rather than it always having the same one or none</summary>
+    public bool TakesTile => Kind is MapSlotKind.Open or MapSlotKind.Home;
+}
 
 /// <summary>
 /// The shape of the map for a number of players
@@ -35,7 +39,16 @@ public sealed class MapLayout
     public const int MinPlayers = 3;
     public const int MaxPlayers = 8;
 
+    /// <summary>
+    /// A tile that marks where the home system of a faction that nobody plays goes, such as for the Minor Factions
+    /// galactic event. It can be on a map more than once, and does not count as the home of a player.
+    /// </summary>
+    public const string AnyHome = "9000";
+
     private const string MecatolRex = "18";
+
+    /// <summary>The tiles that are Mecatol Rex, the other being the one that comes with Thunder's Edge</summary>
+    private static readonly HashSet<string> MecatolRexTiles = [MecatolRex, "112"];
 
     private static readonly Dictionary<int, MapLayout> Layouts = new[]
     {
@@ -89,6 +102,17 @@ public sealed class MapLayout
     }
 
     /// <summary>
+    /// Another layout with a different tile for Mecatol Rex
+    /// </summary>
+    private MapLayout(MapLayout layout, string mecatolRex)
+    {
+        PlayerCount = layout.PlayerCount;
+        RedTiles = layout.RedTiles;
+        Slots = layout.Slots.Select(x => x.Kind == MapSlotKind.Mecatol ? x with { Number = mecatolRex } : x).ToList();
+        _byPosition = Slots.ToDictionary(x => (x.Q, x.R));
+    }
+
+    /// <summary>
     /// The shape of a map that does not follow the standard layout
     /// </summary>
     private MapLayout(MapLayout standard, IReadOnlyCollection<MapTile> map, IReadOnlySet<(int, int)> homes)
@@ -106,8 +130,8 @@ public sealed class MapLayout
             var (q, r) = position;
             if (homes.Contains(position)) return new MapSlot(index, q, r, MapSlotKind.Home);
             if (tiles.TryGetValue(position, out var tile))
-                return tile.Number == MecatolRex
-                    ? new MapSlot(index, q, r, MapSlotKind.Mecatol, MecatolRex)
+                return IsMecatolRex(tile.Number)
+                    ? new MapSlot(index, q, r, MapSlotKind.Mecatol, tile.Number)
                     : new MapSlot(index, q, r, MapSlotKind.Open);
 
             // Map strings do not tell a place that is still to be filled from one that is not part of the map
@@ -144,9 +168,35 @@ public sealed class MapLayout
     public static MapLayout For(int playerCount, IReadOnlyCollection<MapTile> map, Func<string, bool> isHome)
     {
         var standard = For(playerCount);
-        var homes = FindHomes(map, isHome).FirstOrDefault(x => x.Count == playerCount);
+        var choices = FindHomes(map, isHome).ToList();
+        var homes = choices.FirstOrDefault(x => x.Count == playerCount);
 
-        return homes == null || standard.Suits(map, homes) ? standard : new MapLayout(standard, map, homes);
+        return homes == null || standard.Suits(map, choices[0])
+            ? standard.WithMecatolRexOf(map)
+            : new MapLayout(standard, map, homes);
+    }
+
+    /// <returns>This layout with the tile that a map has for Mecatol Rex, if that is in the centre of it</returns>
+    private MapLayout WithMecatolRexOf(IEnumerable<MapTile> map)
+    {
+        return map.FirstOrDefault(x => x is { Q: 0, R: 0 })?.Number is { } centre && IsMecatolRex(centre)
+            ? WithMecatolRex(centre)
+            : this;
+    }
+
+    /// <summary>
+    /// The tile that this layout has for Mecatol Rex, or null if it is not on the map
+    /// </summary>
+    public string? MecatolRexTile => Slots.FirstOrDefault(x => x.Kind == MapSlotKind.Mecatol)?.Number;
+
+    public MapLayout WithMecatolRex(string number)
+    {
+        return MecatolRexTile == number ? this : new MapLayout(this, number);
+    }
+
+    public static bool IsMecatolRex(string? number)
+    {
+        return number != null && MecatolRexTiles.Contains(number);
     }
 
     /// <summary>
@@ -158,10 +208,16 @@ public sealed class MapLayout
     {
         var closest = Closest(map, isHome, preferredCount);
         var choices = FindHomes(map, isHome).ToList();
-        if (choices.Any(x => closest.Suits(map, x))) return closest;
+        if (choices.Any(x => x.Count > 0 && closest.Suits(map, x)))
+            return For(closest.PlayerCount, map, isHome);
 
         var homes = choices.FirstOrDefault(x => Layouts.ContainsKey(x.Count));
-        return homes == null ? closest : For(homes.Count, map, isHome);
+        return homes == null ? closest.WithMecatolRexOf(map) : For(homes.Count, map, isHome);
+    }
+
+    private HashSet<(int Q, int R)> HomePositions()
+    {
+        return Slots.Where(x => x.Kind == MapSlotKind.Home).Select(x => (x.Q, x.R)).ToHashSet();
     }
 
     /// <returns>
@@ -170,16 +226,19 @@ public sealed class MapLayout
     /// </returns>
     private static IEnumerable<HashSet<(int Q, int R)>> FindHomes(IReadOnlyCollection<MapTile> map, Func<string, bool> isHome)
     {
-        yield return map.Where(x => x.Number == null || isHome(x.Number)).Select(x => (x.Q, x.R)).ToHashSet();
+        yield return map.Where(x => x.Number == null || x.Number != AnyHome && isHome(x.Number)).Select(x => (x.Q, x.R)).ToHashSet();
         yield return map.Where(x => x.Number == null).Select(x => (x.Q, x.R)).ToHashSet();
     }
 
-    /// <returns>Whether everything on a map has a place in this layout</returns>
-    private bool Suits(IReadOnlyCollection<MapTile> map, IEnumerable<(int Q, int R)> homes)
+    /// <returns>
+    /// Whether everything on a map has a place in this layout. Other home systems can be anywhere once there are those
+    /// of the players.
+    /// </returns>
+    private bool Suits(IReadOnlyCollection<MapTile> map, IReadOnlySet<(int Q, int R)> homes)
     {
         return !WithoutPlace(map).Any()
-               && map.Any(x => x is { Q: 0, R: 0, Number: MecatolRex })
-               && homes.All(x => At(x.Q, x.R)?.Kind == MapSlotKind.Home);
+               && map.Any(x => x is { Q: 0, R: 0 } && IsMecatolRex(x.Number))
+               && (homes.IsSubsetOf(HomePositions()) || homes.IsSupersetOf(HomePositions()));
     }
 
     /// <summary>
@@ -189,7 +248,7 @@ public sealed class MapLayout
     /// <param name="preferredCount">The number of players to choose when others would do as well</param>
     public static MapLayout Closest(IReadOnlyCollection<MapTile> map, Func<string, bool> isHome, int preferredCount)
     {
-        var homes = map.Where(x => x.Number == null || isHome(x.Number)).Select(x => (x.Q, x.R)).ToHashSet();
+        var homes = FindHomes(map, isHome).First();
 
         return Layouts.Values
             // Where the homes are only counts when there are any. A few stray tiles should not outweigh them.
@@ -204,15 +263,16 @@ public sealed class MapLayout
     {
         return map.Where(x => x.Number != null && At(x.Q, x.R) switch
         {
-            { Kind: MapSlotKind.Open or MapSlotKind.Home } => false,
-            { Kind: MapSlotKind.Mecatol or MapSlotKind.Hyperlane } slot => slot.Number != x.Number || slot.Rotation != x.Rotation,
+            { TakesTile: true } => false,
+            { Kind: MapSlotKind.Mecatol } => !IsMecatolRex(x.Number),
+            { Kind: MapSlotKind.Hyperlane } slot => slot.Number != x.Number || slot.Rotation != x.Rotation,
             _ => true
         });
     }
 
     private int HomeDifferences(IEnumerable<(int Q, int R)> homes)
     {
-        var expected = Slots.Where(x => x.Kind == MapSlotKind.Home).Select(x => (x.Q, x.R)).ToHashSet();
+        var expected = HomePositions();
         expected.SymmetricExceptWith(homes);
         return expected.Count;
     }
@@ -278,7 +338,7 @@ public sealed class MapLayout
     {
         var tiles = new Dictionary<int, string>();
         foreach (var tile in MapString.Parse(map) ?? [])
-            if (tile.Number != null && At(tile.Q, tile.R) is { Kind: MapSlotKind.Open or MapSlotKind.Home } slot)
+            if (tile.Number != null && At(tile.Q, tile.R) is { TakesTile: true } slot)
                 tiles[slot.Index] = MapString.Token(tile.Number, tile.Rotation);
 
         return tiles;

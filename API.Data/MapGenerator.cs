@@ -9,7 +9,7 @@ public static class MapGenerator
     private const int ChangesPerAttempt = 3000;
 
     // Mecatol Rex, the gate to the Creuss home system, the Muaat supernova and the Wormhole Nexus all have their own places
-    private static readonly HashSet<string> NeverPlaced = ["17", "18", "81", "82", "82A", "82B"];
+    private static readonly HashSet<string> NeverPlaced = ["17", "18", "112", "81", "82", "82A", "82B"];
 
     /// <returns>Whether a tile is one that can be put anywhere on the map</returns>
     public static bool CanBePlaced(string number, TileDetails? details)
@@ -35,17 +35,23 @@ public static class MapGenerator
     /// The tiles that can be used, with what is on each of them. Hyperlanes are not placed, but what those of the layout
     /// join is taken from here.
     /// </param>
-    /// <returns>The tile for each open position, by position</returns>
+    /// <param name="placed">
+    /// What is on the tiles that stay where they are, by position, such as home systems in open positions
+    /// </param>
+    /// <returns>The tile for each open position without one, by position</returns>
     /// <exception cref="InvalidOperationException">There are not enough tiles to fill the map</exception>
     public static Dictionary<int, string> Generate(MapLayout layout, IReadOnlyDictionary<string, TileDetails> available,
-        Random random)
+        Random random, IReadOnlyDictionary<int, SliceValue>? placed = null)
     {
+        placed ??= new Dictionary<int, SliceValue>();
         var usable = available.Where(x => CanBePlaced(x.Key, x.Value))
             .Select(x => new Candidate(x.Key, IsRed(x.Value), SliceValue.Of(x.Value), x.Value))
             // So that the same seed gives the same map
             .OrderBy(x => x.Number, StringComparer.Ordinal)
             .ToList();
-        var open = layout.Slots.Where(x => x.Kind == MapSlotKind.Open).Select(x => x.Index).ToArray();
+        var places = layout.Slots.Count(x => x.Kind == MapSlotKind.Open);
+        var open = layout.Slots.Where(x => x.Kind == MapSlotKind.Open && !placed.ContainsKey(x.Index))
+            .Select(x => x.Index).ToArray();
         if (open.Length == 0) return [];
         if (usable.Count < open.Length)
             throw new InvalidOperationException(
@@ -55,13 +61,14 @@ public static class MapGenerator
         // When there are too few of one colour, the rest are made up with the other
         var blue = usable.Count(x => !x.Red);
         var red = usable.Count - blue;
-        var redWanted = Math.Clamp(layout.RedTiles, Math.Max(0, open.Length - blue), Math.Min(red, open.Length));
+        var redWanted = Math.Clamp((int)Math.Round(layout.RedTiles * (double)open.Length / places),
+            Math.Max(0, open.Length - blue), Math.Min(red, open.Length));
 
         var balance = new MapBalance(layout, available);
         var neighbours = layout.Slots
-            .Where(x => x.Kind == MapSlotKind.Open)
+            .Where(x => open.Contains(x.Index))
             .SelectMany(x => layout.Neighbours(x, available)
-                .Where(y => y.Kind == MapSlotKind.Open && y.Index > x.Index)
+                .Where(y => open.Contains(y.Index) && y.Index > x.Index)
                 .Select(y => (x.Index, y.Index)))
             .ToArray();
 
@@ -77,7 +84,7 @@ public static class MapGenerator
             random.Shuffle(chosen);
             var spare = shuffled.Except(chosen).ToArray();
             var map = open.Zip(chosen).ToDictionary(x => x.First, x => x.Second);
-            var score = Evaluate(map, neighbours, balance);
+            var score = Evaluate(map, neighbours, balance, placed);
 
             for (var change = 0; change < ChangesPerAttempt; change++)
             {
@@ -89,7 +96,7 @@ public static class MapGenerator
                 {
                     var to = open[other];
                     (map[from], map[to]) = (map[to], moved);
-                    var swapped = Evaluate(map, neighbours, balance);
+                    var swapped = Evaluate(map, neighbours, balance, placed);
                     if (swapped.CompareTo(score) <= 0) score = swapped;
                     else (map[from], map[to]) = (moved, map[from]);
                 }
@@ -99,7 +106,7 @@ public static class MapGenerator
                     if (spare[index].Red != moved.Red) continue;
 
                     map[from] = spare[index];
-                    var exchanged = Evaluate(map, neighbours, balance);
+                    var exchanged = Evaluate(map, neighbours, balance, placed);
                     if (exchanged.CompareTo(score) <= 0)
                     {
                         score = exchanged;
@@ -116,7 +123,8 @@ public static class MapGenerator
         return best!.ToDictionary(x => x.Key, x => x.Value.Number);
     }
 
-    private static Score Evaluate(Dictionary<int, Candidate> map, (int, int)[] neighbours, MapBalance balance)
+    private static Score Evaluate(Dictionary<int, Candidate> map, (int, int)[] neighbours, MapBalance balance,
+        IReadOnlyDictionary<int, SliceValue> placed)
     {
         int anomalies = 0, wormholes = 0;
         foreach (var (a, b) in neighbours)
@@ -130,7 +138,7 @@ public static class MapGenerator
             .Count(kind => map.Values.Count(x => x.Details.Wormholes.HasFlag(kind)) == 1);
 
         return new Score(anomalies, wormholes, lone,
-            balance.Imbalance(map.ToDictionary(x => x.Key, x => x.Value.Value)));
+            balance.Imbalance(map.Select(x => KeyValuePair.Create(x.Key, x.Value.Value)).Concat(placed).ToDictionary()));
     }
 
     private sealed record Candidate(string Number, bool Red, SliceValue Value, TileDetails Details);

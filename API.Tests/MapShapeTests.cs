@@ -131,6 +131,82 @@ public sealed class MapShapeTests
         Assert.Equal(MapSlotKind.Open, layout.Slots[2].Kind);
     }
 
+    private const string Subjugation = "{112} 111 35 115 105 99 106 116 9000 39 9000 40 9000 109 9000 101 9000 79 9000 0 107 68 0 97 117 0 110 114 0 75 100 0 113 98 0 37 77";
+
+    // Those of the second ring that are not next to another
+    private static readonly int[] MinorHomes = [8, 10, 12, 14, 16, 18];
+
+    private static bool IsHome(string number) => number == MapLayout.AnyHome || Homes.Contains(number);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 3)]
+    [InlineData(0, 6)]
+    [InlineData(3, 0)]
+    [InlineData(3, 3)]
+    [InlineData(6, 0)]
+    [InlineData(6, 1)]
+    [InlineData(6, 6)]
+    public void Home_systems_can_be_anywhere_as_well_as_where_the_players_are(int players, int others)
+    {
+        var expected = MapLayout.For(6).WithMecatolRex("112");
+        var tiles = expected.ReadTiles(Subjugation);
+        foreach (var (place, home) in HomesOf(expected).Take(players).Select(x => x.Index).Concat(MinorHomes.Take(others)).Zip(Homes))
+            tiles[place] = home;
+        var text = expected.ToMapString(tiles);
+
+        var layout = MapLayout.For(6, MapString.Parse(text)!, IsHome);
+
+        Assert.Equal(expected.Slots, layout.Slots);
+        Assert.Equal(text, layout.ToMapString(layout.ReadTiles(text)));
+        Assert.Equal(expected.Slots, MapLayout.Find(MapString.Parse(text)!, IsHome, 3).Slots);
+    }
+
+    [Fact]
+    public void Other_home_systems_are_not_part_of_a_draft()
+    {
+        var people = Enumerable.Range(0, 6).Select(x => new Person { Identifier = Guid.NewGuid(), Name = $"{x}" }).ToList();
+        var draft = new Draft { Map = Subjugation, Players = people };
+
+        Assert.Equal(HomesOf(MapLayout.For(6)).Select(x => x.Index), draft.Homes);
+        Assert.Equal(Subjugation, draft.BuildMap());
+    }
+
+    [Fact]
+    public void Random_tiles_go_around_home_systems_that_have_been_placed()
+    {
+        var tiles = Enumerable.Range(0, 60).ToDictionary(x => $"{3000 + x}", x => new TileDetails
+        {
+            Planets = x < 40 ? [new Planet { Name = $"{x}", Resources = x % 4 }] : []
+        });
+        var layout = MapLayout.For(6, MapString.Parse(Subjugation)!, IsHome);
+
+        var map = MapGenerator.Generate(layout, tiles, new Random(1), MinorHomes.ToDictionary(x => x, _ => SliceValue.None));
+
+        Assert.Equal(24, map.Count);
+        Assert.DoesNotContain(map.Keys, MinorHomes.Contains);
+        // As many red tiles as before in proportion
+        Assert.Equal(10, map.Values.Count(x => MapGenerator.IsRed(tiles[x])));
+    }
+
+    [Fact]
+    public void The_Mecatol_Rex_of_Thunders_Edge_is_like_the_other()
+    {
+        const string text = "{112} 35 30 98 34 113 101 109 47 37 44 110 49 27 48 38 46 28 43 0 42 100 0 40 105 0 39 111 0 114 99 0 29 115 0 26 107";
+        var layout = LayoutOf(6, text);
+
+        Assert.Equal(MapLayout.For(6).Slots.Skip(1), layout.Slots.Skip(1));
+        Assert.Equal((MapSlotKind.Mecatol, "112"), (layout.Slots[0].Kind, layout.Slots[0].Number));
+        Assert.Equal(text, layout.ToMapString(layout.ReadTiles(text)));
+        Assert.Equal(layout.Slots, MapLayout.Find(MapString.Parse(text)!, Homes.Contains, 3).Slots);
+        Assert.Empty(MapLayout.For(6).WithoutPlace(MapString.Parse(text)!));
+        Assert.False(MapGenerator.CanBePlaced("112", null));
+        // The usual one is kept for everything else
+        Assert.Equal("18", MapLayout.For(6).MecatolRexTile);
+        // Away from the centre, and without the centre being given in braces
+        Assert.Equal("41", MapString.Parse("41 112 40")![0].Number);
+    }
+
     [Fact]
     public void Places_that_the_map_leaves_out_are_not_filled_at_random()
     {

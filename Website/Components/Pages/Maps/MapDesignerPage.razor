@@ -70,7 +70,7 @@
             <div class="map-board" style="@_boardStyle" role="group" aria-label="Map being designed">
                 @foreach (var slot in _layout.Slots.Where(x => x.Kind != MapSlotKind.Unused))
                 {
-                    var open = slot.Kind is MapSlotKind.Open or MapSlotKind.Home;
+                    var open = slot.TakesTile;
                     var placed = open ? _tiles.GetValueOrDefault(slot.Index) : null;
                     var number = open ? placed?.Number : slot.Number;
                     var rotation = placed?.Rotation ?? slot.Rotation;
@@ -120,7 +120,7 @@
                 @switch (_shownKind)
                 {
                     case PaletteKind.Homes:
-                        <text>These go in the home positions. They are the tiles marked as home systems under Data &gt; Tiles, or given to a faction.</text>
+                        <text>These go in the home positions of the players, or anywhere else for factions that nobody plays. They are the tiles marked as home systems under Data &gt; Tiles, or given to a faction.</text>
                         break;
                     case PaletteKind.Hyperlanes:
                         <text>These join systems that are apart, and can be placed more than once. What they join is set under Data &gt; Tiles.</text>
@@ -347,7 +347,7 @@
     private void LoadTiles(string? map)
     {
         foreach (var tile in MapString.Parse(map) ?? [])
-            if (tile.Number != null && _layout.At(tile.Q, tile.R) is { Kind: MapSlotKind.Open or MapSlotKind.Home } slot)
+            if (tile.Number != null && _layout.At(tile.Q, tile.R) is { TakesTile: true } slot)
                 _tiles[slot.Index] = new Placed(tile.Number, tile.Rotation);
     }
 
@@ -380,7 +380,7 @@
 
     private bool Fits(string number, MapSlot slot)
     {
-        return slot.Kind == (IsHome(number) ? MapSlotKind.Home : MapSlotKind.Open);
+        return slot.Kind == MapSlotKind.Open || slot.Kind == MapSlotKind.Home && IsHome(number);
     }
 
     private static string NameKind(PaletteKind kind)
@@ -414,8 +414,8 @@
             PaletteKind.Hyperlanes => available.Where(x => IsHyperlane(x) && !IsHome(x)),
             _ => systems
         };
-        // There is one of each system, but maps often repeat a hyperlane
-        var choices = shown.Where(x => _shownKind == PaletteKind.Hyperlanes || !placed.Contains(x)).ToList();
+        // There is one of each system, but maps often repeat a hyperlane or a place for any home system
+        var choices = shown.Where(x => _shownKind == PaletteKind.Hyperlanes || x == MapLayout.AnyHome || !placed.Contains(x)).ToList();
         _unusable = choices.Where(x => !MapString.CanContain(x)).Order(StringComparer.Ordinal).ToList();
         _palette = choices.Where(MapString.CanContain)
             .OrderBy(x => int.TryParse(x.TrimEnd('A', 'B'), out var value) ? value : int.MaxValue)
@@ -451,10 +451,13 @@
 
     private void SelectPlayers(int count)
     {
+        var before = _layout;
         _layout = MapLayout.For(count);
+        if (before.MecatolRexTile is { } mecatolRex) _layout = _layout.WithMecatolRex(mecatolRex);
 
-        // Keeps the tiles that still have somewhere to be
-        var gone = _tiles.Where(x => x.Key >= _layout.Slots.Count || !Fits(x.Value.Number, _layout.Slots[x.Key]))
+        // Keeps the tiles that still have somewhere to be. The home systems of players only stay where players do.
+        var gone = _tiles.Where(x => x.Key >= _layout.Slots.Count || !Fits(x.Value.Number, _layout.Slots[x.Key])
+                                     || before.Slots[x.Key].Kind == MapSlotKind.Home && _layout.Slots[x.Key].Kind != MapSlotKind.Home)
             .Select(x => x.Key).ToList();
         foreach (var index in gone)
             _tiles.Remove(index);
@@ -471,12 +474,15 @@
             .ToDictionary(x => x.Key, x => x.Value);
         var layout = _layout;
         var filled = layout.WithHyperlanes(MapText, _details);
+        // Home systems stay where they are, including those that are not in the home position of a player
+        var homes = _tiles.Where(x => IsHome(x.Value.Number) && layout.Slots[x.Key].Kind == MapSlotKind.Open)
+            .ToDictionary(x => x.Key, x => _details.GetValueOrDefault(x.Value.Number) is { } details ? SliceValue.Of(details) : SliceValue.None);
 
         _randomising = true;
         _picked = null;
         try
         {
-            var map = await Task.Run(() => MapGenerator.Generate(filled, available, Random.Shared));
+            var map = await Task.Run(() => MapGenerator.Generate(filled, available, Random.Shared, homes));
             // The number of players may have changed in the meantime
             if (layout != _layout) return;
 
@@ -568,7 +574,7 @@
 
     private void Click(MapSlot slot)
     {
-        if (slot.Kind is not (MapSlotKind.Open or MapSlotKind.Home)) return;
+        if (!slot.TakesTile) return;
 
         if (_picked == null)
             _picked = _tiles.TryGetValue(slot.Index, out var tile) ? new Picked(tile.Number, slot.Index) : null;
@@ -581,16 +587,14 @@
 
     /// <summary>
     /// Puts a tile somewhere. A tile already there changes places with it if it came from the map,
-    /// and otherwise goes back to the list.
+    /// and otherwise goes back to the list. It does as well if it cannot be where the other came from.
     /// </summary>
     private void Place(Picked tile, MapSlot slot)
     {
-        if (slot.Kind is not (MapSlotKind.Open or MapSlotKind.Home) || tile.From == slot.Index) return;
+        if (!slot.TakesTile || tile.From == slot.Index) return;
         if (!Fits(tile.Number, slot))
         {
-            Snackbar.Add(IsHome(tile.Number)
-                ? "Home systems go in the home positions"
-                : "Only home systems go in the home positions", Severity.Info);
+            Snackbar.Add("Only home systems go in the home positions", Severity.Info);
             return;
         }
 
@@ -599,7 +603,7 @@
         {
             // Stays turned as it was
             placed = _tiles.GetValueOrDefault(from) ?? placed;
-            if (_tiles.TryGetValue(slot.Index, out var there))
+            if (_tiles.TryGetValue(slot.Index, out var there) && Fits(there.Number, _layout.Slots[from]))
                 _tiles[from] = there;
             else
                 _tiles.Remove(from);
@@ -697,7 +701,7 @@
     {
         var picked = _picked?.From == slot.Index ? " map-picked" : null;
         var home = slot.Kind == MapSlotKind.Home ? " map-board-home" : null;
-        var open = slot.Kind is MapSlotKind.Open or MapSlotKind.Home ? " map-board-open" : null;
+        var open = slot.TakesTile ? " map-board-open" : null;
         return $"map-board-slot{open}{home}{picked}";
     }
 
