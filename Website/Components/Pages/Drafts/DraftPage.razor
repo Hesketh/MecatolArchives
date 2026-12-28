@@ -8,6 +8,7 @@
 @using Hesketh.MecatolArchives.Website.Services
 @implements IDisposable
 @inject DraftClient DraftClient
+@inject CompanionClient CompanionClient
 @inject TileClient TileClient
 @inject IPreferenceStore Preferences
 @inject IDialogService DialogService
@@ -47,13 +48,33 @@ else
         @if (_draft.PlayIdentifier != null)
         {
             <MudAlert Severity="Severity.Success">
-                The game has started. <MudLink Href="@($"games/{_draft.PlayIdentifier}")">See the game</MudLink>
+                The game has started
             </MudAlert>
-            @if (_draft.CompanionLink != null)
-            {
-                <MudButton Class="mt-3" Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                           OnClick="OpenCompanion">Open companion</MudButton>
-            }
+            <MudGrid Class="mt-1" Spacing="2">
+                @if (_draft.CompanionLink != null)
+                {
+                    <MudItem xs="12" sm="6">
+                        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.TouchApp" OnClick="OpenCompanion">Player companion</MudButton>
+                    </MudItem>
+                    @* This link can change anything about the game, so only admins are given it *@
+                    @if (Authenticated && _access != null)
+                    {
+                        <MudItem xs="12" sm="6">
+                            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                                       StartIcon="@Icons.Material.Filled.TabletAndroid" Href="@($"companion/{_access.ControlLink}/control")">Tablet companion</MudButton>
+                        </MudItem>
+                    }
+                    <MudItem xs="12" sm="6">
+                        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Tv" Href="@($"companion/{_draft.CompanionLink}/tv")" Target="_blank">TV display</MudButton>
+                    </MudItem>
+                }
+                <MudItem xs="12" sm="6">
+                    <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                               StartIcon="@Icons.Material.Filled.Article" Href="@($"games/{_draft.PlayIdentifier}")">Game page</MudButton>
+                </MudItem>
+            </MudGrid>
         }
         else if (_draft.CurrentPlayer is { } current)
         {
@@ -97,8 +118,7 @@ else
         <MudText>Played to @_draft.PointGoal points, with version @_draft.RulesVersion.ToString("0.0##") of the rules</MudText>
         @foreach (var (heading, names) in new[]
                   {
-                      ("Variants", _draft.Variants.Select(x => x.Name)), ("House rules", _draft.HouseRules.Select(x => x.Name)),
-                      ("Galactic events", _draft.GalacticEvents.Select(x => x.Name))
+                      ("Variants", _draft.Variants.Select(x => x.Name)), ("House rules", _draft.HouseRules.Select(x => x.Name))
                   })
         {
             @if (names.Any())
@@ -107,6 +127,23 @@ else
             }
         }
     </MudPaper>
+
+    @if (_draft.GalacticEvents.Count > 0)
+    {
+        <MudPaper Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-2">GALACTIC EVENTS</MudText>
+            @foreach (var galacticEvent in _draft.GalacticEvents)
+            {
+                <div @key="galacticEvent.Identifier" class="mb-3">
+                    <MudText Typo="Typo.subtitle1"><b>@galacticEvent.Name</b></MudText>
+                    @if (!string.IsNullOrWhiteSpace(galacticEvent.Description))
+                    {
+                        <MudText Typo="Typo.body2" Style="white-space: pre-line">@galacticEvent.Description</MudText>
+                    }
+                </div>
+            }
+        </MudPaper>
+    }
 
     <MudPaper Class="pa-4 mb-4">
         <MudText Typo="Typo.h6" Class="mb-2">MAP</MudText>
@@ -201,6 +238,9 @@ else
     private readonly CancellationTokenSource _closed = new();
     private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
     private Draft? _draft;
+
+    // Only for admins, once the game has started
+    private CompanionAccess? _access;
     private bool _notFound;
     private bool _busy;
 
@@ -236,6 +276,12 @@ else
             await Load();
         }, "Could not load the draft");
         await _loading;
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        // Whether they are an admin can be found out after the draft has loaded
+        return LoadAccess();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -321,13 +367,27 @@ else
         catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             _notFound = true;
+            return;
         }
+
+        await LoadAccess();
+    }
+
+    private async Task LoadAccess()
+    {
+        if (!Authenticated || _access != null || _draft is not { PlayIdentifier: { } play, CompanionLink: not null }) return;
+
+        // The rest of the page does not depend on it
+        await Snackbar.TryAsync(async () => _access = await CompanionClient.GetAccessAsync(play), "Could not load the tablet companion");
     }
 
     private void Show(Draft draft)
     {
         // An answer that was slow to arrive must not undo a later one
         if (draft.Revision < _draft?.Revision) return;
+
+        // The draft can be started again after its game is deleted
+        if (draft.PlayIdentifier != _draft?.PlayIdentifier) _access = null;
 
         _draft = draft;
         _mapText = draft.BuildMap();
@@ -375,12 +435,13 @@ else
 
     private async Task Undo()
     {
-        var last = _draft!.Picks[^1];
-        var player = _draft.PlayerAt(last.Number).Name;
-        if (await DialogService.ShowMessageBox("Undo", $"Undo {player} picking {Describe(last)}?", "Undo", "Cancel") != true)
+        // More than one if the latest were made by themselves
+        var undone = _draft!.FindPicksToUndo();
+        var picks = string.Join(", and ", undone.Select(x => $"{_draft.PlayerAt(x.Number).Name} picking {Describe(x)}"));
+        if (await DialogService.ShowMessageBox("Undo", $"Undo {picks}?", "Undo", "Cancel") != true)
             return;
 
-        await Change(() => DraftClient.UndoAsync(Identifier, last.Number), "Could not undo the pick");
+        await Change(() => DraftClient.UndoAsync(Identifier, undone[0].Number), "Could not undo the pick");
     }
 
     private async Task Start()

@@ -163,6 +163,37 @@ public sealed class Draft : IEntity
         return TakenBy(pick.Category, pick.Value) == null ? null : "That has already been picked";
     }
 
+    /// <returns>The pick that whoever's turn it is has to make, or null if they have a choice</returns>
+    public DraftPick? FindOnlyPick()
+    {
+        if (CurrentPlayer is not { } player) return null;
+
+        var number = Picks.Count + 1;
+        var possible = Categories.SelectMany(category => category == DraftCategory.Faction
+                ? Factions.Select(x => new DraftPick(number, player.Identifier, category, 0, x.Identifier))
+                : Enumerable.Range(1, CountOf(category)).Select(x => new DraftPick(number, player.Identifier, category, x, null)))
+            .Where(x => FindProblem(x) == null).Take(2).ToList();
+        return possible.Count == 1 ? possible[0] : null;
+    }
+
+    /// <summary>
+    /// The latest pick, and those before it back to the last one that was a choice. Without those, the draft would be
+    /// left waiting for a pick that is otherwise made by itself.
+    /// </summary>
+    /// <returns>The latest first, or nothing if there are no picks</returns>
+    public IReadOnlyList<DraftPick> FindPicksToUndo()
+    {
+        var undone = new List<DraftPick>();
+        var before = (Draft)MemberwiseClone();
+        while (before.Picks.Count > 0 && (undone.Count == 0 || before.FindOnlyPick() != null))
+        {
+            undone.Add(before.Picks[^1]);
+            before.Picks = before.Picks.SkipLast(1).ToList();
+        }
+
+        return undone;
+    }
+
     /// <summary>
     /// Where the home system of each position is in the map string, in the order of the positions
     /// </summary>

@@ -176,7 +176,7 @@ public sealed class DraftController : ControllerBase
     }
 
     /// <summary>
-    /// Makes a pick for whoever's turn it is
+    /// Makes a pick for whoever's turn it is, along with any after it that leave no choice
     /// </summary>
     [HttpPost("{identifier}/picks")]
     [AllowAnonymous]
@@ -186,20 +186,15 @@ public sealed class DraftController : ControllerBase
         if (entity == null) return NotFound();
         if (entity.ToTransfer().FindProblem(pick) is { } problem) return Conflict(problem);
 
-        var faction = pick.Category == DraftCategory.Faction;
-        entity.Picks.Add(new DBM.DraftPick
-        {
-            Number = pick.Number,
-            Category = (int)pick.Category,
-            Value = faction ? 0 : pick.Value,
-            FactionIdentifier = faction ? pick.FactionIdentifier : null
-        });
+        for (var next = pick; next != null; next = entity.ToTransfer().FindOnlyPick())
+            entity.Picks.Add(ToEntity(next));
 
         return await TrySaveAsync(entity) ? entity.ToTransfer() : Conflict(MovedOn);
     }
 
     /// <summary>
-    /// Takes back a pick, which must be the latest so that nothing that followed from it is left behind
+    /// Takes back a pick, which must be the latest so that nothing that followed from it is left behind. If there was no
+    /// choice but to make it, then so are those before it, back to the last one that was a choice.
     /// </summary>
     [HttpDelete("{identifier}/picks/{number:int}")]
     public async Task<IActionResult> DeletePick(Guid identifier, int number)
@@ -208,10 +203,11 @@ public sealed class DraftController : ControllerBase
         if (entity == null) return NotFound();
         if (entity.PlayIdentifier != null) return Conflict("The game has already been started");
 
-        var latest = entity.Picks.MaxBy(x => x.Number);
-        if (latest == null || latest.Number != number) return Conflict(MovedOn);
+        var undone = entity.ToTransfer().FindPicksToUndo();
+        if (undone.Count == 0 || undone[0].Number != number) return Conflict(MovedOn);
 
-        entity.Picks.Remove(latest);
+        foreach (var pick in undone)
+            entity.Picks.Remove(entity.Picks.First(x => x.Number == pick.Number));
         return await TrySaveAsync(entity) ? Ok() : Conflict(MovedOn);
     }
 
@@ -287,6 +283,18 @@ public sealed class DraftController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok();
+    }
+
+    private static DBM.DraftPick ToEntity(DraftPick pick)
+    {
+        var faction = pick.Category == DraftCategory.Faction;
+        return new DBM.DraftPick
+        {
+            Number = pick.Number,
+            Category = (int)pick.Category,
+            Value = faction ? 0 : pick.Value,
+            FactionIdentifier = faction ? pick.FactionIdentifier : null
+        };
     }
 
     /// <returns>False if somebody else changed the draft at the same time, in which case nothing is saved</returns>

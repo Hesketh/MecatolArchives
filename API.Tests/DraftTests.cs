@@ -183,6 +183,59 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Picks_without_a_choice_are_made_by_themselves()
+    {
+        var draft = await Drafts.CreateAsync(await NewDraft());
+        while (draft.Picks.Count < 7)
+            draft = await Player.PickAsync(draft.Identifier, NextPick(draft));
+        var revision = draft.Revision;
+
+        // The second to last player has two places in the speaker order to pick from, which leaves one for the last
+        draft = await Player.PickAsync(draft.Identifier, new DraftPick(8, draft.CurrentPlayer!.Identifier, DraftCategory.SpeakerOrder, 3, null));
+
+        Assert.True(draft.IsFinished);
+        Assert.Equal(new DraftPick(9, draft.Players[2].Identifier, DraftCategory.SpeakerOrder, 2, null), draft.Picks[^1]);
+        Assert.Equal(revision + 1, draft.Revision);
+        Assert.Equivalent(draft, await Player.GetAsync(draft.Identifier), strict: true);
+
+        // Only taking back the last would leave it waiting to be picked again
+        await AssertFails(HttpStatusCode.Conflict, "The draft has moved on since then", () => Drafts.UndoAsync(draft.Identifier, 8));
+        await Drafts.UndoAsync(draft.Identifier, 9);
+        draft = await Player.GetAsync(draft.Identifier);
+        Assert.Equal(7, draft.Picks.Count);
+        Assert.Equal(draft.Players[1].Identifier, draft.CurrentPlayer!.Identifier);
+
+        // The one before that was a choice
+        await Drafts.UndoAsync(draft.Identifier, 7);
+        Assert.Equal(6, (await Player.GetAsync(draft.Identifier)).Picks.Count);
+    }
+
+    [Fact]
+    public async Task Picks_with_a_choice_of_faction_are_left_to_the_player()
+    {
+        var setup = await NewDraft();
+        setup.FactionIdentifiers.Add((await Factions.CreateAsync(new Post.Faction { Name = "Spare" })).Identifier);
+        var draft = await Drafts.CreateAsync(setup);
+
+        while (draft.Picks.Count < 8)
+        {
+            var next = NextPick(draft);
+            // Factions last, of which there is one more than there are players
+            if (next.Category == DraftCategory.Faction)
+                next = draft.PickOf(next.PersonIdentifier, DraftCategory.SpeakerOrder) != null ? next : next with
+                {
+                    Category = DraftCategory.SpeakerOrder, FactionIdentifier = null,
+                    Value = Enumerable.Range(1, 3).First(x => draft.TakenBy(DraftCategory.SpeakerOrder, x) == null)
+                };
+            draft = await Player.PickAsync(draft.Identifier, next);
+        }
+
+        Assert.Equal(8, draft.Picks.Count);
+        Assert.Null(draft.FindOnlyPick());
+        Assert.True((await Player.PickAsync(draft.Identifier, NextPick(draft))).IsFinished);
+    }
+
+    [Fact]
     public async Task Only_one_of_two_picks_at_the_same_time_is_made()
     {
         var draft = await Drafts.CreateAsync(await NewDraft());
