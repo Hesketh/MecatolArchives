@@ -1,0 +1,102 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+
+@* The laws in play, any of which can be repealed or changed, and putting one into play without a vote *@
+@if (_adding && _law == null)
+{
+    <CompanionStep>
+        <ChildContent><LetterPicker Items="Laws" @bind-Chosen="_chosen"/></ChildContent>
+        <Foot>
+            <button type="button" class="key" @onclick="Close">Back</button>
+            @if (Choice == AgendaChoice.ForOrAgainst)
+            {
+                <button type="button" class="key key-main" disabled="@(!CanChange || _chosen == null)" @onclick="@(() => Enact(null))">Add law</button>
+            }
+            else
+            {
+                <button type="button" class="key key-main" @onclick="@(() => _electing = _chosen)">Choose what it elects</button>
+            }
+        </Foot>
+    </CompanionStep>
+}
+else
+{
+    <CompanionStep>
+        <ChildContent>
+            @if (State.Laws.Count == 0)
+            {
+                <p>There are no laws in play</p>
+            }
+            <CompanionLaws State="State" IsPlaying="true" CanChange="CanChange" Act="Act" Edit="Change"/>
+        </ChildContent>
+        <Foot><button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="@(() => _adding = true)">Add law</button></Foot>
+    </CompanionStep>
+}
+@if (_electing != null || _law != null)
+{
+    <div class="panel-over">
+        <CompanionStep>
+            <ChildContent>
+                <p><b>@(_law?.Name ?? _electing!.Name)</b></p>
+                <ElectionPicker State="State" Catalogue="Catalogue" Choice="@(_law?.Choice ?? Choice)" @bind-Value="_elected"/>
+            </ChildContent>
+            <Foot>
+                <button type="button" class="key" @onclick="Close">Cancel</button>
+                <button type="button" class="key key-main" disabled="@(!CanChange || string.IsNullOrWhiteSpace(_elected))" @onclick="Confirm">Confirm @_elected</button>
+            </Foot>
+        </CompanionStep>
+    </div>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    private bool _adding;
+    private PickItem? _chosen;
+    private PickItem? _electing;
+    private CompanionLaw? _law;
+    private string? _elected;
+
+    private List<PickItem> Laws => Catalogue.FindAgendas(State).Where(x => x.Type == AgendaType.Law)
+        .Select(x => new PickItem(x.Name, AgendaHelper.Describe(x.Choice), AgendaHelper.DescribeLaw(x), x.Identifier)).ToList();
+
+    private AgendaChoice Choice => Catalogue.Agendas.FirstOrDefault(x => x.Identifier == _chosen?.Identifier)?.Choice ?? AgendaChoice.ForOrAgainst;
+
+    private void Close()
+    {
+        _adding = false;
+        (_chosen, _electing, _law, _elected) = (null, null, null, null);
+    }
+
+    private Task Change(CompanionLaw law)
+    {
+        _law = law;
+        _elected = law.Owner?.Person.Name ?? law.Elected;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Enact(string? elected)
+    {
+        var next = new CompanionEvent(0, CompanionEventKind.EnactLaw, AgendaType: AgendaType.Law, AgendaIdentifier: _chosen!.Identifier, Elected: elected);
+        Close();
+        await Act(next);
+    }
+
+    private async Task Confirm()
+    {
+        if (_law == null)
+        {
+            await Enact(_elected);
+            return;
+        }
+
+        var next = new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: _law.Number, Elected: _elected);
+        Close();
+        await Act(next);
+    }
+}

@@ -270,6 +270,34 @@ public sealed class MigrationTests
         Assert.Equal((10u, 1.0), (draft.PointGoal, draft.RulesVersion));
     }
 
+    [Fact]
+    public async Task Companions_that_were_already_there_each_get_a_control_link()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancel);
+        var options = new DbContextOptionsBuilder<MecatolArchivesDbContext>()
+            .UseSqlite(connection, x => x.MigrationsAssembly("DB.Migrations.Sqlite")).Options;
+        await using var db = new MecatolArchivesDbContext(options);
+        await db.GetService<IMigrator>().MigrateAsync("MapTags", cancel);
+        for (var i = 0; i < 2; i++)
+        {
+            var play = Guid.NewGuid();
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO Plays (Identifier, UtcDate, RulesVersion, PointGoal, Status) VALUES ({play}, {DateTime.UtcNow}, 1.0, 10, 1)", cancel);
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO Companions (PlayIdentifier, Link, ShownOnDraft, Revision) VALUES ({play}, {Guid.NewGuid()}, 1, 0)", cancel);
+        }
+
+        await db.Database.MigrateAsync(cancel);
+
+        var links = await db.Companions.Select(x => x.ControlLink).ToListAsync(cancel);
+        Assert.Equal(2, links.Distinct().Count());
+        Assert.DoesNotContain(Guid.Empty, links);
+        // Kept in the way that they are looked up by
+        foreach (var link in links) Assert.True(await db.Companions.AnyAsync(x => x.ControlLink == link, cancel));
+    }
+
     /// <summary>
     /// Adds an expansion with SQL, as later columns are not there yet
     /// </summary>

@@ -20,6 +20,7 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     /// <summary>
     /// A game in progress, where seats and the speaker order were picked in opposite orders
     /// </summary>
+    /// <returns>The draft, and the link that lets anything be changed</returns>
     private async Task<(Draft Draft, Guid Link)> StartGame(int players = 3)
     {
         var setup = new Post.Draft { Name = "Draft", Kind = DraftKind.Premade };
@@ -46,8 +47,9 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
 
         await Drafts.StartAsync(draft.Identifier);
         draft = await Drafts.GetAsync(draft.Identifier);
-        await Do(draft.CompanionLink!.Value, CompanionEventKind.StartGame, null);
-        return (draft, draft.CompanionLink!.Value);
+        var link = (await Companions.GetAccessAsync(draft.PlayIdentifier!.Value)).ControlLink;
+        await Do(link, CompanionEventKind.StartGame, null);
+        return (draft, link);
     }
 
     private async Task<Companion> Do(Guid link, CompanionEventKind kind, Guid? person, int value = 0, string? text = null)
@@ -144,12 +146,22 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
             Assert.DoesNotContain(draft.Identifier.ToString(), text, StringComparison.OrdinalIgnoreCase);
         }
 
+        // Only those that control the game can see the link for the others
+        var shared = (await Drafts.GetAsync(draft.Identifier)).CompanionLink!.Value;
+        Assert.NotEqual(link, shared);
+        Assert.Equal(shared, (await Player.GetAsync(link)).PlayerLink);
+        Assert.Null((await Player.GetAsync(shared)).PlayerLink);
+        foreach (var address in new[] { "plays", $"plays/{play}", $"plays/{play}/companion" })
+            Assert.DoesNotContain(shared.ToString(), await Http.GetStringAsync(address, cancel), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(link.ToString(), await Http.GetStringAsync($"companions/{shared}", cancel), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(link.ToString(), await Http.GetStringAsync($"drafts/{draft.Identifier}", cancel), StringComparison.OrdinalIgnoreCase);
+
         // The identifier of the game is not a way in
         await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetAsync(play));
         await AssertFails(HttpStatusCode.Unauthorized, null, () => Player.GetAccessAsync(play));
         await AssertFails(HttpStatusCode.Unauthorized, null, () => Player.ResetLinkAsync(play));
         await AssertFails(HttpStatusCode.Unauthorized, null, () => Player.SetShownOnDraftAsync(play, false));
-        Assert.Equal(new CompanionAccess(link, true), await Companions.GetAccessAsync(play));
+        Assert.Equal(new CompanionAccess(shared, link, true), await Companions.GetAccessAsync(play));
     }
 
     [Fact]
@@ -161,14 +173,91 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
         await Companions.ResetLinkAsync(play);
 
         await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetAsync(link));
+        await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetAsync(draft.CompanionLink!.Value));
         await AssertFails(HttpStatusCode.NotFound, null, () => Player.GetRevisionAsync(link));
         var replaced = (await Drafts.GetAsync(draft.Identifier)).CompanionLink!.Value;
         Assert.NotEqual(link, replaced);
         await PickCards(replaced);
+        Assert.Equal(replaced, (await Player.GetAsync((await Companions.GetAccessAsync(play)).ControlLink)).PlayerLink);
 
         await Companions.SetShownOnDraftAsync(play, false);
         Assert.Null((await Drafts.GetAsync(draft.Identifier)).CompanionLink);
         await Player.GetAsync(replaced);
+    }
+
+    [Fact]
+    public async Task Players_can_only_do_what_belongs_to_their_own_turn()
+    {
+        const string onlyControl = "Only whoever controls the game can do that";
+        var (draft, control) = await StartGame();
+        var link = draft.CompanionLink!.Value;
+        var companion = await PickCards(link);
+        var state = companion.Replay();
+        var (current, other) = (state.Current!.Identifier, state.Players.First(x => x != state.Current).Identifier);
+
+        foreach (var kind in new[] { CompanionEventKind.PauseGame, CompanionEventKind.Eliminate, CompanionEventKind.BecomeSpeaker })
+            await AssertFails(HttpStatusCode.Conflict, onlyControl, () => Do(link, kind, state.Players.First(x => x != state.Speaker).Identifier));
+        await AssertFails(HttpStatusCode.Conflict, onlyControl, () => Score(current, 1, PointSource.Imperial));
+        await AssertFails(HttpStatusCode.Conflict, onlyControl, () => Score(current, 3, PointSource.Other));
+        await AssertFails(HttpStatusCode.Conflict, onlyControl, () => Score(other, 1, PointSource.Custodians));
+        await AssertFails(HttpStatusCode.Conflict, null, () => Do(link, CompanionEventKind.TacticalAction, other));
+
+        await Score(current, 1, PointSource.Custodians);
+        await Do(link, CompanionEventKind.TacticalAction, current);
+        await Do(link, CompanionEventKind.EndTurn, current);
+
+        // Whoever ended their turn can take that back, until something else happens
+        companion = await Player.GetAsync(link);
+        Assert.Equal(current, companion.FindWhoCanUndo());
+        await Player.UndoAsync(link, companion.Events.Count);
+        await Do(control, CompanionEventKind.PauseGame, null);
+        await AssertFails(HttpStatusCode.Conflict, "Only whoever controls the game can undo that",
+            () => Player.UndoAsync(link, companion.Events.Count - 1));
+        await Player.UndoAsync(control, companion.Events.Count - 1);
+
+        async Task<Companion> Score(Guid person, int points, PointSource source) => await Player.AddAsync(link,
+            new CompanionEvent((await Player.GetAsync(link)).Events.Count + 1, CompanionEventKind.Score, person, points, Source: source));
+    }
+
+    [Fact]
+    public async Task Players_can_finish_what_a_strategy_card_asks_of_them()
+    {
+        var (draft, control) = await StartGame();
+        var link = draft.CompanionLink!.Value;
+        var objective = await AdminClients.GetRequiredService<PublicObjectiveClient>()
+            .CreateAsync(new Post.PublicObjective { Name = "Expand Borders", Points = 1 });
+        await AssertFails(HttpStatusCode.Conflict, null, () => Add(new CompanionEvent(0, CompanionEventKind.RevealObjective, ObjectiveIdentifier: objective.Identifier)));
+        await Player.AddAsync(control, new CompanionEvent(2, CompanionEventKind.RevealObjective, ObjectiveIdentifier: objective.Identifier));
+
+        // Imperial and Politics for whoever goes first and last
+        var state = (await Player.GetAsync(link)).Replay();
+        for (var i = 0; state.Phase == CompanionPhase.Strategy; i++)
+            state = (await Do(link, CompanionEventKind.PickCard, state.Current!.Identifier, new[] { 3, 8, 1, 2, 4, 5 }[i])).Replay();
+        while (state.Phase == CompanionPhase.Action && state.Players.Any(x => x.UsedCards.Count < x.Cards.Count))
+        {
+            var current = state.Current!;
+            var card = current.Cards.Except(current.UsedCards).First();
+            state = (await Do(link, CompanionEventKind.StrategicAction, current.Identifier, card)).Replay();
+            if (state.IsChoosingSpeaker)
+            {
+                await Do(link, CompanionEventKind.BecomeSpeaker, state.Players.First(x => x != state.Speaker).Identifier);
+            }
+            else if (state.IsDoingPrimary)
+            {
+                await Add(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.PublicObjective, ObjectiveIdentifier: objective.Identifier));
+                await Add(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.Imperial));
+                await AssertFails(HttpStatusCode.Conflict, null, () =>
+                    Add(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, 1, Source: PointSource.Imperial)));
+                await Do(link, CompanionEventKind.CompletePrimary, current.Identifier);
+            }
+
+            state = (await Do(link, CompanionEventKind.EndTurn, current.Identifier)).Replay();
+        }
+
+        Assert.Equal(2, state.Players.Max(x => x.Points));
+
+        async Task<Companion> Add(CompanionEvent next) =>
+            await Player.AddAsync(link, next with { Number = (await Player.GetAsync(link)).Events.Count + 1 });
     }
 
     [Fact]

@@ -500,13 +500,7 @@
     width: min(500px, 92vw);
 }
 
-/* The companion, which is mostly used on phones */
-.companion-buttons {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
+/* The companion, with the rest of what its pages use in companion.css */
 .numpad {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -552,109 +546,6 @@
 .strategy-card-6 { --card: #3a86d8; }
 .strategy-card-7 { --card: #3a51b8; }
 .strategy-card-8 { --card: #8a45b8; }
-
-/* Everything that is pressed while playing is large enough for a finger */
-.companion-buttons > .mud-button-root, .companion-touch > .mud-button-root {
-    min-height: 48px;
-}
-
-.companion-buttons > .mud-button-root.mud-button-filled, .companion-buttons > .mud-button-root.mud-button-outlined {
-    min-height: 60px;
-}
-
-/* The actions to choose from, all of the same size: below each other on phones, and otherwise beside each other */
-.companion-actions {
-    display: grid;
-    grid-auto-rows: 1fr;
-    gap: 10px;
-}
-
-.companion-action.mud-button-root {
-    --action: color-mix(in srgb, var(--card, #64748b) 72%, black);
-    min-height: 72px;
-    padding: 10px 16px;
-    border-radius: 10px;
-    background-color: var(--action);
-    color: white;
-    font-size: 1.15rem;
-    font-weight: bold;
-    line-height: 1.2;
-    touch-action: manipulation;
-}
-
-/* Touch screens would keep the look of hovering after a press */
-@media (hover: hover) {
-    .companion-action.mud-button-root:hover {
-        background-color: color-mix(in srgb, var(--action) 88%, white);
-    }
-}
-
-.companion-action .mud-button-label {
-    justify-content: flex-start;
-    gap: 16px;
-}
-
-.companion-action-circle {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: white;
-    color: var(--action);
-    font-size: 1.75rem;
-    line-height: 1;
-}
-
-@media (min-width: 720px) {
-    .companion-actions {
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-    }
-
-    .companion-action.mud-button-root {
-        min-height: 128px;
-        padding: 12px 8px;
-    }
-
-    .companion-action .mud-button-label {
-        flex-direction: column;
-        justify-content: center;
-        gap: 10px;
-    }
-}
-
-/* What has just been done, until the turn is ended */
-.companion-pressed {
-    padding: 12px 16px;
-    border-inline-start: 4px solid var(--mud-palette-primary);
-    background: rgba(128, 128, 128, 0.2);
-}
-
-.companion-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 8px;
-}
-
-.companion-card .mud-button-label {
-    justify-content: flex-start;
-    gap: 10px;
-    min-height: 44px;
-    text-align: start;
-    text-transform: none;
-}
-
-.companion-card small {
-    display: block;
-}
-
-.companion-initiative {
-    font-size: 1.5rem;
-    font-weight: bold;
-}
 
 .companion-colour {
     flex-shrink: 0;

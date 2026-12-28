@@ -1,0 +1,14 @@
+@* What has to be done now, with the button that moves the game on always being in the same place *@
+<div class="step">
+    <div class="step-body">@ChildContent</div>
+    @if (Foot != null)
+    {
+        <div class="step-foot">@Foot</div>
+    }
+</div>
+
+@code
+{
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Foot { get; set; }
+}

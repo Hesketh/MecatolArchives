@@ -9,9 +9,15 @@ public class Companion
     public virtual Play Play { get; set; } = null!;
 
     /// <summary>
-    /// Knowing this is all that it takes to change the game, so it is never given out along with the game
+    /// Knowing this is all that it takes for players to do what they can on their own turn, so it is never given out
+    /// along with the game
     /// </summary>
     public Guid Link { get; set; }
+
+    /// <summary>
+    /// Knowing this is all that it takes to change anything about the game, so only admins are given it
+    /// </summary>
+    public Guid ControlLink { get; set; }
 
     /// <summary>
     /// Whether the page of the draft leads to the companion

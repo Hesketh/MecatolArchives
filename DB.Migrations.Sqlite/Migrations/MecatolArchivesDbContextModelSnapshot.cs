@@ -315,6 +315,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<Guid>("PlayIdentifier")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("ControlLink")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("Link")
                         .HasColumnType("TEXT");
 
@@ -326,6 +329,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("PlayIdentifier");
+
+                    b.HasIndex("ControlLink")
+                        .IsUnique();
 
                     b.HasIndex("Link")
                         .IsUnique();

@@ -265,6 +265,7 @@ public sealed class DraftController : ControllerBase
         {
             Play = play,
             Link = Guid.NewGuid(),
+            ControlLink = Guid.NewGuid(),
             Seats = entity.Players.Select(x => new DBM.CompanionSeat
             {
                 Seat = draft.PickOf(x.PersonIdentifier, DraftCategory.Position)!.Value,

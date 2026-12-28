@@ -10,8 +10,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Hesketh.MecatolArchives.API.Controllers;
 
 /// <remarks>
-/// Players do not log in, so anybody that has been given the link of a companion can change it. Anybody at all can see
-/// it by its game, so that must never give away the link.
+/// Players do not log in, so anybody that has been given the link of a companion can do what the player whose turn it is
+/// can. The control link lets anything be changed, without having to stay logged in for a whole game. Anybody at all can
+/// see a companion by its game, so that must never give away either link.
 /// </remarks>
 [ApiController]
 [Authorize(Policy = AuthPolicies.Admin)]
@@ -31,7 +32,9 @@ public sealed class CompanionController : ControllerBase
     public async Task<ActionResult<Data.Companion>> Get(Guid link)
     {
         var companion = await LoadAsync(link);
-        return companion == null ? NotFound() : companion.ToTransfer();
+        if (companion == null) return NotFound();
+
+        return ToTransfer(companion, link);
     }
 
     /// <returns>A number that is different after every change, to find out cheaply whether there has been one</returns>
@@ -39,7 +42,7 @@ public sealed class CompanionController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<int>> GetRevision(Guid link)
     {
-        var revision = await _db.Companions.Where(x => x.Link == link)
+        var revision = await _db.Companions.Where(x => x.Link == link || x.ControlLink == link)
             .Select(x => (int?)x.Revision).FirstOrDefaultAsync();
         return revision == null ? NotFound() : revision.Value;
     }
@@ -62,6 +65,8 @@ public sealed class CompanionController : ControllerBase
         if (next.Kind is CompanionEventKind.DiscardLaw or CompanionEventKind.ChangeLaw)
             next = next with { Text = companion.Replay().FindLaw(next.Value)?.Name };
         if (companion.FindProblem(next) is { } problem) return Conflict(problem);
+        if (link != entity.ControlLink && companion.FindPlayerProblem(next) is { } playerProblem)
+            return Conflict(playerProblem);
 
         entity.Events.Add(new DBM.CompanionEvent
         {
@@ -79,7 +84,7 @@ public sealed class CompanionController : ControllerBase
         });
         entity.ApplyToPlay();
 
-        return await TrySaveAsync(entity) ? entity.ToTransfer() : Conflict(MovedOn);
+        return await TrySaveAsync(entity) ? ToTransfer(entity, link) : Conflict(MovedOn);
     }
 
     /// <summary>
@@ -94,7 +99,10 @@ public sealed class CompanionController : ControllerBase
         if (entity == null) return NotFound();
         if (entity.Play.Status != (int)PlayStatus.InProgress) return Conflict("The game is not in progress");
 
-        if (entity.ToTransfer().FindLastToUndo()?.Number != number) return Conflict(MovedOn);
+        var companion = entity.ToTransfer();
+        if (companion.FindLastToUndo()?.Number != number) return Conflict(MovedOn);
+        if (link != entity.ControlLink && companion.FindWhoCanUndo() == null)
+            return Conflict("Only whoever controls the game can undo that");
 
         TakeBack(entity, number);
         entity.ApplyToPlay();
@@ -110,6 +118,7 @@ public sealed class CompanionController : ControllerBase
     {
         var link = await _db.Companions.Where(x => x.PlayIdentifier == identifier)
             .Select(x => (Guid?)x.Link).FirstOrDefaultAsync();
+        // By the link for players, as the control link would give that one away
         return link == null ? NotFound() : await Get(link.Value);
     }
 
@@ -117,11 +126,11 @@ public sealed class CompanionController : ControllerBase
     public async Task<ActionResult<CompanionAccess>> GetAccess(Guid identifier)
     {
         var companion = await _db.Companions.FirstOrDefaultAsync(x => x.PlayIdentifier == identifier);
-        return companion == null ? NotFound() : new CompanionAccess(companion.Link, companion.ShownOnDraft);
+        return companion == null ? NotFound() : new CompanionAccess(companion.Link, companion.ControlLink, companion.ShownOnDraft);
     }
 
     /// <summary>
-    /// Replaces the link, so that those who only have the old one can no longer change the game
+    /// Replaces both links, so that those who only have the old ones can no longer change the game
     /// </summary>
     [HttpPost("plays/{identifier}/companion/reset-link")]
     public async Task<IActionResult> ResetLink(Guid identifier)
@@ -130,6 +139,7 @@ public sealed class CompanionController : ControllerBase
         if (companion == null) return NotFound();
 
         companion.Link = Guid.NewGuid();
+        companion.ControlLink = Guid.NewGuid();
         return await TrySaveAsync(companion) ? Ok() : Conflict(MovedOn);
     }
 
@@ -242,9 +252,19 @@ public sealed class CompanionController : ControllerBase
         return !_db.Companions.AsNoTracking().Any(x => x.PlayIdentifier == entity.PlayIdentifier && x.Revision == known);
     }
 
+    /// <param name="link">What was used to get to it</param>
+    private static Data.Companion ToTransfer(DBM.Companion entity, Guid link)
+    {
+        var companion = entity.ToTransfer();
+        if (link == entity.ControlLink) companion.PlayerLink = entity.Link;
+        return companion;
+    }
+
+    /// <param name="link">Either of its links</param>
     private async Task<DBM.Companion?> LoadAsync(Guid link)
     {
-        var companion = await _db.Companions.Include(x => x.Play).FirstOrDefaultAsync(x => x.Link == link);
+        var companion = await _db.Companions.Include(x => x.Play)
+            .FirstOrDefaultAsync(x => x.Link == link || x.ControlLink == link);
         if (companion == null) return null;
 
         // One at a time, as together they would give a row for every combination

@@ -320,6 +320,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<Guid>("PlayIdentifier")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("ControlLink")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("Link")
                         .HasColumnType("uniqueidentifier");
 
@@ -331,6 +334,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                         .HasColumnType("bit");
 
                     b.HasKey("PlayIdentifier");
+
+                    b.HasIndex("ControlLink")
+                        .IsUnique();
 
                     b.HasIndex("Link")
                         .IsUnique();

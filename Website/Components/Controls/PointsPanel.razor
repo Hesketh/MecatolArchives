@@ -1,0 +1,154 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+
+@* Points outside of the status phase, and anything else that can happen to a player at any time *@
+<CompanionStep>
+    <ChildContent>
+        <div class="chips" role="group" aria-label="Player">
+            @foreach (var player in State.Players.Where(x => !x.Eliminated))
+            {
+                <button type="button" @key="player.Identifier" class="@($"key {(player.Identifier == _player ? "key-on" : null)}")" aria-pressed="@(player.Identifier == _player ? "true" : "false")"
+                        @onclick="@(() => ChoosePlayer(player.Identifier))">@player.Person.Name</button>
+            }
+        </div>
+        <div class="chips" role="group" aria-label="For">
+            @foreach (var source in Sources)
+            {
+                <button type="button" @key="source" class="@($"key {(source == _source ? "key-on" : null)}")" aria-pressed="@(source == _source ? "true" : "false")"
+                        @onclick="@(() => ChooseSource(source))">@CompanionHelper.Describe(source)</button>
+            }
+        </div>
+        @if (_source == PointSource.PublicObjective && !_unlisted)
+        {
+            <div class="choices choices-many">
+                @foreach (var objective in State.Objectives.Where(x => x.ScoredBy.All(y => y.Identifier != _player)))
+                {
+                    <button type="button" @key="objective.Identifier" class="@($"key {(_objective == objective.Identifier ? "key-on" : null)}")" aria-pressed="@(_objective == objective.Identifier ? "true" : "false")"
+                            @onclick="@(() => ChoosePublic(objective))"><span>@objective.Name</span><small>@objective.Points VP</small></button>
+                }
+                <button type="button" class="key" @onclick="@(() => _unlisted = true)">Not listed</button>
+            </div>
+        }
+        else if (_source == PointSource.SecretObjective && !_unlisted)
+        {
+            <LetterPicker Items="Secrets" @bind-Chosen="_secret" Unlisted="@(() => { _unlisted = true; _points = 1; })"/>
+        }
+        else
+        {
+            <div class="chips" role="group" aria-label="Points">
+                @foreach (var points in Choices)
+                {
+                    <button type="button" @key="points" class="@($"key {(points == _points ? "key-on" : null)}")" aria-pressed="@(points == _points ? "true" : "false")"
+                            @onclick="@(() => _points = points)">@points.ToString("+0;-0")</button>
+                }
+            </div>
+            <label class="typed">
+                <span>Note (optional)</span>
+                <input type="text" maxlength="@CompanionEvent.MaxTextLength" @bind="_note" @bind:event="oninput"/>
+            </label>
+        }
+    </ChildContent>
+    <Foot>
+        @if (_eliminating)
+        {
+            <span class="step-ask">Is @Name out of the game?</span>
+            <button type="button" class="key" @onclick="@(() => _eliminating = false)">No</button>
+            <button type="button" class="key key-main key-danger" disabled="@(!CanChange)" @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Eliminate, _player)))">Eliminate @Name</button>
+        }
+        else
+        {
+            <button type="button" class="key" disabled="@(!CanChange || State.Players.Count(x => !x.Eliminated) == 1)" @onclick="@(() => _eliminating = true)">Eliminate</button>
+            <button type="button" class="key" disabled="@(!CanChange || !State.CanChangeSpeaker || State.Speaker.Identifier == _player)"
+                    @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.BecomeSpeaker, _player)))">Make speaker</button>
+            <button type="button" class="key key-main" disabled="@(!CanChange || !IsComplete)" @onclick="Record">Record for @Name</button>
+        }
+    </Foot>
+</CompanionStep>
+
+@code
+{
+    // The custodians token has a button of its own
+    private static readonly PointSource[] Sources = Enum.GetValues<PointSource>().Where(x => x != PointSource.Custodians).ToArray();
+
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    /// <summary>Who to have chosen to begin with</summary>
+    [Parameter] public Guid Player { get; set; }
+
+    private Guid _player;
+    private Guid _openedFor;
+    private PointSource _source = PointSource.PublicObjective;
+    private bool _unlisted;
+    private Guid? _objective;
+    private PickItem? _secret;
+    private int? _points;
+    private string? _note;
+    private bool _eliminating;
+
+    private string? Name => State.Players.FirstOrDefault(x => x.Identifier == _player)?.Person.Name;
+
+    private bool IsComplete => _source switch
+    {
+        PointSource.PublicObjective when !_unlisted => _objective != null,
+        PointSource.SecretObjective when !_unlisted => _secret != null,
+        _ => _points != null
+    };
+
+    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State)
+        .Select(x => new PickItem(x.Name, "1 VP", x.Description, x.Identifier)).ToList();
+
+    private int[] Choices => _source switch
+    {
+        PointSource.PublicObjective => [1, 2],
+        PointSource.SecretObjective or PointSource.Imperial => [1],
+        PointSource.SupportForTheThrone => [1, -1],
+        _ => [1, 2, 3, -1, -2, -3]
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_openedFor == Player) return;
+
+        _openedFor = Player;
+        ChoosePlayer(Player);
+    }
+
+    private void ChoosePlayer(Guid player)
+    {
+        _player = player;
+        _eliminating = false;
+        // They may have scored it already
+        _objective = null;
+    }
+
+    private void ChooseSource(PointSource source)
+    {
+        _source = source;
+        _unlisted = false;
+        _objective = null;
+        _secret = null;
+        _points = Choices is [var only] ? only : null;
+    }
+
+    private void ChoosePublic(CompanionObjective objective)
+    {
+        _objective = objective.Identifier;
+        _points = objective.Points;
+    }
+
+    private Task Record()
+    {
+        var objective = _unlisted ? null : _source switch
+        {
+            PointSource.PublicObjective => _objective,
+            PointSource.SecretObjective => _secret?.Identifier,
+            _ => null
+        };
+        return Act(new CompanionEvent(0, CompanionEventKind.Score, _player, _secret != null ? 1 : _points!.Value,
+            objective == null ? _note : null, _source, objective));
+    }
+}

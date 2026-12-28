@@ -30,7 +30,11 @@
             </TitleContent>
             <ChildContent>
                 <PlayLeaderboard Play="@play" />
-                <div class="d-flex justify-end" style="margin: 0 16px 16px">
+                <div class="d-flex flex-wrap justify-end gap-2" style="margin: 0 16px 16px">
+                    @if (Companions.TryGetValue(play.Identifier, out var access))
+                    {
+                        <CompanionLinks Access="access"/>
+                    }
                     <MudButton Href="@GetGameLink(play.Identifier)"
                                Color="Color.Primary"
                                EndIcon="@Icons.Material.Filled.ChevronRight">View game</MudButton>
@@ -44,6 +48,12 @@
 {
     [Parameter] public ICollection<Play> Plays { get; set; } = new List<Play>();
     [Parameter] public bool ReadOnly { get; set; } = false;
+
+    /// <summary>
+    /// The ways into the companions of games, by game. Only for admins, as anybody with a link can change its game.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, CompanionAccess> Companions { get; set; } = new Dictionary<Guid, CompanionAccess>();
+
     [Parameter] public EventCallback<Play> EditPlayPressedAction { get; set; }
     [Parameter] public EventCallback<Play> DeletePlayPressedAction { get; set; }
     

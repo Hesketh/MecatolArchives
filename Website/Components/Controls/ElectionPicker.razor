@@ -1,0 +1,89 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Services
+
+@* Who or what an agenda or a law can elect, which only has to be typed in if it is not known *@
+<div class="election">
+    @if (Outcomes is { } outcomes)
+    {
+        <div class="@($"choices {(outcomes.Count > 4 ? "choices-many" : null)}")">
+            @foreach (var outcome in outcomes)
+            {
+                @Key(outcome)
+            }
+        </div>
+    }
+    else
+    {
+        @if (Voted.Any())
+        {
+            <div class="chips" role="group" aria-label="Already voted for">
+                @foreach (var outcome in Voted)
+                {
+                    @Key(outcome)
+                }
+            </div>
+        }
+        @if (_typing || Listed.Count == 0)
+        {
+            <label class="typed">
+                <span>Outcome</span>
+                <input type="text" maxlength="@CompanionEvent.MaxTextLength" value="@Value" @oninput="@(x => ValueChanged.InvokeAsync(x.Value?.ToString()))"/>
+            </label>
+            @if (Listed.Count > 0)
+            {
+                <button type="button" class="key key-wide" @onclick="@(() => _typing = false)">Back to the list</button>
+            }
+        }
+        else
+        {
+            <LetterPicker Items="Listed" Quick="true" Chosen="Listed.FirstOrDefault(x => x.Name == Value)"
+                          ChosenChanged="@(x => ValueChanged.InvokeAsync(x?.Name))" Unlisted="@(() => _typing = true)"/>
+        }
+    }
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
+    [Parameter, EditorRequired] public AgendaChoice Choice { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>What there are votes for so far</summary>
+    [Parameter] public IEnumerable<string> Voted { get; set; } = [];
+
+    private bool _typing;
+    private AgendaChoice? _listedFor;
+
+    // Kept, as the letters are chosen from them again and again
+    private IReadOnlyList<PickItem> Listed { get; set; } = [];
+
+    // All that there can be, or null if there are too many to have a button for each
+    private IReadOnlyList<string>? Outcomes => Choice switch
+    {
+        AgendaChoice.ForOrAgainst => ["For", "Against"],
+        AgendaChoice.Player => State.Players.Where(x => !x.Eliminated).Select(x => x.Person.Name).Distinct().ToList(),
+        AgendaChoice.StrategyCard => StrategyCard.All.Select(StrategyCard.Name).ToList(),
+        _ => null
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_listedFor != Choice) _typing = false;
+        _listedFor = Choice;
+        Listed = Choice switch
+        {
+            AgendaChoice.Law => State.Laws.Select(x => new PickItem(x.Name)).Distinct().ToList(),
+            AgendaChoice.ScoredSecretObjective => Catalogue.SecretObjectives.Where(x => State.ScoredSecrets.Contains(x.Identifier))
+                .Select(x => new PickItem(x.Name)).ToList(),
+            _ => Catalogue.FindPlanets(Choice).Select(x => new PickItem(x.Name)).ToList()
+        };
+    }
+
+    private RenderFragment Key(string outcome)
+    {
+        return @<button type="button" @key="outcome" class="@($"key {(Value == outcome ? "key-on" : null)}")" aria-pressed="@(Value == outcome ? "true" : "false")"
+                        @onclick="@(() => ValueChanged.InvokeAsync(outcome))">@outcome</button>;
+    }
+}

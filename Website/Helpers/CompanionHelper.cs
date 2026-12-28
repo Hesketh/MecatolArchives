@@ -9,6 +9,27 @@ public static class CompanionHelper
         return $"{phase} phase";
     }
 
+    /// <param name="me">Who is asking, if they are a player</param>
+    /// <returns>What everybody is waiting for</returns>
+    public static string DescribeNext(CompanionState state, Guid? me = null)
+    {
+        if (!state.Started) return "Start the game once everything has been set up";
+        if (state.Paused) return "The game is paused";
+
+        var name = state.Current?.Person.Name;
+        var turn = me != null && state.Current?.Identifier == me ? $"{name}, it is your turn" : $"It is {name}'s turn";
+        return state.Phase switch
+        {
+            CompanionPhase.Strategy => $"{turn} to pick a strategy card",
+            CompanionPhase.Status when state.IsScoring => $"{turn} to score objectives",
+            CompanionPhase.Status => StatusStep.Describe(state.Step),
+            CompanionPhase.Agenda when state.Agenda == null => $"Reveal agenda {state.AgendaNumber} of 2",
+            CompanionPhase.Agenda when state.Current == null => "Everybody has voted",
+            CompanionPhase.Agenda => $"{turn} to vote",
+            _ => turn
+        };
+    }
+
     /// <returns>A line of the history of a game</returns>
     public static string Describe(CompanionEvent happened, Companion companion)
     {
@@ -69,12 +90,6 @@ public static class CompanionHelper
     public static bool IsInGame(Guid? expansion, Play play)
     {
         return expansion == null || play.Expansions.Any(x => x.Identifier == expansion);
-    }
-
-    /// <returns>Whether a public objective is one of those of the game and has not been revealed yet</returns>
-    public static bool CanReveal(PublicObjective objective, Play play, CompanionState state)
-    {
-        return IsInGame(objective.ExpansionIdentifier, play) && state.FindObjective(objective.Identifier) == null;
     }
 
     private static string DescribeScore(CompanionEvent happened, string? name)

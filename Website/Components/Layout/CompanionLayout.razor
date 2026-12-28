@@ -1,0 +1,26 @@
+@using Hesketh.MecatolArchives.Website.Services
+@inherits LayoutComponentBase
+@inject IPreferenceStore Preferences
+
+@* The whole screen is for the game, without the menu of the site *@
+<link href="@Assets["app.css"]" rel="stylesheet" />
+<link href="@Assets["companion.css"]" rel="stylesheet" />
+
+<ThemeProvider DarkMode="_darkMode" />
+<MudProviders />
+
+@Body
+
+@code
+{
+    private bool _darkMode = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // As chosen on the rest of the site
+        if (!firstRender || await Preferences.GetPreferenceAsync("DarkMode", true)) return;
+
+        _darkMode = false;
+        StateHasChanged();
+    }
+}

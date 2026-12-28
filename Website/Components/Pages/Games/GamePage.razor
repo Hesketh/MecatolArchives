@@ -40,8 +40,8 @@ else
                     <div class="d-flex flex-wrap gap-2 mx-sm-4 mt-2">
                         @if (_access != null)
                         {
-                            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" Href="@($"companion/{_access.Link}")">Open companion</MudButton>
-                            <MudButton OnClick="ResetLink">Reset link</MudButton>
+                            <CompanionLinks Access="_access"/>
+                            <MudButton OnClick="ResetLink">Reset links</MudButton>
                             <MudButton OnClick="@(() => ChangeAccess(() => CompanionClient.SetShownOnDraftAsync(PlayIdentifier, !_access.ShownOnDraft)))">
                                 @(_access.ShownOnDraft ? "Hide from draft" : "Show on draft")
                             </MudButton>
@@ -197,8 +197,8 @@ else
 
     private async Task ResetLink()
     {
-        if (await DialogService.ShowMessageBox("Reset link",
-                "The current link will stop working. Players can get the new one from the page of the draft, unless it is hidden there.", "Reset", "Cancel") == true)
+        if (await DialogService.ShowMessageBox("Reset links",
+                "The current links for players, the TV and controlling the game will stop working. Players can get their new one from the page of the draft, unless it is hidden there.", "Reset", "Cancel") == true)
             await ChangeAccess(() => CompanionClient.ResetLinkAsync(PlayIdentifier));
     }
 

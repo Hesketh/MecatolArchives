@@ -1,125 +1,127 @@
-@using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.Website.Helpers
-@inject AgendaClient AgendaClient
-@inject PlayClient PlayClient
-@inject ISnackbar Snackbar
+@using Hesketh.MecatolArchives.Website.Services
 
 @* The agenda phase, in which players vote on two agendas *@
 @if (State.Agenda == null)
 {
-    @if (CanChange)
-    {
-        @if (Available.Any())
-        {
-            <MudAutocomplete T="Agenda" Label="Agenda" @bind-Value="_chosen" SearchFunc="Search" ToStringFunc="@(x => x?.Name)"
-                             MaxItems="null" ResetValueOnEmptyText="true" CoerceText="true"/>
-            @if (_chosen != null)
+    <CompanionStep>
+        <ChildContent>
+            @if (_unlisted)
             {
-                @Effects(_chosen)
+                <div class="choices">
+                    @foreach (var choice in new[] { AgendaChoice.ForOrAgainst, AgendaChoice.Player, AgendaChoice.Other })
+                    {
+                        <button type="button" @key="choice" class="@($"key {(_choice == choice ? "key-on" : null)}")" aria-pressed="@(_choice == choice ? "true" : "false")"
+                                @onclick="@(() => _choice = choice)">@AgendaHelper.Describe(choice)</button>
+                    }
+                    <button type="button" class="@($"key {(_isLaw ? "key-on" : null)}")" aria-pressed="@(_isLaw ? "true" : "false")" @onclick="@(() => _isLaw = !_isLaw)">It is a law</button>
+                </div>
+                <label class="typed">
+                    <span>@(_isLaw ? "Name of the law" : "Name (optional)")</span>
+                    <input type="text" maxlength="@CompanionEvent.MaxTextLength" @bind="_name" @bind:event="oninput"/>
+                </label>
             }
-            <MudButton Class="mt-3 mb-6" Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                       Disabled="@(_chosen == null)" OnClick="RevealChosen">Reveal agenda</MudButton>
-            <MudText Typo="Typo.body2">Or one that is not listed:</MudText>
-        }
-        <MudTextField T="string" Label="@(_isLaw ? "Name of the law" : "Name of the agenda (optional)")" @bind-Value="_name" Immediate="true" MaxLength="CompanionEvent.MaxTextLength"/>
-        <MudCheckBox T="bool" @bind-Value="_isLaw" Label="It is a law" Color="Color.Primary" Class="mb-3"/>
-        <div class="companion-buttons">
-            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="@IsUnnamedLaw" OnClick="@(() => Reveal(AgendaChoice.ForOrAgainst))">Vote for or against</MudButton>
-            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="@IsUnnamedLaw" OnClick="@(() => Reveal(AgendaChoice.Player))">Elect a player</MudButton>
-            <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="@IsUnnamedLaw" OnClick="@(() => Reveal(AgendaChoice.Other))">Elect something else</MudButton>
-        </div>
-    }
+            else
+            {
+                <LetterPicker Items="Agendas" @bind-Chosen="_chosen" Unlisted="@(() => _unlisted = true)"/>
+            }
+        </ChildContent>
+        <Foot>
+            @if (_unlisted)
+            {
+                <button type="button" class="key" @onclick="@(() => _unlisted = false)">Back to the list</button>
+            }
+            <button type="button" class="key key-main" disabled="@(!CanChange || (_unlisted ? _isLaw && string.IsNullOrWhiteSpace(_name) : _chosen == null))"
+                    @onclick="Reveal">Reveal agenda</button>
+        </Foot>
+    </CompanionStep>
 }
 else
 {
-    <MudText Typo="Typo.h6" Class="mb-2">@(State.Agenda.Name ?? $"Agenda {State.AgendaNumber}")</MudText>
-
-    @if (_agendas.FirstOrDefault(x => x.Identifier == State.Agenda.Identifier) is { } agenda)
-    {
-        @Effects(agenda)
-    }
-
-    @if (CanChange && _voter is { } voter && State.Current != null)
-    {
-        <div class="companion-buttons mb-4">
-            <MudSelect T="CompanionPlayerState" Label="Voting" Value="voter" ValueChanged="@(x => _voter = x)" ToStringFunc="@(x => x?.Person.Name)">
-                @foreach (var player in State.VotingOrder.Where(x => State.Votes.All(y => y.Player != x)))
+    var voting = State.Current != null && _voter != null;
+    <CompanionStep>
+        <ChildContent>
+            <div class="agenda">
+                <b>@(State.Agenda.Name ?? $"Agenda {State.AgendaNumber}")</b>
+                @if (Catalogue.Agendas.FirstOrDefault(x => x.Identifier == State.Agenda.Identifier) is { } agenda)
                 {
-                    <MudSelectItem T="CompanionPlayerState" Value="player">@player.Person.Name</MudSelectItem>
+                    <span>@Describe(agenda)</span>
                 }
-            </MudSelect>
-            @OutcomePicker
-            <Numpad Label="Votes" @bind-Value="_votes" Max="CompanionState.MaxVotes"/>
-            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                       Disabled="@(_votes < 1 || string.IsNullOrWhiteSpace(_outcome))"
-                       OnClick="@(() => Vote(_votes, _outcome))">Cast votes</MudButton>
-            <MudButton Variant="MudBlazor.Variant.Outlined" FullWidth="true" OnClick="@(() => Vote(0, null))">Abstain</MudButton>
-        </div>
-    }
-    else if (CanChange)
-    {
-        <div class="companion-buttons mb-4">
-            @if (IsTied)
+            </div>
+            @if (voting)
             {
-                <MudText Typo="Typo.body2">
-                    @(State.Tally.Count == 0 ? "Nobody voted" : "The vote is tied"), so @State.Speaker.Person.Name decides as the speaker.
-                </MudText>
+                <div class="chips" role="group" aria-label="Voting">
+                    @foreach (var player in State.VotingOrder.Where(x => State.Votes.All(y => y.Player != x)))
+                    {
+                        <button type="button" @key="player.Identifier" class="@($"key {(player == _voter ? "key-on" : null)}")" aria-pressed="@(player == _voter ? "true" : "false")"
+                                @onclick="@(() => _voter = player)">@player.Person.Name</button>
+                    }
+                </div>
             }
-            @OutcomePicker
-            <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                       Disabled="@string.IsNullOrWhiteSpace(_outcome)"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: _outcome)))">Confirm outcome</MudButton>
-        </div>
-    }
-
-    @foreach (var (outcome, votes) in State.Tally)
-    {
-        <div class="d-flex"><MudText><b>@outcome</b></MudText><MudSpacer/><MudText><b>@votes</b></MudText></div>
-    }
-    @foreach (var vote in State.Votes)
-    {
-        <MudText Typo="Typo.body2">@vote.Player.Person.Name: @(vote.Outcome == null ? "abstained" : $"{vote.Votes} for {vote.Outcome}")</MudText>
-    }
+            else if (IsTied)
+            {
+                <p>@(State.Tally.Count == 0 ? "Nobody voted" : "The vote is tied"), so @State.Speaker.Person.Name decides as the speaker.</p>
+            }
+            <div class="vote">
+                <div class="vote-outcome">
+                    <ElectionPicker State="State" Catalogue="Catalogue" Choice="State.Agenda.Choice" @bind-Value="_outcome" Voted="State.Tally.Select(x => x.Outcome)"/>
+                </div>
+                @if (voting)
+                {
+                    <Numpad Label="@($"{_voter!.Person.Name}'s votes")" @bind-Value="_votes" Max="CompanionState.MaxVotes"/>
+                }
+            </div>
+            @if (State.Tally.Count > 0)
+            {
+                <div class="tally" role="status">
+                    @foreach (var (outcome, votes) in State.Tally)
+                    {
+                        <span @key="outcome">@outcome <b>@votes</b></span>
+                    }
+                </div>
+            }
+        </ChildContent>
+        <Foot>
+            @if (voting)
+            {
+                <button type="button" class="key" disabled="@(!CanChange)" @onclick="@(() => Vote(0, null))">Abstain</button>
+                <button type="button" class="key key-main" disabled="@(!CanChange || _votes < 1 || string.IsNullOrWhiteSpace(_outcome))" @onclick="@(() => Vote(_votes, _outcome))">
+                    @(_votes > 0 && !string.IsNullOrWhiteSpace(_outcome) ? $"Cast {_votes} for {_outcome}" : "Cast votes")
+                </button>
+            }
+            else
+            {
+                <button type="button" class="key key-main" disabled="@(!CanChange || string.IsNullOrWhiteSpace(_outcome))"
+                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: _outcome)))">@(string.IsNullOrWhiteSpace(_outcome) ? "Confirm outcome" : $"Confirm outcome: {_outcome}")</button>
+            }
+        </Foot>
+    </CompanionStep>
 }
 
 @code
 {
     [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
-    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
 
-    // Those that are in the deck with the expansions of the game
-    private List<Agenda> _agendas = [];
-    private Agenda? _chosen;
+    private PickItem? _chosen;
+    private bool _unlisted;
     private string? _name;
+    private AgendaChoice _choice;
     private bool _isLaw;
     private int _votes;
     private string? _outcome;
     private CompanionPlayerState? _voter;
 
-    // What the fields were last filled in for, so that nothing typed is lost when the page is shown again
+    // What the fields were last filled in for, so that nothing chosen is lost when the page is shown again
     private (int Round, int Agenda, CompanionAgenda? Revealed, int Votes, Guid? Speaker) _filledFor;
 
     private bool IsTied => State.Tally.Count == 0 || State.Tally.Count(x => x.Votes == State.Tally[0].Votes) > 1;
 
-    private IEnumerable<Agenda> Available => _agendas.Where(x => State.Laws.All(y => y.AgendaIdentifier != x.Identifier));
-
-    // What has already been voted for, or can be
-    private IEnumerable<string> Suggestions => State.Tally.Select(x => x.Outcome)
-        .Concat(State.Agenda!.Choice == AgendaChoice.Law ? State.Laws.Select(x => x.Name) : [])
-        .Distinct(StringComparer.OrdinalIgnoreCase);
-
-    protected override Task OnInitializedAsync()
-    {
-        return Snackbar.TryAsync(async () =>
-        {
-            var play = await PlayClient.GetAsync(PlayIdentifier);
-            _agendas = ExpansionRules.FindAvailable(await AgendaClient.GetAsync(), play.Expansions.Select(x => x.Identifier).ToList())
-                .OrderBy(x => x.Name).ToList();
-        }, "Could not load the agendas");
-    }
+    private List<PickItem> Agendas => Catalogue.FindAgendas(State)
+        .Select(x => new PickItem(x.Name, $"{AgendaHelper.Describe(x.Type)}, {AgendaHelper.Describe(x.Choice).ToLowerInvariant()}", Describe(x), x.Identifier)).ToList();
 
     protected override void OnParametersSet()
     {
@@ -137,69 +139,26 @@ else
         if (State.Agenda != null) return;
 
         _chosen = null;
+        _unlisted = _isLaw = false;
         _name = null;
-        _isLaw = false;
+        _choice = AgendaChoice.ForOrAgainst;
     }
 
-    // All that can be voted for, or null if that is not known and has to be typed in
-    private IEnumerable<string>? Outcomes => State.Agenda!.Choice switch
+    private static string Describe(Agenda agenda)
     {
-        AgendaChoice.ForOrAgainst => ["For", "Against"],
-        AgendaChoice.Player => State.Players.Where(x => !x.Eliminated).Select(x => x.Person.Name).Distinct(),
-        AgendaChoice.StrategyCard => StrategyCard.All.Select(StrategyCard.Name),
-        _ => null
-    };
-
-    private RenderFragment OutcomePicker => Outcomes is not { } outcomes
-        ? @<div>
-            <MudTextField T="string" Label="Outcome" @bind-Value="_outcome" Immediate="true" MaxLength="CompanionEvent.MaxTextLength"/>
-            @foreach (var outcome in Suggestions)
-            {
-                <MudButton @key="outcome" Size="Size.Small" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>
-            }
-        </div>
-        : @<div class="companion-touch d-flex flex-wrap gap-2">
-            @foreach (var outcome in outcomes)
-            {
-                <MudButton @key="outcome" Color="Color.Primary" Variant="@(_outcome == outcome ? MudBlazor.Variant.Filled : MudBlazor.Variant.Outlined)"
-                           aria-pressed="@(_outcome == outcome ? "true" : "false")" OnClick="@(() => _outcome = outcome)">@outcome</MudButton>
-            }
-        </div>;
-
-    private bool IsUnnamedLaw => _isLaw && string.IsNullOrWhiteSpace(_name);
-
-    private static RenderFragment Effects(Agenda agenda)
-    {
-        return @<div class="mb-4">
-            <MudText Typo="Typo.body2">@AgendaHelper.Describe(agenda.Type) &middot; @AgendaHelper.Describe(agenda.Choice)</MudText>
-            <MudText Typo="Typo.body2" Style="white-space: pre-line">@agenda.Description</MudText>
-            @if (!string.IsNullOrEmpty(agenda.ForEffect))
-            {
-                <MudText Typo="Typo.body2" Style="white-space: pre-line"><b>For:</b> @agenda.ForEffect</MudText>
-            }
-            @if (!string.IsNullOrEmpty(agenda.AgainstEffect))
-            {
-                <MudText Typo="Typo.body2" Style="white-space: pre-line"><b>Against:</b> @agenda.AgainstEffect</MudText>
-            }
-        </div>;
+        return string.Join("\n", new[]
+        {
+            agenda.Description,
+            string.IsNullOrEmpty(agenda.ForEffect) ? null : $"For: {agenda.ForEffect}",
+            string.IsNullOrEmpty(agenda.AgainstEffect) ? null : $"Against: {agenda.AgainstEffect}"
+        }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
-    private Task<IEnumerable<Agenda>> Search(string? text)
+    private Task Reveal()
     {
-        // All of them are offered until something else is typed
-        var all = string.IsNullOrWhiteSpace(text) || text == _chosen?.Name;
-        return Task.FromResult(Available.Where(x => all || x.Name.Contains(text!.Trim(), StringComparison.OrdinalIgnoreCase)));
-    }
-
-    private Task RevealChosen()
-    {
-        return Act(new CompanionEvent(0, CompanionEventKind.RevealAgenda, AgendaIdentifier: _chosen!.Identifier));
-    }
-
-    private Task Reveal(AgendaChoice choice)
-    {
-        return Act(new CompanionEvent(0, CompanionEventKind.RevealAgenda, Value: (int)choice, Text: _name,
-            AgendaType: _isLaw ? AgendaType.Law : null));
+        return Act(_unlisted
+            ? new CompanionEvent(0, CompanionEventKind.RevealAgenda, Value: (int)_choice, Text: _name, AgendaType: _isLaw ? AgendaType.Law : null)
+            : new CompanionEvent(0, CompanionEventKind.RevealAgenda, AgendaIdentifier: _chosen!.Identifier));
     }
 
     private Task Vote(int votes, string? outcome)

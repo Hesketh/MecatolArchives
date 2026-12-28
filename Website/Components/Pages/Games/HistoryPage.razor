@@ -1,4 +1,5 @@
 ﻿@page "/games/history"
+@using System.Net
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
 @using Hesketh.MecatolArchives.API.Client.Auth
@@ -6,6 +7,7 @@
 @using Hesketh.MecatolArchives.Website.Components.Controls
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject PlayClient PlayClient
+@inject CompanionClient CompanionClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -22,12 +24,12 @@
         }
     </MudCardHeader>
     <MudCardContent>
-        <PlayFilterControl @ref="_filters" TResult="ICollection<Play>" Visible="@_filtersVisible" Load="@Load" Loaded="@(x => _plays = x)" />
+        <PlayFilterControl @ref="_filters" TResult="ICollection<Play>" Visible="@_filtersVisible" Load="@Load" Loaded="@Show" />
         @if (_plays?.Count == 0)
         {
             <MudText Align="Align.Center" Class="pa-4">No games found</MudText>
         }
-        <PlayHistory ReadOnly="@(!Authenticated)" Plays="@(_plays ?? [])"
+        <PlayHistory ReadOnly="@(!Authenticated)" Plays="@(_plays ?? [])" Companions="@_companions"
                      EditPlayPressedAction="@EditGameButtonClicked"
                      DeletePlayPressedAction="@DeleteGameButtonClicked"/>
     </MudCardContent>
@@ -41,6 +43,47 @@
     private PlayFilterControl<ICollection<Play>>? _filters;
     private bool _filtersVisible;
 
+    // The links to those of the games in progress, which only admins can look up
+    private Dictionary<Guid, CompanionAccess> _companions = [];
+
+    // Whether somebody is an admin is only known after the page is first shown
+    protected override Task OnParametersSetAsync()
+    {
+        return LoadCompanions();
+    }
+
+    private Task Show(ICollection<Play> plays)
+    {
+        _plays = plays;
+        return LoadCompanions();
+    }
+
+    private Task LoadCompanions()
+    {
+        return Snackbar.TryAsync(async () =>
+        {
+            var plays = _plays;
+            var companions = new Dictionary<Guid, CompanionAccess>();
+            if (Authenticated)
+            {
+                foreach (var play in plays?.Where(x => x.Status == PlayStatus.InProgress) ?? [])
+                {
+                    try
+                    {
+                        companions[play.Identifier] = await CompanionClient.GetAccessAsync(play.Identifier);
+                    }
+                    catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        // Only games that came from a draft have one
+                    }
+                }
+            }
+
+            // Other games may have been loaded meanwhile
+            if (plays == _plays) _companions = companions;
+        }, "Could not load the companion links");
+    }
+
     private Task<ICollection<Play>> Load(PlayFilter filter)
     {
         _filter = filter;
@@ -49,7 +92,7 @@
 
     private Task RefreshPlays()
     {
-        return Snackbar.TryAsync(async () => _plays = await PlayClient.GetAsync(_filter), "Could not refresh the games");
+        return Snackbar.TryAsync(async () => await Show(await PlayClient.GetAsync(_filter)), "Could not refresh the games");
     }
 
     private async Task CreateGameButtonClicked()

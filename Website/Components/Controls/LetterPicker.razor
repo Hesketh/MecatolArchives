@@ -1,0 +1,92 @@
+@* Chooses one of many by its first letter, so that the keyboard of a tablet never covers the page *@
+<div class="@($"picker {(ShowsAll ? "picker-all" : null)}")">
+    @if (!ShowsAll)
+    {
+        <div class="picker-letters" role="group" aria-label="First letter">
+            @foreach (var letter in Letters)
+            {
+                <button type="button" @key="letter" disabled="@(Items.All(x => LetterOf(x) != letter))"
+                        class="@($"key {(letter == _letter ? "key-on" : null)}")" aria-pressed="@(letter == _letter ? "true" : "false")"
+                        @onclick="@(() => ChooseLetter(letter))">@letter</button>
+            }
+        </div>
+    }
+    <div class="picker-side">
+        @if (Chosen != null && !Quick)
+        {
+            <div class="picker-chosen">
+                <div class="picker-title"><b>@Chosen.Name</b> <span>@Chosen.Note</span></div>
+                <div class="picker-text">@Chosen.Text</div>
+                <button type="button" class="key key-wide" @onclick="@(() => ChosenChanged.InvokeAsync(null))">Choose another</button>
+            </div>
+        }
+        else
+        {
+            <div class="picker-names" role="group" aria-label="Names">
+                @foreach (var item in Items.Where(x => ShowsAll || LetterOf(x) == _letter))
+                {
+                    <button type="button" @key="item" class="@($"key key-name {(item == Chosen ? "key-on" : null)}")"
+                            aria-pressed="@(item == Chosen ? "true" : "false")" @onclick="@(() => ChosenChanged.InvokeAsync(item))">
+                        <span>@item.Name</span>
+                        @if (item.Note != null)
+                        {
+                            <small>@item.Note</small>
+                        }
+                    </button>
+                }
+                @if (Items.Count == 0)
+                {
+                    <p>There is nothing left to choose from</p>
+                }
+                else if (!ShowsAll && _letter == null)
+                {
+                    <p>Choose the first letter</p>
+                }
+            </div>
+            @if (Unlisted.HasDelegate)
+            {
+                <button type="button" class="key key-wide" @onclick="Unlisted">Not listed</button>
+            }
+        }
+    </div>
+</div>
+
+@code
+{
+    // Few enough to show together, which saves a press
+    private const int MostShownTogether = 10;
+
+    [Parameter, EditorRequired] public IReadOnlyList<PickItem> Items { get; set; } = [];
+    [Parameter] public PickItem? Chosen { get; set; }
+    [Parameter] public EventCallback<PickItem?> ChosenChanged { get; set; }
+
+    /// <summary>Pressed for something that is not there, which can only be done if there is something to do then</summary>
+    [Parameter] public EventCallback Unlisted { get; set; }
+
+    /// <summary>Goes on showing the names once one has been chosen, instead of what is known about it</summary>
+    [Parameter] public bool Quick { get; set; }
+
+    private char? _letter;
+
+    private bool ShowsAll => Items.Count <= MostShownTogether;
+
+    private IEnumerable<char> Letters => Enumerable.Range('A', 26).Select(x => (char)x).Concat(Items.Any(x => LetterOf(x) == '#') ? ['#'] : []);
+
+    protected override void OnParametersSet()
+    {
+        if (_letter != null && Items.All(x => LetterOf(x) != _letter)) _letter = null;
+    }
+
+    private async Task ChooseLetter(char letter)
+    {
+        _letter = letter;
+        if (Chosen != null && !Quick) await ChosenChanged.InvokeAsync(null);
+    }
+
+    // Without any accents, as there is no key for those
+    private static char LetterOf(PickItem item)
+    {
+        var first = item.Name.Normalize(System.Text.NormalizationForm.FormD).FirstOrDefault(char.IsLetterOrDigit);
+        return char.ToUpperInvariant(first) is >= 'A' and <= 'Z' and var letter ? letter : '#';
+    }
+}

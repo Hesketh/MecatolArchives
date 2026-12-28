@@ -1,83 +1,110 @@
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Services
 
 @* The status phase, in which players score objectives one at a time and then do the rest together *@
-@if (CanChange && State is { IsScoring: true, Current: { } current })
+@if (State is { IsScoring: true, Current: { } current })
 {
-    <div class="companion-buttons mb-4">
-        @foreach (var objective in State.Objectives.Where(x => !x.ScoredBy.Contains(current)).OrderBy(x => x.Points))
-        {
-            <MudButton @key="objective.Identifier" Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredPublic"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, objective.Points, Source: PointSource.PublicObjective, ObjectiveIdentifier: objective.Identifier)))">@objective.Name (@objective.Points VP)</MudButton>
-        }
-        <MudButton FullWidth="true" Disabled="current.ScoredPublic"
-                   OnClick="@(() => Score(PointSource.PublicObjective))">Another public objective</MudButton>
-        <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" FullWidth="true" Disabled="current.ScoredSecret"
-                   StartIcon="@(current.ScoredSecret ? Icons.Material.Filled.Check : null)"
-                   OnClick="@(() => Score(PointSource.SecretObjective))">@(current.ScoredSecret ? $"Scored: {current.ScoredSecretName ?? "secret objective"} (1 VP)" : "Secret objective (1 VP)")</MudButton>
-        <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                   OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndScoring, current.Identifier)))">@current.Person.Name is done scoring</MudButton>
-    </div>
-}
-
-@foreach (var steps in StatusStep.All.GroupBy(StatusStep.EndOf))
-{
-    var end = steps.Key;
-    var isCurrent = end == StatusStep.EndOf(State.Step);
-    <div @key="end" class="d-flex align-center gap-2">
-        <div>
-            @foreach (var step in steps)
+    <CompanionStep>
+        <ChildContent>
+            @if (_choosingSecret)
             {
-                <div @key="step" class="@($"d-flex align-center gap-2 {(step < State.Step ? "draft-taken" : null)}")" style="min-height: 40px">
-                    <MudIcon Icon="@(step < State.Step ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
-                    <MudText Style="@(isCurrent && step >= State.Step ? "font-weight: bold" : null)">
+                <LetterPicker Items="Secrets" @bind-Chosen="_secret" Unlisted="@(() => ScoreSecret(null))"/>
+            }
+            else
+            {
+                <div class="choices choices-many">
+                    @foreach (var objective in State.Objectives.Where(x => !x.ScoredBy.Contains(current)).OrderBy(x => x.Points))
+                    {
+                        <button type="button" @key="objective.Identifier" class="key" disabled="@(!CanChange || current.ScoredPublic)"
+                                @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.Score, current.Identifier, objective.Points, Source: PointSource.PublicObjective, ObjectiveIdentifier: objective.Identifier)))">
+                            <span>@objective.Name</span><small>@objective.Points VP</small>
+                        </button>
+                    }
+                    <button type="button" class="key key-secret" disabled="@(!CanChange || current.ScoredSecret)" @onclick="@(() => _choosingSecret = true)">
+                        <span>@(current.ScoredSecret ? current.ScoredSecretName ?? "Secret objective" : "Secret objective")</span>
+                        <small>@(current.ScoredSecret ? "Scored" : "1 VP")</small>
+                    </button>
+                </div>
+            }
+        </ChildContent>
+        <Foot>
+            @if (_choosingSecret)
+            {
+                <button type="button" class="key" @onclick="CloseSecrets">Back</button>
+                <button type="button" class="key key-main" disabled="@(!CanChange || _secret == null)" @onclick="@(() => ScoreSecret(_secret!.Identifier))">Score secret objective</button>
+            }
+            else
+            {
+                <button type="button" class="key key-main" disabled="@(!CanChange)"
+                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.EndScoring, current.Identifier)))">@current.Person.Name is done scoring</button>
+            }
+        </Foot>
+    </CompanionStep>
+}
+else if (State.Step == StatusStep.RevealObjective)
+{
+    <RevealPicker State="State" Catalogue="Catalogue" CanChange="CanChange" Act="Act">
+        <Extra><button type="button" class="key" disabled="@(!CanChange)" @onclick="Complete">Skip</button></Extra>
+    </RevealPicker>
+}
+else
+{
+    <CompanionStep>
+        <ChildContent>
+            <ol class="steps">
+                @foreach (var step in StatusStep.All)
+                {
+                    <li @key="step" class="@(step < State.Step ? "step-done" : step <= StatusStep.EndOf(State.Step) ? "step-now" : null)">
+                        <MudIcon Icon="@(step < State.Step ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"/>
                         @StatusStep.Name(step)
                         @if (step == StatusStep.ReturnCards)
                         {
                             @* An action card that is played just before this step, so easily missed *@
-                            @(" ")
-                            <MudText Typo="Typo.caption" Inline="true">(Political Stability window)</MudText>
+                            <small>Political Stability window</small>
                         }
-                    </MudText>
-                </div>
-            }
-        </div>
-        <MudSpacer/>
-        @if (CanChange && isCurrent && !State.IsScoring)
-        {
-            <div class="d-flex flex-wrap justify-end gap-2">
-                @if (end == StatusStep.RevealObjective)
-                {
-                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" OnClick="Reveal">Reveal</MudButton>
-                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 1 point objective"
-                               OnClick="@(() => RevealRandom(1))">Random 1 point</MudButton>
-                    <MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Casino" aria-label="Reveal random 2 point objective"
-                               OnClick="@(() => RevealRandom(2))">Random 2 point</MudButton>
+                    </li>
                 }
-                <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Primary" aria-label="@($"Done: {StatusStep.Describe(State.Step)}")"
-                           OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: end)))">Done</MudButton>
-            </div>
-        }
-    </div>
+            </ol>
+        </ChildContent>
+        <Foot>
+            <button type="button" class="key key-main" disabled="@(!CanChange)" aria-label="@($"Done: {StatusStep.Describe(State.Step)}")" @onclick="Complete">Done</button>
+        </Foot>
+    </CompanionStep>
 }
 
 @code
 {
     [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
 
-    /// <summary>
-    /// Asks which objective the current player scored
-    /// </summary>
-    [Parameter, EditorRequired] public Func<PointSource, Task> Score { get; set; } = null!;
+    private bool _choosingSecret;
+    private PickItem? _secret;
+    private Guid? _choosingFor;
 
-    /// <summary>
-    /// Asks which public objective was revealed
-    /// </summary>
-    [Parameter, EditorRequired] public Func<Task> Reveal { get; set; } = null!;
+    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State)
+        .Select(x => new PickItem(x.Name, "1 VP", x.Description, x.Identifier)).ToList();
 
-    /// <summary>
-    /// Reveals any public objective that is worth a number of points
-    /// </summary>
-    [Parameter, EditorRequired] public Func<int, Task> RevealRandom { get; set; } = null!;
+    protected override void OnParametersSet()
+    {
+        if (_choosingFor != State.Current?.Identifier || State.Current?.ScoredSecret == true) CloseSecrets();
+        _choosingFor = State.Current?.Identifier;
+    }
+
+    private void CloseSecrets()
+    {
+        _choosingSecret = false;
+        _secret = null;
+    }
+
+    private Task ScoreSecret(Guid? identifier)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.Score, State.Current!.Identifier, 1, Source: PointSource.SecretObjective, ObjectiveIdentifier: identifier));
+    }
+
+    private Task Complete()
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.CompleteStep, Value: StatusStep.EndOf(State.Step)));
+    }
 }

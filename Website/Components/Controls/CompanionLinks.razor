@@ -1,0 +1,11 @@
+@using Hesketh.MecatolArchives.API.Data
+
+@* The ways into the companion of a game. Knowing a link is enough to change the game, so only admins can be shown these. *@
+<MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TabletAndroid" Href="@($"companion/{Access.ControlLink}/control")">Control</MudButton>
+<MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TouchApp" Href="@($"companion/{Access.Link}")">Player</MudButton>
+<MudButton Variant="MudBlazor.Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Tv" Href="@($"companion/{Access.Link}/tv")" Target="_blank">TV display</MudButton>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionAccess Access { get; set; } = null!;
+}

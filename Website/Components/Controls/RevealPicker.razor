@@ -1,0 +1,68 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Services
+
+@* Chooses the public objective that was revealed, or reveals any one of them *@
+<CompanionStep>
+    <ChildContent>
+        <div class="reveal">
+            <div class="chips" role="group" aria-label="Points">
+                @foreach (var points in new[] { 1, 2 })
+                {
+                    <button type="button" @key="points" class="@($"key {(_points == points ? "key-on" : null)}")" aria-pressed="@(_points == points ? "true" : "false")"
+                            @onclick="@(() => ChoosePoints(points))">@points point@(points == 1 ? null : "s")</button>
+                }
+            </div>
+            <LetterPicker Items="Items" @bind-Chosen="_chosen"/>
+        </div>
+    </ChildContent>
+    <Foot>
+        @Extra
+        <button type="button" class="key" disabled="@(!CanChange || Items.Count == 0)" @onclick="RevealRandom">Random @_points point@(_points == 1 ? null : "s")</button>
+        <button type="button" class="key key-main" disabled="@(!CanChange || _chosen == null)" @onclick="@(() => Reveal(_chosen!))">Reveal objective</button>
+    </Foot>
+</CompanionStep>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    /// <summary>Other buttons to have beside its own</summary>
+    [Parameter] public RenderFragment? Extra { get; set; }
+
+    private int _points = 1;
+    private PickItem? _chosen;
+
+    private List<PickItem> Items => Catalogue.FindPublicObjectives(State).Where(x => x.Points == _points)
+        .Select(x => new PickItem(x.Name, $"{x.Points} VP", x.Description, x.Identifier)).ToList();
+
+    protected override void OnInitialized()
+    {
+        // Those worth 2 only come once five worth 1 have been revealed
+        if (State.Objectives.Count(x => x.Points == 1) >= 5) _points = 2;
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Somebody else may have revealed it meanwhile
+        if (_chosen != null && State.FindObjective(_chosen.Identifier) != null) _chosen = null;
+    }
+
+    private void ChoosePoints(int points)
+    {
+        _points = points;
+        _chosen = null;
+    }
+
+    private Task RevealRandom()
+    {
+        return Reveal(Items[Random.Shared.Next(Items.Count)]);
+    }
+
+    private Task Reveal(PickItem objective)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.RevealObjective, ObjectiveIdentifier: objective.Identifier));
+    }
+}

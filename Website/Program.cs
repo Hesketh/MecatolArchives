@@ -13,6 +13,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddMudServices();
 builder.Services.AddTransient<IPreferenceStore, LocalStoragePreferenceStore>();
 builder.Services.AddScoped<BeforeLogin>();
+builder.Services.AddTransient<CompanionCatalogueLoader>();
 
 var apiUrl = builder.Configuration.GetValue<string>("APIUrl");
 if (string.IsNullOrEmpty(apiUrl))

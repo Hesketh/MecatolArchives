@@ -1,0 +1,56 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Services
+
+@* The public objectives that have been revealed, and revealing another *@
+@if (_revealing)
+{
+    <RevealPicker State="State" Catalogue="Catalogue" CanChange="CanChange" Act="Reveal">
+        <Extra><button type="button" class="key" @onclick="@(() => _revealing = false)">Back</button></Extra>
+    </RevealPicker>
+}
+else
+{
+    <CompanionStep>
+        <ChildContent>
+            <div class="revealed">
+                @foreach (var objective in State.Objectives.OrderBy(x => x.Points))
+                {
+                    <div @key="objective.Identifier" class="@($"revealed-objective objective-stage-{Math.Min(objective.Points, 2)}")">
+                        <b class="revealed-points">@objective.Points</b>
+                        <div>
+                            <b>@objective.Name</b>
+                            <div>@Catalogue.PublicObjectives.FirstOrDefault(x => x.Identifier == objective.Identifier)?.Description</div>
+                            <div class="revealed-scored" role="group" aria-label="@($"Scored {objective.Name}")">
+                                @foreach (var player in objective.ScoredBy)
+                                {
+                                    <CompanionAvatar @key="player.Identifier" Player="player"/>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+                @if (State.Objectives.Count == 0)
+                {
+                    <p>No objectives have been revealed yet</p>
+                }
+            </div>
+        </ChildContent>
+        <Foot><button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="@(() => _revealing = true)">Reveal another</button></Foot>
+    </CompanionStep>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public CompanionCatalogue Catalogue { get; set; } = null!;
+    [Parameter] public bool CanChange { get; set; }
+    [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+
+    private bool _revealing;
+
+    private Task Reveal(CompanionEvent next)
+    {
+        _revealing = false;
+        return Act(next);
+    }
+}

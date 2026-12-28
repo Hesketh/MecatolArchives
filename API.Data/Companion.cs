@@ -6,7 +6,7 @@ public sealed record CompanionPlayer(Person Person, Faction? Faction, Colour? Co
 /// <summary>
 /// What has happened so far in a game
 /// </summary>
-/// <remarks>The link that lets it be changed is left out, as anybody can see this</remarks>
+/// <remarks>The links that let it be changed are left out, as anybody can see this</remarks>
 public sealed class Companion
 {
     public Guid PlayIdentifier { get; set; }
@@ -27,6 +27,11 @@ public sealed class Companion
     /// Different after every change
     /// </summary>
     public int Revision { get; set; }
+
+    /// <summary>
+    /// The link to share with players. Only there when the control link was used, as nobody else needs it.
+    /// </summary>
+    public Guid? PlayerLink { get; set; }
 
     /// <returns>Where the game is after everything that has happened</returns>
     public CompanionState Replay()
@@ -81,6 +86,48 @@ public sealed class Companion
         return next is { Kind: not (CompanionEventKind.CompletePrimary or CompanionEventKind.Eliminate) };
     }
 
+    /// <returns>
+    /// Why the player whose turn it is cannot do something by themselves, or null if they can. It must be possible as
+    /// well, for which see <see cref="FindProblem"/>.
+    /// </returns>
+    public string? FindPlayerProblem(CompanionEvent next)
+    {
+        return IsForPlayer(Replay(), next) ? null : "Only whoever controls the game can do that";
+    }
+
+    /// <summary>
+    /// Whoever can take back the latest thing by themselves, as it was their own turn and nothing has happened since
+    /// </summary>
+    /// <returns>Null if nobody can</returns>
+    public Guid? FindWhoCanUndo()
+    {
+        if (Status != PlayStatus.InProgress || Events.Count == 0) return null;
+
+        var state = new CompanionState(Players, PointGoal);
+        foreach (var happened in Events.SkipLast(1)) state.Apply(happened);
+        return IsForPlayer(state, Events[^1]) ? state.Current?.Identifier : null;
+    }
+
+    private static bool IsForPlayer(CompanionState state, CompanionEvent next)
+    {
+        return next.Kind switch
+        {
+            CompanionEventKind.PickCard or CompanionEventKind.TacticalAction or CompanionEventKind.StrategicAction
+                or CompanionEventKind.ComponentAction or CompanionEventKind.CompletePrimary
+                or CompanionEventKind.EndTurn or CompanionEventKind.Pass => true,
+            CompanionEventKind.BecomeSpeaker => state.IsChoosingSpeaker,
+            CompanionEventKind.Score when next.PersonIdentifier == state.Current?.Identifier => next.Source switch
+            {
+                PointSource.Custodians => true,
+                PointSource.Imperial => state is { IsDoingPrimary: true, ImperialPointScored: false },
+                PointSource.PublicObjective => next.ObjectiveIdentifier != null
+                                               && state is { IsDoingPrimary: true, ImperialObjectiveScored: false },
+                _ => false
+            },
+            _ => false
+        };
+    }
+
     /// <returns>Why something cannot happen next, or null if it can</returns>
     public string? FindProblem(CompanionEvent next)
     {
@@ -93,6 +140,7 @@ public sealed class Companion
 /// <summary>
 /// What an admin can see and change about the companion of a game
 /// </summary>
-/// <param name="Link">Identifies the companion to those that can change it</param>
-/// <param name="ShownOnDraft">Whether the page of the draft leads to it</param>
-public sealed record CompanionAccess(Guid Link, bool ShownOnDraft);
+/// <param name="Link">Lets players do what they can on their own turn</param>
+/// <param name="ControlLink">Lets anything about the game be changed</param>
+/// <param name="ShownOnDraft">Whether the page of the draft leads to the link for players</param>
+public sealed record CompanionAccess(Guid Link, Guid ControlLink, bool ShownOnDraft);

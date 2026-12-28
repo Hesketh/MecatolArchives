@@ -155,6 +155,7 @@ public sealed class MecatolArchivesDbContext : DbContext
             companion.HasKey(x => x.PlayIdentifier);
             companion.Property(x => x.PlayIdentifier).ValueGeneratedNever();
             companion.HasIndex(x => x.Link).IsUnique();
+            companion.HasIndex(x => x.ControlLink).IsUnique();
             companion.Property(x => x.Revision).IsConcurrencyToken();
             companion.HasOne(x => x.Play).WithOne()
                 .HasForeignKey<Companion>(x => x.PlayIdentifier)
