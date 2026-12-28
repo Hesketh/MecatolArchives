@@ -871,26 +871,43 @@ html, body {
     opacity: 0.45;
 }
 
-.secrets {
+.scores {
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.secrets h2 {
+.scores h2 {
     font-size: 1.2rem;
 }
 
-.secrets h3 {
-    font-size: 1.05rem;
+.scores h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 1.15rem;
 }
 
-.secrets h3 span {
-    font-weight: normal;
+.score {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.score-source {
     opacity: 0.75;
 }
 
-.secrets-player {
+.score b + .score-source {
+    margin-inline-start: 6px;
+}
+
+.score-points {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.scores-player {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -900,7 +917,7 @@ html, body {
     background: var(--mud-palette-surface);
 }
 
-.secret-description {
+.score-description {
     white-space: pre-line;
 }
 

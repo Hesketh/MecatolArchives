@@ -1,0 +1,68 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject SecretObjectiveClient SecretObjectiveClient
+@inject ISnackbar Snackbar
+
+@* What the points of each player are for, which everybody can see *@
+<section class="scores" aria-label="Points of each player">
+    <h2>Points</h2>
+    @foreach (var player in State.Players)
+    {
+        <div @key="player.Identifier" class="scores-player" style="@($"--player: {(player.Player.Colour?.Hex is { Length: > 0 } hex ? hex : "gray")}")">
+            <h3><span>@player.Person.Name</span><span>@player.Points</span></h3>
+            @if (player.Scores.Count == 0)
+            {
+                <div class="score-source">None yet</div>
+            }
+            @foreach (var score in player.Scores.OrderBy(x => x.Source))
+            {
+                var (name, detail) = Describe(score);
+                <div class="score">
+                    <div>
+                        <b>@name</b>
+                        @if (detail != null)
+                        {
+                            <span class="score-source">@detail</span>
+                        }
+                        @if (score is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } identifier } && _descriptions.GetValueOrDefault(identifier) is { Length: > 0 } description)
+                        {
+                            <div class="score-description">@description</div>
+                        }
+                    </div>
+                    <b class="score-points">@score.Points.ToString("+0;-0")</b>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+
+    // Only for what they say, as everything else is known from the game
+    private readonly Dictionary<Guid, string?> _descriptions = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Again for any that have been scored since, although one that was deleted is not asked for forever
+        var missing = State.ScoredSecrets.Where(x => !_descriptions.ContainsKey(x)).ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var identifier in missing) _descriptions[identifier] = null;
+        await Snackbar.TryAsync(async () =>
+        {
+            foreach (var objective in await SecretObjectiveClient.GetAsync())
+                _descriptions[objective.Identifier] = objective.Description;
+        }, "Could not load the secret objectives");
+    }
+
+    /// <returns>What it was for, with anything else that is known about it</returns>
+    private static (string Name, string? Detail) Describe(CompanionScore score)
+    {
+        var source = CompanionHelper.Describe(score.Source);
+        if (score.Supporter is { } supporter) return (source, $"from {supporter.Person.Name}");
+        return string.IsNullOrWhiteSpace(score.Text) ? (source, null) : (score.Text, source);
+    }
+}

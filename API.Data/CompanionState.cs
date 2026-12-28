@@ -36,6 +36,15 @@ public sealed record CompanionVote(CompanionPlayerState Player, int Votes, strin
 public sealed record CompanionSecret(Guid? Identifier, string? Name);
 
 /// <summary>
+/// Points that a player has gained, or lost if they are negative
+/// </summary>
+/// <param name="Text">The name of the objective, or the note about it. Null if there was neither.</param>
+/// <param name="ObjectiveIdentifier">Null if it was not for a known objective</param>
+/// <param name="Supporter">Whose Support for the Throne it was for, or null if it was for something else or is not known</param>
+public sealed record CompanionScore(PointSource Source, int Points, string? Text, Guid? ObjectiveIdentifier,
+    CompanionPlayerState? Supporter);
+
+/// <summary>
 /// A public objective that has been revealed
 /// </summary>
 public sealed class CompanionObjective(Guid identifier, string name, int points)
@@ -76,6 +85,23 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     public bool Passed { get; internal set; }
     public bool Eliminated { get; internal set; }
     public int Points { get; internal set; }
+
+    private readonly List<CompanionScore> _scores = [];
+
+    /// <summary>
+    /// What all of their points are for, in the order that they got them. Support for the Throne that was taken back is
+    /// left out.
+    /// </summary>
+    public IReadOnlyList<CompanionScore> Scores => _scores;
+
+    internal void AddScore(CompanionScore score)
+    {
+        var returned = score is { Supporter: not null, Points: < 0 }
+            ? _scores.FindLastIndex(x => x.Supporter == score.Supporter && x.Points == -score.Points)
+            : -1;
+        if (returned >= 0) _scores.RemoveAt(returned);
+        else _scores.Add(score);
+    }
 
     private readonly List<CompanionSecret> _secrets = [];
 
@@ -835,6 +861,8 @@ public sealed class CompanionState
     private void Score(CompanionPlayerState player, CompanionEvent happened)
     {
         player.Points += happened.Value;
+        player.AddScore(new CompanionScore(happened.Source!.Value, happened.Value, happened.Text, happened.ObjectiveIdentifier,
+            happened.SupporterIdentifier is { } from ? Find(from) : null));
         if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
         if (happened is { Source: PointSource.SupportForTheThrone, SupporterIdentifier: { } supporter })
             Find(supporter).Supports = happened.Value > 0 ? player : null;

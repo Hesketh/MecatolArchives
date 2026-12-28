@@ -912,6 +912,19 @@ public sealed class CompanionStateTests
         Assert.Equal([new CompanionSecret(Game.ObjectiveId("Spark"), "Spark"), new CompanionSecret(null, null)], players[0].Secrets);
         Assert.Equal((0, 1, -1), (players[1].Points, players[1].SecretsScored, players[1].OtherPoints));
         Assert.Equal((0, 0, 0), (players[2].Points, players[2].SecretsScored, players[2].OtherPoints));
+
+        // Without the support that was taken back
+        Assert.Equal([(PointSource.PublicObjective, 1, "Monument"), (PointSource.PublicObjective, 2, "Wealth"),
+                (PointSource.SecretObjective, 1, "Spark"), (PointSource.SecretObjective, 1, null),
+                (PointSource.PublicObjective, 1, null), (PointSource.Agenda, 2, null)],
+            players[0].Scores.Select(x => (x.Source, x.Points, x.Text)));
+        Assert.Equal([1, -1], players[1].Scores.Select(x => x.Points));
+        Assert.Empty(players[2].Scores);
+
+        Assert.Null(game.TrySupport('B', 'A'));
+        players = game.State.Players;
+        Assert.Equal(players[1], players[0].Scores[^1].Supporter);
+        Assert.All(players, x => Assert.Equal(x.Points, x.Scores.Sum(y => y.Points)));
     }
 
     [Fact]
