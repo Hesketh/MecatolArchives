@@ -183,9 +183,9 @@ html, body {
     font-size: 1.2rem;
 }
 
+/* Not an outline, as those are only for what has the focus */
 .card-chosen {
-    outline: 4px solid var(--mud-palette-primary);
-    outline-offset: 1px;
+    box-shadow: inset 0 0 0 5px white;
 }
 
 .card small {
