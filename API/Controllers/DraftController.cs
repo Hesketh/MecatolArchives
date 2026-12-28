@@ -144,7 +144,7 @@ public sealed class DraftController : ControllerBase
             if (!ExpansionRules.IsAvailable(map.Tiles, tileExpansions, model.ExpansionIdentifiers))
                 return BadRequest("That map has tiles from expansions that have not been chosen");
 
-            entity.Map = map.Tiles;
+            entity.Map = await WithoutHomesAsync(map);
         }
 
         var order = people.ToArray();
@@ -155,6 +155,24 @@ public sealed class DraftController : ControllerBase
         await _db.SaveChangesAsync();
 
         return entity.ToTransfer();
+    }
+
+    /// <summary>
+    /// Takes the home systems off a map with a shape of its own, as nothing else about the draft tells which tiles they
+    /// are. The standard layouts have known places for them.
+    /// </summary>
+    private async Task<string> WithoutHomesAsync(DBM.Map map)
+    {
+        var details = await _db.GetTileDetailsAsync();
+        var factionHomes = (await _db.Factions.Where(x => x.HomeTile != null).Select(x => x.HomeTile!).ToListAsync()).ToHashSet();
+        var layout = MapLayout.For(map.PlayerCount, MapString.Parse(map.Tiles) ?? [],
+            x => TileDetails.IsHome(x, details.GetValueOrDefault(x), factionHomes));
+        if (layout == MapLayout.For(map.PlayerCount)) return map.Tiles;
+
+        var tiles = layout.ReadTiles(map.Tiles);
+        foreach (var home in layout.Slots.Where(x => x.Kind == MapSlotKind.Home))
+            tiles.Remove(home.Index);
+        return layout.ToMapString(tiles);
     }
 
     /// <summary>

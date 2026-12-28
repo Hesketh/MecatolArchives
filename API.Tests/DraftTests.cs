@@ -338,6 +338,27 @@ public sealed class DraftTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task A_premade_map_can_have_homes_in_other_places()
+    {
+        var setup = await NewDraft();
+        // Two of the homes have been filled in, one with the home system of a faction and one with the Creuss gate
+        setup.MapIdentifier = (await Maps.CreateAsync(new Post.Map
+            { Name = "Off centre", PlayerCount = 3, Tiles = "{1000} 18 1 1001 17 1002 0" })).Identifier;
+
+        var draft = await Drafts.CreateAsync(setup);
+        Assert.Equal([2, 4, 6], draft.Homes);
+
+        draft = await PickEverything(draft);
+        var play = await Drafts.StartAsync(draft.Identifier);
+
+        var tokens = play.Map!.Split(' ');
+        Assert.Equal(["{1000}", "18", "1001", "1002"], new[] { 0, 1, 3, 5 }.Select(x => tokens[x]));
+        foreach (var player in draft.Players)
+            Assert.Equal(draft.FactionOf(player.Identifier)!.HomeTile,
+                tokens[draft.Homes[draft.PickOf(player.Identifier, DraftCategory.Position)!.Value - 1]]);
+    }
+
+    [Fact]
     public async Task Starting_a_milty_draft_puts_the_slices_on_the_map()
     {
         var setup = await NewMiltyDraft();

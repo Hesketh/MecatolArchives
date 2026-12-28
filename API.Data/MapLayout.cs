@@ -2,7 +2,7 @@ namespace Hesketh.MecatolArchives.API.Data;
 
 public enum MapSlotKind
 {
-    /// <summary>The centre of the map</summary>
+    /// <summary>Mecatol Rex, which is in the centre unless a map has a shape of its own</summary>
     Mecatol,
 
     /// <summary>Where a player's home system goes</summary>
@@ -19,7 +19,7 @@ public enum MapSlotKind
 }
 
 /// <param name="Index">The position in the map string, with 0 being the centre</param>
-/// <param name="Number">The tile that is always here, for the centre and hyperlanes</param>
+/// <param name="Number">The tile that is always here, for Mecatol Rex and hyperlanes</param>
 public sealed record MapSlot(int Index, int Q, int R, MapSlotKind Kind, string? Number = null, int Rotation = 0);
 
 /// <summary>
@@ -27,7 +27,8 @@ public sealed record MapSlot(int Index, int Q, int R, MapSlotKind Kind, string? 
 /// </summary>
 /// <remarks>
 /// The positions are those of the standard layouts of https://github.com/KeeganW/ti4. The number of red backed tiles
-/// keeps roughly the proportion that players are dealt when building a map in the rules.
+/// keeps roughly the proportion that players are dealt when building a map in the rules. Maps can also have a shape
+/// of their own, such as with Mecatol Rex away from the centre, which is then taken from the map.
 /// </remarks>
 public sealed class MapLayout
 {
@@ -87,6 +88,38 @@ public sealed class MapLayout
         RedTiles = (int)Math.Round(layout.RedTiles * (double)(before - hyperlanes.Count) / before);
     }
 
+    /// <summary>
+    /// The shape of a map that does not follow the standard layout
+    /// </summary>
+    private MapLayout(MapLayout standard, IReadOnlyCollection<MapTile> map, IReadOnlySet<(int, int)> homes)
+    {
+        PlayerCount = standard.PlayerCount;
+
+        var tiles = map.ToDictionary(x => (x.Q, x.R));
+        var count = standard.Slots.Count;
+        // Whole rings, so that every tile has a place
+        for (var ring = 1; tiles.Keys.Except(MapString.Positions().Take(count)).Any(); ring++)
+            count = Math.Max(count, 1 + 3 * ring * (ring + 1));
+
+        Slots = MapString.Positions().Take(count).Select((position, index) =>
+        {
+            var (q, r) = position;
+            if (homes.Contains(position)) return new MapSlot(index, q, r, MapSlotKind.Home);
+            if (tiles.TryGetValue(position, out var tile))
+                return tile.Number == MecatolRex
+                    ? new MapSlot(index, q, r, MapSlotKind.Mecatol, MecatolRex)
+                    : new MapSlot(index, q, r, MapSlotKind.Open);
+
+            // Map strings do not tell a place that is still to be filled from one that is not part of the map
+            var unused = standard.At(q, r) is null or { Kind: MapSlotKind.Unused };
+            return new MapSlot(index, q, r, unused ? MapSlotKind.Unused : MapSlotKind.Open);
+        }).ToList();
+        _byPosition = Slots.ToDictionary(x => (x.Q, x.R));
+
+        RedTiles = (int)Math.Round(standard.RedTiles * (double)Slots.Count(x => x.Kind == MapSlotKind.Open)
+                                   / standard.Slots.Count(x => x.Kind == MapSlotKind.Open));
+    }
+
     public int PlayerCount { get; }
 
     /// <summary>
@@ -104,7 +137,53 @@ public sealed class MapLayout
     }
 
     /// <summary>
-    /// The layout that a map was most likely made for, as map strings do not say how many players they are for
+    /// The layout of a map, which is the standard one unless the map does not fit it. A map that does not have a home
+    /// for each player is taken to be for the standard layout as well.
+    /// </summary>
+    /// <param name="isHome">Whether a tile is a home system. Places for one that are not filled in are always known.</param>
+    public static MapLayout For(int playerCount, IReadOnlyCollection<MapTile> map, Func<string, bool> isHome)
+    {
+        var standard = For(playerCount);
+        var homes = FindHomes(map, isHome).FirstOrDefault(x => x.Count == playerCount);
+
+        return homes == null || standard.Suits(map, homes) ? standard : new MapLayout(standard, map, homes);
+    }
+
+    /// <summary>
+    /// The layout for a map that does not say how many players it is for. One with a shape of its own is for as many as
+    /// it has homes.
+    /// </summary>
+    /// <param name="preferredCount">The number of players to choose when others would do as well</param>
+    public static MapLayout Find(IReadOnlyCollection<MapTile> map, Func<string, bool> isHome, int preferredCount)
+    {
+        var closest = Closest(map, isHome, preferredCount);
+        var choices = FindHomes(map, isHome).ToList();
+        if (choices.Any(x => closest.Suits(map, x))) return closest;
+
+        var homes = choices.FirstOrDefault(x => Layouts.ContainsKey(x.Count));
+        return homes == null ? closest : For(homes.Count, map, isHome);
+    }
+
+    /// <returns>
+    /// Where the homes are, including those that have been filled in. Then only those that have not been, as the home
+    /// systems of factions that nobody plays can be on a map too.
+    /// </returns>
+    private static IEnumerable<HashSet<(int Q, int R)>> FindHomes(IReadOnlyCollection<MapTile> map, Func<string, bool> isHome)
+    {
+        yield return map.Where(x => x.Number == null || isHome(x.Number)).Select(x => (x.Q, x.R)).ToHashSet();
+        yield return map.Where(x => x.Number == null).Select(x => (x.Q, x.R)).ToHashSet();
+    }
+
+    /// <returns>Whether everything on a map has a place in this layout</returns>
+    private bool Suits(IReadOnlyCollection<MapTile> map, IEnumerable<(int Q, int R)> homes)
+    {
+        return !WithoutPlace(map).Any()
+               && map.Any(x => x is { Q: 0, R: 0, Number: MecatolRex })
+               && homes.All(x => At(x.Q, x.R)?.Kind == MapSlotKind.Home);
+    }
+
+    /// <summary>
+    /// The standard layout that a map was most likely made for, as map strings do not say how many players they are for
     /// </summary>
     /// <param name="isHome">Whether a tile is a home system. Places for one that are not filled in are always known.</param>
     /// <param name="preferredCount">The number of players to choose when others would do as well</param>
@@ -179,12 +258,14 @@ public sealed class MapLayout
     {
         var tokens = Slots.Select(x => x.Kind switch
         {
-            MapSlotKind.Mecatol => $"{{{x.Number}}}",
+            MapSlotKind.Mecatol => x.Number!,
             MapSlotKind.Home => tiles.GetValueOrDefault(x.Index) ?? "0",
             MapSlotKind.Hyperlane => MapString.Token(x.Number!, x.Rotation),
             MapSlotKind.Open => tiles.GetValueOrDefault(x.Index) ?? "-1",
             _ => "-1"
         }).ToList();
+        // Always given, as it would otherwise be taken to be Mecatol Rex
+        tokens[0] = $"{{{tokens[0]}}}";
 
         while (tokens[^1] == "-1")
             tokens.RemoveAt(tokens.Count - 1);

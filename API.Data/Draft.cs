@@ -169,14 +169,18 @@ public sealed class Draft : IEntity
     [JsonIgnore]
     public IReadOnlyList<int> Homes => Kind == DraftKind.Milty
         ? MiltyLayout.For(Players.Count).Positions.Select(x => x.Home).ToList()
-        : MapLayout.For(Players.Count).Slots.Where(x => x.Kind == MapSlotKind.Home).Select(x => x.Index).ToList();
+        : PremadeLayout.Slots.Where(x => x.Kind == MapSlotKind.Home).Select(x => x.Index).ToList();
+
+    // Any home systems on a map with a shape of its own were taken off when the draft was made
+    private MapLayout PremadeLayout => MapLayout.For(Players.Count, MapString.Parse(Map) ?? [], _ => false);
 
     /// <returns>The map string with everything that has been picked so far in place</returns>
     public string BuildMap()
     {
         var homes = Homes;
         var milty = Kind == DraftKind.Milty ? MiltyLayout.For(Players.Count) : null;
-        var tiles = milty == null ? MapLayout.For(Players.Count).ReadTiles(Map) : [];
+        var layout = milty == null ? PremadeLayout : null;
+        var tiles = layout?.ReadTiles(Map) ?? [];
 
         // A premade map may come with home systems, but those are up to the draft
         foreach (var home in homes)
@@ -194,6 +198,6 @@ public sealed class Draft : IEntity
                 tiles[index] = number;
         }
 
-        return milty?.ToMapString(tiles) ?? MapLayout.For(Players.Count).ToMapString(tiles);
+        return milty?.ToMapString(tiles) ?? layout!.ToMapString(tiles);
     }
 }

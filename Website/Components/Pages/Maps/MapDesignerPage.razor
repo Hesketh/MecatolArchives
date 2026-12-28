@@ -260,7 +260,10 @@
     private string _boardStyle = string.Empty;
     private double _left, _top, _width, _height;
 
-    private string MapText => _tiles.Count == 0 ? string.Empty : _layout.ToMapString(_tiles.ToDictionary(x => x.Key, x => MapString.Token(x.Value.Number, x.Value.Rotation)));
+    private string MapText => _tiles.Count == 0 ? string.Empty : FullMapText;
+
+    // Still has the shape of the map when there is nothing on it
+    private string FullMapText => _layout.ToMapString(_tiles.ToDictionary(x => x.Key, x => MapString.Token(x.Value.Number, x.Value.Rotation)));
 
     private string RequiredText => _saved == null || _saved.ExpansionIdentifiers.Count == 0
         ? "the base game"
@@ -305,7 +308,7 @@
             _name = _saved.Name;
             _description = _saved.Description;
             _selected = _saved.ExpansionIdentifiers.ToList();
-            _layout = MapLayout.For(_saved.PlayerCount);
+            _layout = MapLayout.For(_saved.PlayerCount, MapString.Parse(_saved.Tiles) ?? [], IsHome);
             LoadTiles(_saved.Tiles);
         }, "Could not load the map");
         await _loading;
@@ -324,7 +327,7 @@
         if (DateTime.UtcNow - draft.SavedUtc > DraftLifetime) return;
 
         await _loading;
-        _layout = MapLayout.For(draft.PlayerCount);
+        _layout = MapLayout.For(draft.PlayerCount, MapString.Parse(draft.Tiles) ?? [], IsHome);
         _selected = draft.Expansions;
         _shownKind = draft.Shown;
         (_name, _description) = (draft.Name, draft.Description);
@@ -338,7 +341,7 @@
     private Task KeepDraft()
     {
         return Preferences.SetPreferenceAsync(DraftKey, new Draft(Identifier, DateTime.UtcNow, _layout.PlayerCount,
-            _selected.ToArray(), MapText, _shownKind, _name, _description));
+            _selected.ToArray(), FullMapText, _shownKind, _name, _description));
     }
 
     private void LoadTiles(string? map)
@@ -367,8 +370,7 @@
     /// <returns>Whether a tile goes in a home position</returns>
     private bool IsHome(string number)
     {
-        // The gate to the Creuss home system is put where their home would be
-        return number == "17" || _factionHomes.Contains(number) || _details.GetValueOrDefault(number)?.HomeSystem == true;
+        return TileDetails.IsHome(number, _details.GetValueOrDefault(number), _factionHomes);
     }
 
     private bool IsHyperlane(string number)
@@ -506,7 +508,7 @@
         await _loading;
 
         var map = MapString.Parse(text) ?? [];
-        var layout = MapLayout.Closest(map, IsHome, _layout.PlayerCount);
+        var layout = MapLayout.Find(map, IsHome, _layout.PlayerCount);
         if (layout.ReadTiles(text).Count == 0)
         {
             Snackbar.Add("That map string has no tiles to place", Severity.Error);

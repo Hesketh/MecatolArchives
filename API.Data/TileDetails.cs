@@ -24,6 +24,15 @@ public sealed class TileDetails
     /// The sides that are joined, which makes the tile a hyperlane rather than a system
     /// </summary>
     public ICollection<HyperlaneConnection> Hyperlanes { get; set; } = [];
+
+    /// <param name="details">What is recorded for the tile, if anything</param>
+    /// <param name="factionHomes">The tiles that are the home systems of factions</param>
+    /// <returns>Whether a tile goes in a home position</returns>
+    public static bool IsHome(string number, TileDetails? details, IReadOnlySet<string> factionHomes)
+    {
+        // The gate to the Creuss home system is put where their home would be
+        return number == "17" || factionHomes.Contains(number) || details?.HomeSystem == true;
+    }
 }
 
 public sealed class Planet
