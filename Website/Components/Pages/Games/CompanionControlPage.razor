@@ -74,95 +74,94 @@ else
         </nav>
 
         <main class="control-main">
-            @if (_panel != Panel.None)
+            @switch (_tab)
             {
-                <div class="panel-title">
-                    <b>@Title(_panel)</b>
-                    <button type="button" class="key" @onclick="@(() => _panel = Panel.None)">Back to the game</button>
-                </div>
-                @switch (_panel)
+                case Tab.Points:
+                    <PointsPanel State="State" Catalogue="_catalogue" CanChange="CanChange" Act="ActAndReturn" Player="_player"/>
+                    break;
+                case Tab.Objectives:
+                    @* These are also revealed before the game starts *@
+                    <ObjectivesPanel State="State" Catalogue="_catalogue" CanChange="@(InProgress && !Busy && !State.Paused)" Act="Act"/>
+                    break;
+                case Tab.Laws:
+                    <LawsPanel State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
+                    break;
+                case Tab.History:
+                    <div class="history">
+                        <div>
+                            @foreach (var happened in Companion.Events.Reverse())
+                            {
+                                <div @key="happened.Number" class="companion-event">
+                                    <span class="companion-time">@happened.UtcTime.ToLocalTime().ToString("HH:mm")</span>
+                                    <span>@CompanionHelper.Describe(happened, Companion)</span>
+                                </div>
+                            }
+                        </div>
+                        <div><CompanionTimers Times="Times"/></div>
+                    </div>
+                    break;
+            }
+            @* Kept while another tab is shown, so that nothing chosen so far is lost *@
+            <div class="control-turn" hidden="@(_tab != Tab.Turn)">
+                @if (!InProgress)
                 {
-                    case Panel.Points:
-                        <PointsPanel State="State" Catalogue="_catalogue" CanChange="CanChange" Act="ActAndClose" Player="_player"/>
-                        break;
-                    case Panel.Objectives:
-                        @* These are also revealed before the game starts *@
-                        <ObjectivesPanel State="State" Catalogue="_catalogue" CanChange="@(InProgress && !Busy && !State.Paused)" Act="Act"/>
-                        break;
-                    case Panel.Laws:
-                        <LawsPanel State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
-                        break;
-                    case Panel.History:
-                        <div class="history">
-                            <div>
-                                @foreach (var happened in Companion.Events.Reverse())
-                                {
-                                    <div @key="happened.Number" class="companion-event">
-                                        <span class="companion-time">@happened.UtcTime.ToLocalTime().ToString("HH:mm")</span>
-                                        <span>@CompanionHelper.Describe(happened, Companion)</span>
-                                    </div>
-                                }
+                    <div class="message">The game is over. <a href="@GamePage">See the game</a></div>
+                }
+                else if (State.Paused)
+                {
+                    <CompanionStep>
+                        <ChildContent><div class="message">The game is paused</div></ChildContent>
+                        <Foot><button type="button" class="key key-main" disabled="@Busy" @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResumeGame)))">Resume game</button></Foot>
+                    </CompanionStep>
+                }
+                else if (!State.Started)
+                {
+                    <CompanionStep>
+                        <ChildContent>
+                            <div class="message">
+                                @(State.Objectives.Count == 0 ? "Reveal the first objectives, then start the game once the table is set up."
+                                    : $"Revealed: {string.Join(", ", State.Objectives.Select(x => x.Name))}")
                             </div>
-                            <div><CompanionTimers Times="Times"/></div>
-                        </div>
-                        break;
+                        </ChildContent>
+                        <Foot>
+                            <button type="button" class="key" @onclick="@(() => _tab = Tab.Objectives)">Reveal objectives</button>
+                            <button type="button" class="key key-main" disabled="@Busy" @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.StartGame)))">Start game</button>
+                        </Foot>
+                    </CompanionStep>
                 }
-            }
-            else if (!InProgress)
-            {
-                <div class="message">The game is over. <a href="@GamePage">See the game</a></div>
-            }
-            else if (State.Paused)
-            {
-                <CompanionStep>
-                    <ChildContent><div class="message">The game is paused</div></ChildContent>
-                    <Foot><button type="button" class="key key-main" disabled="@Busy" @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResumeGame)))">Resume game</button></Foot>
-                </CompanionStep>
-            }
-            else if (!State.Started)
-            {
-                <CompanionStep>
-                    <ChildContent>
-                        <div class="message">
-                            @(State.Objectives.Count == 0 ? "Reveal the first objectives, then start the game once the table is set up."
-                                : $"Revealed: {string.Join(", ", State.Objectives.Select(x => x.Name))}")
-                        </div>
-                    </ChildContent>
-                    <Foot>
-                        <button type="button" class="key" @onclick="@(() => _panel = Panel.Objectives)">Reveal objectives</button>
-                        <button type="button" class="key key-main" disabled="@Busy" @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.StartGame)))">Start game</button>
-                    </Foot>
-                </CompanionStep>
-            }
-            else
-            {
-                @if (State.ReachedGoal is { } winner)
+                else
                 {
-                    <div class="winner">@winner.Person.Name has reached @Companion.PointGoal points and wins. <a href="@GamePage" target="_blank">Finish the game</a></div>
+                    @if (State.ReachedGoal is { } winner)
+                    {
+                        <div class="winner">@winner.Person.Name has reached @Companion.PointGoal points and wins. <a href="@GamePage" target="_blank">Finish the game</a></div>
+                    }
+                    @switch (State.Phase)
+                    {
+                        case CompanionPhase.Strategy:
+                            <CompanionStrategy State="State" CanChange="CanChange" Act="Act"/>
+                            break;
+                        case CompanionPhase.Action:
+                            <CompanionActions State="State" CanChange="CanChange" Act="Act" IsControl="true"/>
+                            break;
+                        case CompanionPhase.Status:
+                            <CompanionStatus State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
+                            break;
+                        case CompanionPhase.Agenda:
+                            <CompanionVoting State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
+                            break;
+                    }
                 }
-                @switch (State.Phase)
-                {
-                    case CompanionPhase.Strategy:
-                        <CompanionStrategy State="State" CanChange="CanChange" Act="Act"/>
-                        break;
-                    case CompanionPhase.Action:
-                        <CompanionActions State="State" CanChange="CanChange" Act="Act" IsControl="true"/>
-                        break;
-                    case CompanionPhase.Status:
-                        <CompanionStatus State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
-                        break;
-                    case CompanionPhase.Agenda:
-                        <CompanionVoting State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
-                        break;
-                }
-            }
+            </div>
         </main>
 
         <footer class="control-bottom">
-            @Tab(Panel.Objectives, $"Objectives ({State.Objectives.Count})")
-            @Tab(Panel.Laws, $"Laws ({State.Laws.Count})")
-            @Tab(Panel.Points, "Points")
-            @Tab(Panel.History, "History")
+            <nav class="control-tabs">
+                @TabButton(Tab.Turn, "Turn")
+                @TabButton(Tab.Objectives, $"Objectives ({State.Objectives.Count})")
+                @TabButton(Tab.Laws, $"Laws ({State.Laws.Count})")
+                @TabButton(Tab.Points, "Points")
+                @TabButton(Tab.History, "History")
+            </nav>
             <span class="control-last">@LastDescription</span>
             <a class="key" href="@($"companion/{Companion.PlayerLink}/tv")" target="_blank" title="TV display" aria-label="TV display"><MudIcon Icon="@Icons.Material.Filled.Tv"/></a>
             <button type="button" class="key" title="Share with players" aria-label="Share with players" @onclick="Share"><MudIcon Icon="@Icons.Material.Filled.QrCode2"/></button>
@@ -172,9 +171,9 @@ else
 
 @code
 {
-    private enum Panel
+    private enum Tab
     {
-        None,
+        Turn,
         Objectives,
         Laws,
         Points,
@@ -182,7 +181,7 @@ else
     }
 
     private CompanionCatalogue? _catalogue;
-    private Panel _panel;
+    private Tab _tab;
     private Guid _player;
 
     private bool CanChange => InProgress && State!.IsRunning && !Busy;
@@ -211,31 +210,26 @@ else
     private void OpenPlayer(Guid player)
     {
         _player = player;
-        _panel = Panel.Points;
+        _tab = Tab.Points;
     }
 
-    private void Open(Panel panel)
+    private void Open(Tab tab)
     {
-        if (panel == Panel.Points)
+        if (tab == Tab.Points && _tab != tab)
             _player = (State!.Current ?? State.Players.First(x => !x.Eliminated)).Identifier;
-        _panel = _panel == panel ? Panel.None : panel;
+        _tab = tab;
     }
 
-    private Task ActAndClose(CompanionEvent next)
+    private Task ActAndReturn(CompanionEvent next)
     {
-        _panel = Panel.None;
+        _tab = Tab.Turn;
         return Act(next);
     }
 
-    private static string Title(Panel panel)
+    private RenderFragment TabButton(Tab tab, string name)
     {
-        return panel == Panel.History ? "History and times" : panel.ToString();
-    }
-
-    private RenderFragment Tab(Panel panel, string name)
-    {
-        return @<button type="button" class="@($"key {(_panel == panel ? "key-on" : null)}")" aria-pressed="@(_panel == panel ? "true" : "false")"
-                        disabled="@(panel == Panel.Points && !InProgress)" @onclick="@(() => Open(panel))">@name</button>;
+        return @<button type="button" class="@($"control-tab {(_tab == tab ? "control-tab-on" : null)}")" aria-pressed="@(_tab == tab ? "true" : "false")"
+                        disabled="@(tab == Tab.Points && !InProgress)" @onclick="@(() => Open(tab))">@name</button>;
     }
 
     private Task Share()

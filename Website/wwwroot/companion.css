@@ -70,7 +70,7 @@ html, body {
     opacity: 0.35;
 }
 
-.key:focus-visible, .seat:focus-visible, .player-tab:focus-visible {
+.key:focus-visible, .seat:focus-visible, .player-tab:focus-visible, .control-tab:focus-visible {
     outline: 3px solid var(--mud-palette-primary);
     outline-offset: 2px;
 }
@@ -475,8 +475,42 @@ html, body {
     grid-area: bottom;
 }
 
-.control-bottom > .key-on {
-    color: var(--mud-palette-primary-text);
+.control-tabs {
+    display: flex;
+    align-self: stretch;
+    gap: 2px;
+    margin-block: -6px;
+}
+
+.control-tab {
+    min-width: 64px;
+    min-height: 60px;
+    padding: 4px 16px;
+    border: 0;
+    border-radius: 0 0 8px 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+/* Joined to what it shows, which is above it */
+.control-tab-on {
+    box-shadow: inset 0 -4px var(--mud-palette-primary);
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+}
+
+.control-tab:focus-visible {
+    outline-offset: -4px;
+}
+
+.control-tab:disabled {
+    cursor: default;
+    opacity: 0.35;
 }
 
 .control-last {
@@ -577,15 +611,16 @@ html, body {
     padding: 12px;
 }
 
-.panel-title {
+.control-turn {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 1.3rem;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
 }
 
-.panel-title .key {
-    font-size: 1rem;
+.control-turn[hidden] {
+    display: none;
 }
 
 /* On top of the panel that it belongs to */
@@ -657,12 +692,20 @@ html, body {
         min-height: 42px;
     }
 
+    .control-tabs {
+        margin-block: -4px;
+    }
+
+    .control-tab {
+        min-height: 50px;
+    }
+
     .control-main {
         gap: 6px;
         padding: 8px 12px;
     }
 
-    .control .step, .control .step-body, .control .election, .control .reveal {
+    .control-turn, .control .step, .control .step-body, .control .election, .control .reveal {
         gap: 6px;
     }
 
