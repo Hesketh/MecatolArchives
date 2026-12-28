@@ -74,7 +74,18 @@ public enum CompanionEventKind
     /// <summary>
     /// Somebody or something else is now elected by the law that was revealed by the event with the number in the value
     /// </summary>
-    ChangeLaw
+    ChangeLaw,
+
+    /// <summary>Is given the strategy card in the value, whoever had it before</summary>
+    GiveCard,
+
+    /// <summary>
+    /// The two strategy cards in the value change places, with one as its tens and the other as its units
+    /// </summary>
+    SwapCards,
+
+    /// <summary>The strategy cards are as they should be, so the action phase starts</summary>
+    ConfirmCards
 }
 
 /// <summary>
@@ -154,4 +165,11 @@ public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? P
     /// </summary>
     [JsonIgnore]
     public bool IsPause => Kind is CompanionEventKind.PauseGame or CompanionEventKind.ResumeGame;
+
+    /// <summary>
+    /// Whether it can only be the start of the action phase, or anything that is done in a turn of it
+    /// </summary>
+    [JsonIgnore]
+    public bool IsInActionPhase => Kind is CompanionEventKind.GoFirst or CompanionEventKind.TacticalAction
+        or CompanionEventKind.StrategicAction or CompanionEventKind.ComponentAction or CompanionEventKind.Pass;
 }

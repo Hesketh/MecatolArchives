@@ -50,11 +50,11 @@ public sealed class CompanionTimesTests
             return _companion.FindProblem(new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value));
         }
 
-        /// <summary>A to C pick 1 to 6 in that order, all at once</summary>
+        /// <summary>A to C pick 1 to 6 in that order and confirm them, all at once</summary>
         public Game Pick(double minute)
         {
             for (var card = 1; card <= 6; card++) At(minute, CompanionEventKind.PickCard, "ABC"[(card - 1) % 3], card);
-            return this;
+            return At(minute, CompanionEventKind.ConfirmCards);
         }
 
         public Game Undo()
@@ -103,7 +103,8 @@ public sealed class CompanionTimesTests
     {
         var game = new Game().At(0, CompanionEventKind.StartGame)
             .At(1, CompanionEventKind.PickCard, 'A', 3).At(3, CompanionEventKind.PickCard, 'B', 2).At(6, CompanionEventKind.PickCard, 'C', 1)
-            .At(6, CompanionEventKind.PickCard, 'A', 4).At(6, CompanionEventKind.PickCard, 'B', 5).At(6, CompanionEventKind.PickCard, 'C', 6);
+            .At(6, CompanionEventKind.PickCard, 'A', 4).At(6, CompanionEventKind.PickCard, 'B', 5).At(6, CompanionEventKind.PickCard, 'C', 6)
+            .At(6, CompanionEventKind.ConfirmCards);
         Assert.Equal((1, 2, 3), (game.Player('A', 6), game.Player('B', 6), game.Player('C', 6)));
 
         // C takes a while to decide, and a strategy card counts until they end their turn
@@ -134,12 +135,26 @@ public sealed class CompanionTimesTests
         Assert.Equal(0, game.LatestUse(2, 21));
     }
 
+    [Fact]
+    public void Checking_the_strategy_cards_does_not_count_against_players()
+    {
+        var game = new Game().At(0, CompanionEventKind.StartGame);
+        for (var card = 1; card <= 6; card++) game.At(0, CompanionEventKind.PickCard, "ABC"[(card - 1) % 3], card);
+        Assert.Equal(2, game.Minutes(CompanionTimer.StrategyPhase, 2));
+
+        // Games from before then counted that time for whoever went first
+        game.At(3, CompanionEventKind.TacticalAction, 'A', check: false);
+        Assert.Equal((0, 4), (game.Minutes(CompanionTimer.StrategyPhase, 4), game.Player('A', 4)));
+        game.Undo().At(3, CompanionEventKind.ConfirmCards).At(4, CompanionEventKind.TacticalAction, 'A');
+        Assert.Equal((3, 2), (game.Minutes(CompanionTimer.StrategyPhase, 5), game.Player('A', 5)));
+    }
+
     /// <summary>A game in which A has just used Imperial, 10 minutes after it started</summary>
     private static Game UseImperial()
     {
         var game = new Game().At(0, CompanionEventKind.StartGame);
         foreach (var (player, card) in "ABCABC".Zip([1, 2, 3, 8, 4, 5])) game.At(0, CompanionEventKind.PickCard, player, card);
-        return game.At(10, CompanionEventKind.StrategicAction, 'A', 8);
+        return game.At(0, CompanionEventKind.ConfirmCards).At(10, CompanionEventKind.StrategicAction, 'A', 8);
     }
 
     [Fact]

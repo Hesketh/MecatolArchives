@@ -10,6 +10,7 @@
     {
         @Row($"{card} {StrategyCard.Name(card)}", CompanionTimer.ForCard(card), Times.UsesOf(card))
     }
+    @Row("Checking strategy cards", CompanionTimer.StrategyPhase)
     @Row("Status phase", CompanionTimer.StatusPhase)
     @Row("Agenda phase", CompanionTimer.AgendaPhase)
     @Row("Whole game", CompanionTimer.Game)

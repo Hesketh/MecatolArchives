@@ -177,6 +177,11 @@ html, body {
     font-size: 1.2rem;
 }
 
+.card-chosen {
+    outline: 4px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
 .card small {
     display: block;
 }

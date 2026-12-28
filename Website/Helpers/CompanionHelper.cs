@@ -20,6 +20,7 @@ public static class CompanionHelper
         var turn = me != null && state.Current?.Identifier == me ? $"{name}, it is your turn" : $"It is {name}'s turn";
         return state.Phase switch
         {
+            CompanionPhase.Strategy when state.IsCheckingCards => "Do any strategy cards change hands?",
             CompanionPhase.Strategy => $"{turn} to pick a strategy card",
             CompanionPhase.Status when state.IsScoring => $"{turn} to score objectives",
             CompanionPhase.Status => StatusStep.Describe(state.Step),
@@ -37,6 +38,9 @@ public static class CompanionHelper
         return happened.Kind switch
         {
             CompanionEventKind.PickCard => $"{name} picked {StrategyCard.Name(happened.Value)}",
+            CompanionEventKind.GiveCard => $"{name} was given {StrategyCard.Name(happened.Value)}",
+            CompanionEventKind.SwapCards => DescribeSwap(StrategyCard.FromPair(happened.Value)),
+            CompanionEventKind.ConfirmCards => "The strategy cards were confirmed",
             CompanionEventKind.GoFirst => $"{name} goes first this round",
             CompanionEventKind.TacticalAction => $"{name} took a tactical action",
             CompanionEventKind.StrategicAction => $"{name} used {StrategyCard.Name(happened.Value)}",
@@ -90,6 +94,11 @@ public static class CompanionHelper
     public static bool IsInGame(Guid? expansion, Play play)
     {
         return expansion == null || play.Expansions.Any(x => x.Identifier == expansion);
+    }
+
+    private static string DescribeSwap((int First, int Second) cards)
+    {
+        return $"{StrategyCard.Name(cards.First)} and {StrategyCard.Name(cards.Second)} were swapped";
     }
 
     private static string DescribeScore(CompanionEvent happened, string? name, Companion companion)

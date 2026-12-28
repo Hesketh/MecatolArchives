@@ -13,6 +13,17 @@ public static class StrategyCard
 
     public static IEnumerable<int> All => Enumerable.Range(1, Names.Length);
 
+    /// <returns>Two cards as the value of an event that swaps them</returns>
+    public static int ToPair(int first, int second)
+    {
+        return first * 10 + second;
+    }
+
+    public static (int First, int Second) FromPair(int pair)
+    {
+        return (pair / 10, pair % 10);
+    }
+
     public static string Name(int card)
     {
         return Names[card - 1];

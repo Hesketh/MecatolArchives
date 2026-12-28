@@ -137,6 +137,9 @@ else
                     }
                     @switch (State.Phase)
                     {
+                        case CompanionPhase.Strategy when State.IsCheckingCards:
+                            <CompanionCardCheck State="State" CanChange="CanChange" Act="Act"/>
+                            break;
                         case CompanionPhase.Strategy:
                             <CompanionStrategy State="State" CanChange="CanChange" Act="Act"/>
                             break;

@@ -65,6 +65,8 @@ public sealed class Companion
             var timer = CompanionTimer.For(state);
             if (timer != null && state.IsDoingPrimary && SkipsPrimary(state.Current!.Identifier, happened.Number))
                 timer = CompanionTimer.ForCard(StrategyCard.Imperial);
+            if (timer == CompanionTimer.StrategyPhase && SkipsConfirming(happened.Number))
+                timer = CompanionTimer.ForPlayer(state.InitiativeOrder[0].Identifier);
             times.Switch(timer, happened.UtcTime);
             if (happened.Kind == CompanionEventKind.StrategicAction) times.CountUse(happened.Value);
         }
@@ -72,6 +74,16 @@ public sealed class Companion
         if (Status != PlayStatus.InProgress) times.Switch(null, Events.Count == 0 ? default : Events[^1].UtcTime);
         else if (utcNow is { } end) times.Switch(null, end);
         return times;
+    }
+
+    /// <summary>
+    /// Whether the action phase started without the strategy cards being confirmed, as in games from before that was
+    /// recorded. The time counted for whoever went first in those.
+    /// </summary>
+    private bool SkipsConfirming(int number)
+    {
+        return Events.Where(x => x.Number > number)
+            .FirstOrDefault(x => x.IsInActionPhase || x.Kind == CompanionEventKind.ConfirmCards) is { IsInActionPhase: true };
     }
 
     /// <summary>

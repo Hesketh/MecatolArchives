@@ -96,9 +96,9 @@ public sealed class CompanionStateTests
         }
 
         /// <summary>Adds something that is no longer allowed, but was when older games were played</summary>
-        public Game Force(CompanionEventKind kind, int value)
+        public Game Force(CompanionEventKind kind, int value, char? player = null)
         {
-            _events.Add(new CompanionEvent(_events.Count + 1, kind, null, value));
+            _events.Add(new CompanionEvent(_events.Count + 1, kind, player is { } x ? Id(x) : null, value));
             return this;
         }
 
@@ -108,8 +108,14 @@ public sealed class CompanionStateTests
             return this;
         }
 
-        /// <summary>Picks cards for whoever's turn it is, one after the other</summary>
+        /// <summary>Picks cards for whoever's turn it is, one after the other, and confirms them after the last</summary>
         public Game Pick(params int[] cards)
+        {
+            PickOnly(cards);
+            return State.IsCheckingCards ? Do(CompanionEventKind.ConfirmCards) : this;
+        }
+
+        public Game PickOnly(params int[] cards)
         {
             foreach (var card in cards)
                 Do(CompanionEventKind.PickCard, Current, card);
@@ -232,6 +238,48 @@ public sealed class CompanionStateTests
         Assert.Equal("It is not the action phase", game.Try(CompanionEventKind.Pass, 'A'));
         game.Pick(1);
         Assert.Equal("That strategy card has already been picked", game.Try(CompanionEventKind.PickCard, 'B', 1));
+    }
+
+    [Fact]
+    public void Strategy_cards_can_change_hands_before_the_action_phase()
+    {
+        const string tooEarly = "The strategy cards can only be changed once they have all been picked";
+        var game = new Game("ABCDE").PickOnly(1, 2, 3, 4);
+        Assert.Equal(tooEarly, game.Try(CompanionEventKind.SwapCards, value: 12));
+        Assert.Equal(tooEarly, game.Try(CompanionEventKind.GiveCard, 'A', 2));
+        Assert.Equal(tooEarly, game.Try(CompanionEventKind.ConfirmCards));
+
+        game.PickOnly(5);
+        Assert.Equal((CompanionPhase.Strategy, true, null), (game.State.Phase, game.State.IsCheckingCards, game.Current));
+        Assert.Equal("It is not the action phase", game.Try(CompanionEventKind.TacticalAction, 'A'));
+        Assert.Equal("There is no such strategy card", game.Try(CompanionEventKind.SwapCards, value: 19));
+        Assert.Equal("There is no such strategy card", game.Try(CompanionEventKind.SwapCards, value: 1));
+        Assert.Equal("Those strategy cards are already in the same place", game.Try(CompanionEventKind.SwapCards, value: 67));
+        Assert.Equal("A already has that strategy card", game.Try(CompanionEventKind.GiveCard, 'A', 1));
+
+        // With another player, then with one that nobody has, and then without anything in return
+        game.Do(CompanionEventKind.SwapCards, value: 15).Do(CompanionEventKind.SwapCards, value: 28).Do(CompanionEventKind.GiveCard, 'D', 3);
+        Assert.Equal(["5", "8", "", "34", "1"], game.State.Players.Select(x => string.Concat(x.Cards)));
+        // Nobody picks again because of that
+        game.Do(CompanionEventKind.BecomeSpeaker, 'C');
+        Assert.True(game.State.IsCheckingCards);
+
+        game.Do(CompanionEventKind.ConfirmCards);
+        Assert.Equal((CompanionPhase.Action, false, 'E'), (game.State.Phase, game.State.IsCheckingCards, game.Current!.Value));
+        Assert.Equal((1, 1, 0), (game.State.TradeGoodsOn(2), game.State.TradeGoodsOn(6), game.State.TradeGoodsOn(8)));
+        Assert.Equal(tooEarly, game.Try(CompanionEventKind.SwapCards, value: 12));
+
+        game.FinishActions().FinishStatus().PickOnly(1, 2, 3, 4, 5);
+        Assert.True(game.State.IsCheckingCards);
+    }
+
+    [Fact]
+    public void Games_from_before_strategy_cards_were_confirmed_go_straight_on()
+    {
+        var game = new Game("ABC").PickOnly(1, 2, 3, 4, 5, 6).Force(CompanionEventKind.TacticalAction, 0, 'A');
+        Assert.Equal((CompanionPhase.Action, 'A', true, 1), (game.State.Phase, game.Current!.Value, game.State.HasActed, game.State.TradeGoodsOn(7)));
+        game.Do(CompanionEventKind.EndTurn, 'A');
+        Assert.Equal('B', game.Current);
     }
 
     [Fact]

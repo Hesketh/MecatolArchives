@@ -9,7 +9,10 @@ public enum CompanionTimerKind
 
     /// <summary>The steps of the status phase that everybody does together</summary>
     StatusPhase,
-    AgendaPhase
+    AgendaPhase,
+
+    /// <summary>Checking the strategy cards once they have all been picked</summary>
+    StrategyPhase
 }
 
 /// <summary>
@@ -22,6 +25,7 @@ public readonly record struct CompanionTimer(CompanionTimerKind Kind, Guid Playe
     public static readonly CompanionTimer Game = new(CompanionTimerKind.Game);
     public static readonly CompanionTimer StatusPhase = new(CompanionTimerKind.StatusPhase);
     public static readonly CompanionTimer AgendaPhase = new(CompanionTimerKind.AgendaPhase);
+    public static readonly CompanionTimer StrategyPhase = new(CompanionTimerKind.StrategyPhase);
 
     public static CompanionTimer ForPlayer(Guid person) => new(CompanionTimerKind.Player, Player: person);
     public static CompanionTimer ForCard(int card) => new(CompanionTimerKind.StrategyCard, Card: card);
@@ -31,6 +35,7 @@ public readonly record struct CompanionTimer(CompanionTimerKind Kind, Guid Playe
     {
         if (!state.IsRunning) return null;
         if (state.Phase == CompanionPhase.Agenda) return AgendaPhase;
+        if (state.IsCheckingCards) return StrategyPhase;
         if (state is { ResolvingCard: { } card, IsDoingPrimary: false }) return ForCard(card);
         return state.Current is { } player ? ForPlayer(player.Identifier) : StatusPhase;
     }

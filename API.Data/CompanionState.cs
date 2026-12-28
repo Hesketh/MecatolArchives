@@ -166,6 +166,12 @@ public sealed class CompanionState
     public CompanionPlayerState? Current { get; private set; }
 
     /// <summary>
+    /// Whether all of the strategy cards have been picked, so that they can be changed before the action phase starts,
+    /// such as by Imperial Arbiter
+    /// </summary>
+    public bool IsCheckingCards { get; private set; }
+
+    /// <summary>
     /// Whether an action has been taken in the current turn
     /// </summary>
     public bool HasActed => Action != null;
@@ -309,7 +315,7 @@ public sealed class CompanionState
     /// </summary>
     public bool CanChangeSpeaker => Phase switch
     {
-        CompanionPhase.Strategy => Round > 1 && Players.All(x => x.Cards.Count == 0),
+        CompanionPhase.Strategy => IsCheckingCards || Round > 1 && Players.All(x => x.Cards.Count == 0),
         CompanionPhase.Agenda => _votes.Count == 0,
         _ => true
     };
@@ -364,6 +370,12 @@ public sealed class CompanionState
         if (next.Kind is CompanionEventKind.RevealAgenda or CompanionEventKind.ResolveAgenda)
             return FindAgendaProblem(next);
 
+        if (next.Kind is CompanionEventKind.SwapCards or CompanionEventKind.ConfirmCards)
+        {
+            if (!IsCheckingCards) return NotCheckingCards;
+            return next.Kind == CompanionEventKind.SwapCards ? FindSwapProblem(next.Value) : null;
+        }
+
         var player = Players.FirstOrDefault(x => x.Identifier == next.PersonIdentifier);
         if (player == null) return "They are not in this game";
         if (player.Eliminated) return $"{player.Person.Name} has been eliminated";
@@ -375,6 +387,11 @@ public sealed class CompanionState
                 if (player != Current) return NotTheirTurn();
                 if (!StrategyCard.All.Contains(next.Value)) return "There is no such strategy card";
                 return HolderOf(next.Value) == null ? null : "That strategy card has already been picked";
+
+            case CompanionEventKind.GiveCard:
+                if (!IsCheckingCards) return NotCheckingCards;
+                if (!StrategyCard.All.Contains(next.Value)) return "There is no such strategy card";
+                return player.Cards.Contains(next.Value) ? $"{player.Person.Name} already has that strategy card" : null;
 
             case CompanionEventKind.GoFirst:
                 if (!CanChangeFirst) return "That can only be done before anybody takes an action";
@@ -431,6 +448,15 @@ public sealed class CompanionState
     /// Whether players are taking turns to score objectives
     /// </summary>
     public bool IsScoring => Phase == CompanionPhase.Status && Step == StatusStep.ScoreObjectives;
+
+    private const string NotCheckingCards = "The strategy cards can only be changed once they have all been picked";
+
+    private string? FindSwapProblem(int pair)
+    {
+        var (first, second) = StrategyCard.FromPair(pair);
+        if (!StrategyCard.All.Contains(first) || !StrategyCard.All.Contains(second)) return "There is no such strategy card";
+        return HolderOf(first) == HolderOf(second) ? "Those strategy cards are already in the same place" : null;
+    }
 
     private string? FindAgendaProblem(CompanionEvent next)
     {
@@ -566,6 +592,9 @@ public sealed class CompanionState
         // Games from before there was an event for it started with whatever was done first
         if (happened.Kind != CompanionEventKind.RevealObjective) Started = true;
 
+        // Games from before the strategy cards were confirmed went straight on to the first turn
+        if (Phase == CompanionPhase.Strategy && happened.IsInActionPhase) StartActions();
+
         var player = Players.FirstOrDefault(x => x.Identifier == happened.PersonIdentifier);
         switch (happened.Kind)
         {
@@ -573,6 +602,21 @@ public sealed class CompanionState
                 player!.Cards.Add(happened.Value);
                 _tradeGoods[happened.Value] = 0;
                 UpdatePicking();
+                break;
+
+            case CompanionEventKind.GiveCard:
+                GiveCard(happened.Value, player);
+                break;
+
+            case CompanionEventKind.SwapCards:
+                var (one, other) = StrategyCard.FromPair(happened.Value);
+                var (holder, otherHolder) = (HolderOf(one), HolderOf(other));
+                GiveCard(one, otherHolder);
+                GiveCard(other, holder);
+                break;
+
+            case CompanionEventKind.ConfirmCards:
+                StartActions();
                 break;
 
             case CompanionEventKind.GoFirst:
@@ -765,13 +809,27 @@ public sealed class CompanionState
             NextToVote();
     }
 
+    /// <param name="player">Null to put it back with those that nobody has</param>
+    private void GiveCard(int card, CompanionPlayerState? player)
+    {
+        HolderOf(card)?.Cards.Remove(card);
+        player?.Cards.Add(card);
+    }
+
     private void UpdatePicking()
     {
+        // Nobody has to pick again, whoever has the cards now
+        if (IsCheckingCards) return;
+
         Current = Enumerable.Range(1, CardsPerPlayer)
             .Select(count => PickOrder.FirstOrDefault(x => x.Cards.Count < count))
             .FirstOrDefault(x => x != null);
-        if (Current != null) return;
+        IsCheckingCards = Current == null;
+    }
 
+    private void StartActions()
+    {
+        IsCheckingCards = false;
         foreach (var card in StrategyCard.All.Where(x => HolderOf(x) == null))
             _tradeGoods[card]++;
 

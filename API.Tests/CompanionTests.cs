@@ -58,12 +58,20 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
         return await Player.AddAsync(link, new CompanionEvent(number, kind, person, value, text));
     }
 
+    private async Task<Guid> FindControlLink(Companion companion)
+    {
+        return (await Companions.GetAccessAsync(companion.PlayIdentifier)).ControlLink;
+    }
+
     private async Task<Companion> PickCards(Guid link)
     {
         var companion = await Player.GetAsync(link);
-        for (var card = 1; companion.Replay().Phase == CompanionPhase.Strategy; card++)
-            companion = await Do(link, CompanionEventKind.PickCard, companion.Replay().Current!.Identifier, card);
-        return companion;
+        for (var card = 1; companion.Replay() is { Phase: CompanionPhase.Strategy, Current: { } current }; card++)
+            companion = await Do(link, CompanionEventKind.PickCard, current.Identifier, card);
+        // Only whoever controls the game can confirm them
+        if (!companion.Replay().IsCheckingCards) return companion;
+        await Do(await FindControlLink(companion), CompanionEventKind.ConfirmCards, null);
+        return await Player.GetAsync(link);
     }
 
     [Fact]
@@ -231,8 +239,10 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
 
         // Imperial and Politics for whoever goes first and last
         var state = (await Player.GetAsync(link)).Replay();
-        for (var i = 0; state.Phase == CompanionPhase.Strategy; i++)
+        for (var i = 0; state.Current != null && state.Phase == CompanionPhase.Strategy; i++)
             state = (await Do(link, CompanionEventKind.PickCard, state.Current!.Identifier, new[] { 3, 8, 1, 2, 4, 5 }[i])).Replay();
+        await AssertFails(HttpStatusCode.Conflict, "Only whoever controls the game can do that", () => Do(link, CompanionEventKind.ConfirmCards, null));
+        state = (await Do(control, CompanionEventKind.ConfirmCards, null)).Replay();
         while (state.Phase == CompanionPhase.Action && state.Players.Any(x => x.UsedCards.Count < x.Cards.Count))
         {
             var current = state.Current!;
