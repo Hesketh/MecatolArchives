@@ -865,6 +865,39 @@ html, body {
     opacity: 0.45;
 }
 
+.secrets {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.secrets h2 {
+    font-size: 1.2rem;
+}
+
+.secrets h3 {
+    font-size: 1.05rem;
+}
+
+.secrets h3 span {
+    font-weight: normal;
+    opacity: 0.75;
+}
+
+.secrets-player {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-inline-start: 8px solid var(--player);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+}
+
+.secret-description {
+    white-space: pre-line;
+}
+
 .player-done {
     flex-shrink: 0;
     min-height: 72px;

@@ -29,6 +29,13 @@ public sealed record CompanionLaw(int Number, string Name, Guid? AgendaIdentifie
 public sealed record CompanionVote(CompanionPlayerState Player, int Votes, string? Outcome);
 
 /// <summary>
+/// A secret objective that somebody has scored
+/// </summary>
+/// <param name="Identifier">Null if it is not a known one</param>
+/// <param name="Name">As it was called when it was scored, or null if it is not known and there was no note about it</param>
+public sealed record CompanionSecret(Guid? Identifier, string? Name);
+
+/// <summary>
 /// A public objective that has been revealed
 /// </summary>
 public sealed class CompanionObjective(Guid identifier, string name, int points)
@@ -70,8 +77,18 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     public bool Eliminated { get; internal set; }
     public int Points { get; internal set; }
 
+    private readonly List<CompanionSecret> _secrets = [];
+
+    /// <summary>The secret objectives that they have scored in the whole game, in that order</summary>
+    public IReadOnlyList<CompanionSecret> Secrets => _secrets;
+
     /// <summary>How many secret objectives they have scored in the whole game</summary>
-    public int SecretsScored { get; internal set; }
+    public int SecretsScored => _secrets.Count;
+
+    internal void ScoreSecret(CompanionSecret secret)
+    {
+        _secrets.Add(secret);
+    }
 
     /// <summary>
     /// Those of their points that are for neither a secret objective nor a public one that was revealed, such as for the
@@ -819,7 +836,7 @@ public sealed class CompanionState
         if (happened is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret }) _scoredSecrets.Add(secret);
         var objective = happened.Source == PointSource.PublicObjective ? FindObjective(happened.ObjectiveIdentifier) : null;
         objective?.Score(player);
-        if (happened.Source == PointSource.SecretObjective) player.SecretsScored++;
+        if (happened.Source == PointSource.SecretObjective) player.ScoreSecret(new CompanionSecret(happened.ObjectiveIdentifier, happened.Text));
         else if (objective == null) player.OtherPoints += happened.Value;
         if (IsDoingPrimary && player == Current)
         {

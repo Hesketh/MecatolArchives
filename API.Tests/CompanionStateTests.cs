@@ -905,6 +905,7 @@ public sealed class CompanionStateTests
 
         var players = game.State.Players;
         Assert.Equal((8, 2, 3), (players[0].Points, players[0].SecretsScored, players[0].OtherPoints));
+        Assert.Equal([new CompanionSecret(Game.ObjectiveId("Spark"), "Spark"), new CompanionSecret(null, null)], players[0].Secrets);
         Assert.Equal((0, 1, -1), (players[1].Points, players[1].SecretsScored, players[1].OtherPoints));
         Assert.Equal((0, 0, 0), (players[2].Points, players[2].SecretsScored, players[2].OtherPoints));
     }
