@@ -1,12 +1,15 @@
-@using Hesketh.MecatolArchives.Website.Helpers
-@using QRCoder
+@using Hesketh.MecatolArchives.Website.Components.Controls
+@using Hesketh.MecatolArchives.Website.Services
+@implements IDisposable
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
+@inject SharedCompanions SharedCompanions
 
+@* The TV display of the game shows the code as well, for as long as this is open *@
 <MudDialog>
     <DialogContent>
         <MudText Typo="Typo.body2" Class="mb-3">Players can use this link to follow the game and take their own turns.</MudText>
-        <div class="companion-qr" role="img" aria-label="QR code of the link">@((MarkupString)_code)</div>
+        <CompanionQrCode Link="@Link"/>
     </DialogContent>
     <DialogActions>
         <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="Copy">Copy link</MudButton>
@@ -18,14 +21,20 @@
 {
     [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
 
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
     [Parameter, EditorRequired] public string Link { get; set; } = null!;
 
-    private string _code = string.Empty;
+    private IDisposable? _sharing;
 
     protected override void OnInitialized()
     {
-        using var data = QRCodeGenerator.GenerateQrCode(Link, QRCodeGenerator.ECCLevel.M);
-        _code = new SvgQRCode(data).GetGraphic(8, "#000000", "#ffffff", sizingMode: SvgQRCode.SizingMode.ViewBoxAttribute);
+        _sharing = SharedCompanions.Share(PlayIdentifier, Link);
+    }
+
+    // Also when the page is closed without closing this first
+    public void Dispose()
+    {
+        _sharing?.Dispose();
     }
 
     private async Task Copy()

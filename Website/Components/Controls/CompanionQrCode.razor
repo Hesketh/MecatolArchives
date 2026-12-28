@@ -1,0 +1,20 @@
+@using QRCoder
+
+<div class="companion-qr" role="img" aria-label="QR code of the link">@((MarkupString)_code)</div>
+
+@code
+{
+    [Parameter, EditorRequired] public string Link { get; set; } = null!;
+
+    private string _code = string.Empty;
+    private string? _drawn;
+
+    protected override void OnParametersSet()
+    {
+        if (Link == _drawn) return;
+
+        using var data = QRCodeGenerator.GenerateQrCode(Link, QRCodeGenerator.ECCLevel.M);
+        _code = new SvgQRCode(data).GetGraphic(8, "#000000", "#ffffff", sizingMode: SvgQRCode.SizingMode.ViewBoxAttribute);
+        _drawn = Link;
+    }
+}

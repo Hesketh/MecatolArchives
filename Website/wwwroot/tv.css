@@ -321,6 +321,40 @@ body {
     font-size: 11rem;
 }
 
+/* The link for players, while it is being shared from the control page */
+.tv-share {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #05070ccc;
+}
+
+.tv-share-dialog {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.4rem;
+    padding: 3.6rem 6rem;
+    border: 0.2rem solid #ffffff40;
+    border-radius: 1.6rem;
+    background: #131b28;
+    font-size: 3.2rem;
+    line-height: 1.1;
+    animation: tv-announce 0.5s ease-out;
+}
+
+.tv-share-dialog b {
+    font-size: 5.6rem;
+}
+
+.tv-share-dialog .companion-qr svg {
+    width: 70rem;
+    max-width: none;
+}
+
 /* The laws in play, below the objectives */
 .tv-laws {
     display: grid;

@@ -242,7 +242,8 @@ else
     {
         var parameters = new DialogParameters<ShareCompanionDialog>
         {
-            { x => x.Link, NavigationManager.ToAbsoluteUri($"companion/{Companion!.PlayerLink}").ToString() }
+            { x => x.PlayIdentifier, Companion!.PlayIdentifier },
+            { x => x.Link, NavigationManager.ToAbsoluteUri($"companion/{Companion.PlayerLink}").ToString() }
         };
         return DialogService.ShowAsync<ShareCompanionDialog>("Share", parameters);
     }

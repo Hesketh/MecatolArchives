@@ -7,10 +7,12 @@
 @using Hesketh.MecatolArchives.Website.Components.Controls
 @using Hesketh.MecatolArchives.Website.Components.Layout
 @using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
 @implements IDisposable
 @inject CompanionClient CompanionClient
 @inject PublicObjectiveClient PublicObjectiveClient
 @inject AgendaClient AgendaClient
+@inject SharedCompanions SharedCompanions
 
 @* The most important things about a game, for a screen next to the table. Nothing can be changed from it. *@
 <PageTitle>Companion</PageTitle>
@@ -173,6 +175,17 @@ else
             </div>
         </div>
     </div>
+    @if (SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
+    {
+        @* Covers the game, as it is only there while it is open on the control page *@
+        <div class="tv-share">
+            <div class="tv-share-dialog" role="dialog" aria-label="Join the game">
+                <b>Scan to join the game</b>
+                <CompanionQrCode Link="@shared"/>
+                <span>Follow the game and take your own turns</span>
+            </div>
+        </div>
+    }
 }
 
 @code
@@ -213,6 +226,7 @@ else
 
     protected override Task OnInitializedAsync()
     {
+        SharedCompanions.Changed += ShowShared;
         return CheckAsync();
     }
 
@@ -233,8 +247,14 @@ else
         }
     }
 
+    private void ShowShared()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
+        SharedCompanions.Changed -= ShowShared;
         _closed.Cancel();
         _closed.Dispose();
     }
