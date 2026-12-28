@@ -46,7 +46,8 @@ jobs:
       - name: Build the images
         run: |
           docker build --pull -f API/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t api .
-          docker build --pull -f Website/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t web .
+          docker build --pull -f Website/Dockerfile --label "org.opencontainers.image.revision=$REVISION" \
+            --build-arg "COMMIT_HASH=$REVISION" --build-arg "COMMIT_DATE=$(git show -s --format=%cI HEAD)" -t web .
 
       - name: Log in to the registry
         if: env.PUBLISH == 'true'

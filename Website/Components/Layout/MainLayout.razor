@@ -2,6 +2,7 @@
 @using System.Runtime.CompilerServices
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.Website.Auth
+@using Hesketh.MecatolArchives.Website.Helpers
 @using Microsoft.AspNetCore.Components.Authorization
 @inherits LayoutComponentBase
 @inject IPreferenceStore Preferences
@@ -69,6 +70,12 @@
         <CascadingValue Value="@Authenticated">
         <NavMenu/>
         </CascadingValue>
+        @if (Authenticated && BuildInfo.Commit is not null)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-auto px-4 py-2" title="The version of the site that is running">
+                @BuildInfo.Commit@(BuildInfo.CommitDate is { } date ? $" · {date.LocalDateTime:d MMM yyyy HH:mm}" : null)
+            </MudText>
+        }
     </MudDrawer>
     <MudMainContent>
         <CascadingValue Value="@Authenticated">

@@ -33,4 +33,32 @@
 		</Content>
 	</ItemGroup>
 
+	<!--
+		Adds the commit to the assembly, to show it to admins. The Docker build has no Git repository,
+		so it is given these as build arguments, which MSBuild reads as environment variables.
+	-->
+	<Target Name="AddCommitMetadata" BeforeTargets="GetAssemblyAttributes">
+		<PropertyGroup>
+			<!-- Commands are run from a batch file on Windows, where a percent sign has to be doubled -->
+			<_Percent>%25</_Percent>
+			<_Percent Condition="'$(OS)' == 'Windows_NT'">%25%25</_Percent>
+		</PropertyGroup>
+		<Exec Command="git rev-parse HEAD" Condition="'$(COMMIT_HASH)' == ''" WorkingDirectory="$(MSBuildProjectDirectory)"
+		      ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_GitCommitHash" />
+			<Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
+		</Exec>
+		<Exec Command="git show -s --format=$(_Percent)cI HEAD" Condition="'$(_GitExitCode)' == '0'" WorkingDirectory="$(MSBuildProjectDirectory)"
+		      ConsoleToMSBuild="true" StandardOutputImportance="low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="COMMIT_DATE" />
+		</Exec>
+		<PropertyGroup Condition="'$(_GitExitCode)' == '0'">
+			<COMMIT_HASH>$(_GitCommitHash)</COMMIT_HASH>
+		</PropertyGroup>
+		<ItemGroup>
+			<AssemblyMetadata Include="CommitHash" Value="$(COMMIT_HASH)" />
+			<AssemblyMetadata Include="CommitDate" Value="$(COMMIT_DATE)" />
+		</ItemGroup>
+	</Target>
+
 </Project>
