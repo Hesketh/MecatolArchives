@@ -1,35 +1,46 @@
 @using Hesketh.MecatolArchives.API.Data
 
 @* The end of the strategy phase, in which strategy cards can still change hands, such as with Imperial Arbiter *@
-<CompanionStep>
-    <ChildContent>
-        <p role="status">@(_chosen is { } picked ? $"Choose what to swap {StrategyCard.Name(picked)} with, or who to give it to" : "Choose a strategy card to swap it or give it away")</p>
-        <div class="cards">
-            @foreach (var card in StrategyCard.All)
-            {
-                var holder = State.HolderOf(card);
-                <button type="button" @key="card" class="@($"key card strategy-card-{card} {(card == _chosen ? "card-chosen" : null)}")" aria-pressed="@(card == _chosen ? "true" : "false")"
-                        disabled="@(!CanChange || _chosen is { } other && other != card && State.HolderOf(other) == holder)" @onclick="@(() => Choose(card))">
-                    <span class="card-number">@card</span>
-                    <span>@StrategyCard.Name(card)<small>@(holder?.Person.Name ?? "Nobody")</small></span>
-                </button>
-            }
-        </div>
-        @if (_chosen is { } given)
-        {
-            <div class="chips" role="group" aria-label="Give to">
-                @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.HolderOf(given)))
+@if (!_changing)
+{
+    <div class="choices">
+        <button type="button" class="key" disabled="@(!CanChange)" @onclick="@(() => _changing = true)">Change strategy cards</button>
+        <button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="Confirm">Start action phase</button>
+    </div>
+}
+else
+{
+    <CompanionStep>
+        <ChildContent>
+            <p role="status">@(_chosen is { } picked ? $"Choose what to swap {StrategyCard.Name(picked)} with, or who to give it to" : "Choose a strategy card to swap it or give it away")</p>
+            <div class="cards">
+                @foreach (var card in StrategyCard.All)
                 {
-                    <button type="button" @key="player.Identifier" class="key" disabled="@(!CanChange)"
-                            @onclick="@(() => Change(new CompanionEvent(0, CompanionEventKind.GiveCard, player.Identifier, given)))">Give to @player.Person.Name</button>
+                    var holder = State.HolderOf(card);
+                    <button type="button" @key="card" class="@($"key card strategy-card-{card} {(card == _chosen ? "card-chosen" : null)}")" aria-pressed="@(card == _chosen ? "true" : "false")"
+                            disabled="@(!CanChange || _chosen is { } other && other != card && State.HolderOf(other) == holder)" @onclick="@(() => Choose(card))">
+                        <span class="card-number">@card</span>
+                        <span>@StrategyCard.Name(card)<small>@(holder?.Person.Name ?? "Nobody")</small></span>
+                    </button>
                 }
             </div>
-        }
-    </ChildContent>
-    <Foot>
-        <button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="@(() => Change(new CompanionEvent(0, CompanionEventKind.ConfirmCards)))">Start action phase</button>
-    </Foot>
-</CompanionStep>
+            @if (_chosen is { } given)
+            {
+                <div class="chips" role="group" aria-label="Give to">
+                    @foreach (var player in State.Players.Where(x => !x.Eliminated && x != State.HolderOf(given)))
+                    {
+                        <button type="button" @key="player.Identifier" class="key" disabled="@(!CanChange)"
+                                @onclick="@(() => Change(new CompanionEvent(0, CompanionEventKind.GiveCard, player.Identifier, given)))">Give to @player.Person.Name</button>
+                    }
+                </div>
+            }
+        </ChildContent>
+        <Foot>
+            <button type="button" class="key" @onclick="Close">Back</button>
+            <button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="Confirm">Start action phase</button>
+        </Foot>
+    </CompanionStep>
+}
 
 @code
 {
@@ -37,6 +48,8 @@
     [Parameter] public bool CanChange { get; set; }
     [Parameter, EditorRequired] public Func<CompanionEvent, Task> Act { get; set; } = null!;
 
+    // The cards are only shown once somebody asks for them, as most of the time none change hands
+    private bool _changing;
     private int? _chosen;
 
     private Task Choose(int card)
@@ -46,6 +59,17 @@
 
         _chosen = _chosen == card ? null : card;
         return Task.CompletedTask;
+    }
+
+    private void Close()
+    {
+        _changing = false;
+        _chosen = null;
+    }
+
+    private Task Confirm()
+    {
+        return Change(new CompanionEvent(0, CompanionEventKind.ConfirmCards));
     }
 
     private Task Change(CompanionEvent next)
