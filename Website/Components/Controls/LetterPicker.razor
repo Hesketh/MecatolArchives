@@ -23,16 +23,24 @@
         else
         {
             <div class="picker-names" role="group" aria-label="Names">
-                @foreach (var item in Items.Where(x => ShowsAll || LetterOf(x) == _letter))
+                @* Those without a heading are first *@
+                @foreach (var group in Items.Where(x => ShowsAll || LetterOf(x) == _letter).GroupBy(x => x.Heading).OrderBy(x => x.Key != null))
                 {
-                    <button type="button" @key="item" class="@($"key key-name {(item == Chosen ? "key-on" : null)}")"
-                            aria-pressed="@(item == Chosen ? "true" : "false")" @onclick="@(() => ChosenChanged.InvokeAsync(item))">
-                        <span>@item.Name</span>
-                        @if (item.Note != null)
-                        {
-                            <small>@item.Note</small>
-                        }
-                    </button>
+                    @if (group.Key != null)
+                    {
+                        <h3 @key="group.Key" class="picker-heading">@group.Key</h3>
+                    }
+                    @foreach (var item in group)
+                    {
+                        <button type="button" @key="item" class="@($"key key-name {(item == Chosen ? "key-on" : null)}")"
+                                aria-pressed="@(item == Chosen ? "true" : "false")" @onclick="@(() => ChosenChanged.InvokeAsync(item))">
+                            <span>@item.Name</span>
+                            @if (item.Note != null)
+                            {
+                                <small>@item.Note</small>
+                            }
+                        </button>
+                    }
                 }
                 @if (Items.Count == 0)
                 {

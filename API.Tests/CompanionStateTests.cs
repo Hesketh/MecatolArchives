@@ -701,13 +701,17 @@ public sealed class CompanionStateTests
     }
 
     [Fact]
-    public void Secret_objectives_are_only_scored_by_one_player()
+    public void Secret_objectives_are_only_scored_once_by_each_player()
     {
         var game = new Game("ABC");
         Assert.Null(game.TryObjective('A', "Become the Gatekeeper", source: PointSource.SecretObjective));
         Assert.Equal([Game.ObjectiveId("Become the Gatekeeper")], game.State.ScoredSecrets);
-        Assert.Equal("That secret objective has already been scored",
-            game.TryObjective('B', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        Assert.Equal("A has already scored that objective",
+            game.TryObjective('A', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        // Rare, but others still can
+        Assert.Null(game.TryObjective('B', "Become the Gatekeeper", source: PointSource.SecretObjective));
+        Assert.Single(game.State.ScoredSecrets);
+        Assert.Equal((1, 1), (game.State.Players[0].SecretsScored, game.State.Players[1].SecretsScored));
         Assert.Null(game.TryObjective('B', "Mine Rare Minerals", source: PointSource.SecretObjective));
     }
 

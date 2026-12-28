@@ -85,6 +85,11 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     /// <summary>How many secret objectives they have scored in the whole game</summary>
     public int SecretsScored => _secrets.Count;
 
+    public bool HasScoredSecret(Guid identifier)
+    {
+        return _secrets.Any(x => x.Identifier == identifier);
+    }
+
     internal void ScoreSecret(CompanionSecret secret)
     {
         _secrets.Add(secret);
@@ -168,7 +173,7 @@ public sealed class CompanionState
     public IReadOnlyList<CompanionObjective> Objectives => _objectives;
 
     /// <summary>
-    /// The secret objectives that somebody has scored, which nobody else can as there is only one of each
+    /// The secret objectives that somebody has scored. There is only one of each, so it is rare for others to score them.
     /// </summary>
     public IReadOnlySet<Guid> ScoredSecrets => _scoredSecrets;
 
@@ -555,8 +560,8 @@ public sealed class CompanionState
 
         if (next.ObjectiveIdentifier != null && next.Text == null) return "There is no such objective";
         if (objective?.ScoredBy.Contains(player) == true) return $"{player.Person.Name} has already scored that objective";
-        if (next is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret } && _scoredSecrets.Contains(secret))
-            return "That secret objective has already been scored";
+        if (next is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret } && player.HasScoredSecret(secret))
+            return $"{player.Person.Name} has already scored that objective";
 
         if (next.Source == PointSource.SupportForTheThrone) return FindSupportProblem(player, next);
 

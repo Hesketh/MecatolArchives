@@ -1,5 +1,6 @@
 using Hesketh.MecatolArchives.API.Client.Clients;
 using Hesketh.MecatolArchives.API.Data;
+using Hesketh.MecatolArchives.Website.Components.Controls;
 using Hesketh.MecatolArchives.Website.Helpers;
 
 namespace Hesketh.MecatolArchives.Website.Services;
@@ -34,10 +35,17 @@ public sealed class CompanionCatalogue
         return PublicObjectives.Where(x => state.FindObjective(x.Identifier) == null);
     }
 
-    /// <returns>Those that nobody has scored yet</returns>
-    public IEnumerable<SecretObjective> FindSecretObjectives(CompanionState state)
+    /// <returns>Those that a player can score, with the ones that others have already scored under a heading</returns>
+    public List<PickItem> FindSecretObjectives(CompanionState state, Guid? player)
     {
-        return SecretObjectives.Where(x => !state.ScoredSecrets.Contains(x.Identifier));
+        return SecretObjectives.Where(x => state.Players.All(y => y.Identifier != player || !y.HasScoredSecret(x.Identifier)))
+            .Select(x =>
+            {
+                var scoredBy = state.Players.Where(y => y.HasScoredSecret(x.Identifier)).Select(y => y.Person.Name).ToList();
+                return scoredBy.Count == 0
+                    ? new PickItem(x.Name, "1 VP", x.Description, x.Identifier)
+                    : new PickItem(x.Name, $"1 VP, scored by {string.Join(", ", scoredBy)}", x.Description, x.Identifier, "Already scored by others");
+            }).ToList();
     }
 
     /// <returns>The planets that an agenda can elect, or none if it does not elect one</returns>

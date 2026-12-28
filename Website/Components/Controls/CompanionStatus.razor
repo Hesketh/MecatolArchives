@@ -83,8 +83,7 @@ else
     private PickItem? _secret;
     private Guid? _choosingFor;
 
-    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State)
-        .Select(x => new PickItem(x.Name, "1 VP", x.Description, x.Identifier)).ToList();
+    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State, State.Current?.Identifier);
 
     protected override void OnParametersSet()
     {

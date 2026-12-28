@@ -119,8 +119,7 @@
     private IEnumerable<CompanionPlayerState> Supporters => State.Players.Where(x => x.Identifier != _player
         && (!x.Eliminated || x.Supports?.Identifier == _player));
 
-    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State)
-        .Select(x => new PickItem(x.Name, "1 VP", x.Description, x.Identifier)).ToList();
+    private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State, _player);
 
     private int[] Choices => _source switch
     {
@@ -143,6 +142,7 @@
         _eliminating = false;
         // They may have scored it already, or have the support already
         _objective = _supporter = null;
+        _secret = null;
     }
 
     private void ChooseSource(PointSource source)
