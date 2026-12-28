@@ -81,6 +81,12 @@ html, body {
     color: var(--mud-palette-primary-text);
 }
 
+/* A player, with their colour around their name */
+.key-player {
+    border: 2px solid var(--player);
+    border-inline-start-width: 8px;
+}
+
 .key-danger {
     border-color: var(--mud-palette-error);
     background: var(--mud-palette-error);

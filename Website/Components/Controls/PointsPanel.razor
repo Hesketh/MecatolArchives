@@ -8,7 +8,7 @@
         <div class="chips" role="group" aria-label="Player">
             @foreach (var player in State.Players.Where(x => !x.Eliminated))
             {
-                <button type="button" @key="player.Identifier" class="@($"key {(player.Identifier == _player ? "key-on" : null)}")" aria-pressed="@(player.Identifier == _player ? "true" : "false")"
+                <button type="button" @key="player.Identifier" class="@($"key key-player {(player.Identifier == _player ? "key-on" : null)}")" style="@Border(player)" aria-pressed="@(player.Identifier == _player ? "true" : "false")"
                         @onclick="@(() => ChoosePlayer(player.Identifier))">@player.Person.Name</button>
             }
         </div>
@@ -33,6 +33,21 @@
         else if (_source == PointSource.SecretObjective && !_unlisted)
         {
             <LetterPicker Items="Secrets" @bind-Chosen="_secret" Unlisted="@(() => { _unlisted = true; _points = 1; })"/>
+        }
+        else if (_source == PointSource.SupportForTheThrone)
+        {
+            <div class="choices choices-many" role="group" aria-label="Whose support">
+                @foreach (var supporter in Supporters)
+                {
+                    var isLost = supporter.Supports?.Identifier == _player;
+                    <button type="button" @key="supporter.Identifier" class="@($"key key-player {(supporter.Identifier == _supporter ? "key-on" : null)}")" style="@Border(supporter)"
+                            aria-pressed="@(supporter.Identifier == _supporter ? "true" : "false")" disabled="@(supporter.Supports != null && !isLost)"
+                            @onclick="@(() => ChooseSupporter(supporter.Identifier, isLost ? -1 : 1))">
+                        <span>@supporter.Person.Name</span>
+                        <small>@(isLost ? "Take back, -1 VP" : supporter.Supports is { } other ? $"Supports {other.Person.Name}" : "+1 VP")</small>
+                    </button>
+                }
+            </div>
         }
         else
         {
@@ -85,6 +100,7 @@
     private bool _unlisted;
     private Guid? _objective;
     private PickItem? _secret;
+    private Guid? _supporter;
     private int? _points;
     private string? _note;
     private bool _eliminating;
@@ -95,8 +111,13 @@
     {
         PointSource.PublicObjective when !_unlisted => _objective != null,
         PointSource.SecretObjective when !_unlisted => _secret != null,
+        PointSource.SupportForTheThrone => _supporter != null,
         _ => _points != null
     };
+
+    // Somebody who has been eliminated can only have their support taken back
+    private IEnumerable<CompanionPlayerState> Supporters => State.Players.Where(x => x.Identifier != _player
+        && (!x.Eliminated || x.Supports?.Identifier == _player));
 
     private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State)
         .Select(x => new PickItem(x.Name, "1 VP", x.Description, x.Identifier)).ToList();
@@ -105,7 +126,6 @@
     {
         PointSource.PublicObjective => [1, 2],
         PointSource.SecretObjective or PointSource.Imperial => [1],
-        PointSource.SupportForTheThrone => [1, -1],
         _ => [1, 2, 3, -1, -2, -3]
     };
 
@@ -121,15 +141,15 @@
     {
         _player = player;
         _eliminating = false;
-        // They may have scored it already
-        _objective = null;
+        // They may have scored it already, or have the support already
+        _objective = _supporter = null;
     }
 
     private void ChooseSource(PointSource source)
     {
         _source = source;
         _unlisted = false;
-        _objective = null;
+        _objective = _supporter = null;
         _secret = null;
         _points = Choices is [var only] ? only : null;
     }
@@ -138,6 +158,18 @@
     {
         _objective = objective.Identifier;
         _points = objective.Points;
+    }
+
+    private void ChooseSupporter(Guid supporter, int points)
+    {
+        _supporter = supporter;
+        _points = points;
+    }
+
+    private static string Border(CompanionPlayerState player)
+    {
+        // The unknown colour has nothing to show
+        return $"--player: {(player.Player.Colour?.Hex is { Length: > 0 } hex ? hex : "gray")}";
     }
 
     private Task Record()
@@ -149,6 +181,6 @@
             _ => null
         };
         return Act(new CompanionEvent(0, CompanionEventKind.Score, _player, _secret != null ? 1 : _points!.Value,
-            objective == null ? _note : null, _source, objective));
+            objective == null && _supporter == null ? _note : null, _source, objective, SupporterIdentifier: _supporter));
     }
 }

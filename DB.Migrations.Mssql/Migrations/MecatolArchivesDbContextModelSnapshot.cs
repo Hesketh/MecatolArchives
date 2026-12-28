@@ -374,6 +374,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Mssql.Migrations
                     b.Property<int?>("Source")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("SupporterIdentifier")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Text")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");

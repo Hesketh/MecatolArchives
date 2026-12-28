@@ -46,7 +46,7 @@ public static class CompanionHelper
             CompanionEventKind.Pass => $"{name} passed",
             CompanionEventKind.BecomeSpeaker => $"{name} became the speaker",
             CompanionEventKind.Eliminate => $"{name} was eliminated",
-            CompanionEventKind.Score => DescribeScore(happened, name),
+            CompanionEventKind.Score => DescribeScore(happened, name, companion),
             CompanionEventKind.EndScoring => $"{name} finished scoring",
             // The earlier ones may have been completed separately, in games from before they were done together
             CompanionEventKind.CompleteStep when StatusStep.EndOf(happened.Value - 1) == happened.Value =>
@@ -92,10 +92,12 @@ public static class CompanionHelper
         return expansion == null || play.Expansions.Any(x => x.Identifier == expansion);
     }
 
-    private static string DescribeScore(CompanionEvent happened, string? name)
+    private static string DescribeScore(CompanionEvent happened, string? name, Companion companion)
     {
         var points = Math.Abs(happened.Value);
         var note = happened.Text == null ? null : $" ({happened.Text})";
+        var supporter = companion.Players.FirstOrDefault(x => x.Person.Identifier == happened.SupporterIdentifier)?.Person.Name;
+        if (supporter != null) note = $" of {supporter}{note}";
         return $"{name} {(happened.Value > 0 ? "gained" : "lost")} {points} point{(points == 1 ? "" : "s")}: {Describe(happened.Source!.Value)}{note}";
     }
 }

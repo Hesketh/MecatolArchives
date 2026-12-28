@@ -79,6 +79,12 @@ public sealed class CompanionPlayerState(CompanionPlayer player)
     /// </summary>
     public int OtherPoints { get; internal set; }
 
+    /// <summary>
+    /// Who has their Support for the Throne, or null if they still have it themselves. Also null if it was given before
+    /// that was recorded.
+    /// </summary>
+    public CompanionPlayerState? Supports { get; internal set; }
+
     // What they have done in the current status phase
     public bool ScoredPublic { get; internal set; }
     public bool ScoredSecret { get; internal set; }
@@ -331,6 +337,9 @@ public sealed class CompanionState
                 { Kind: CompanionEventKind.Score, Source: PointSource.PublicObjective or PointSource.SecretObjective }))
             return "That is not for an objective";
 
+        if (next.SupporterIdentifier != null && next is not { Kind: CompanionEventKind.Score, Source: PointSource.SupportForTheThrone })
+            return "That is not for Support for the Throne";
+
         if (next.Kind is not (CompanionEventKind.RevealAgenda or CompanionEventKind.EnactLaw) && (next.AgendaIdentifier != null || next.AgendaType != null))
             return "That is not for an agenda";
 
@@ -464,6 +473,8 @@ public sealed class CompanionState
         if (next is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret } && _scoredSecrets.Contains(secret))
             return "That secret objective has already been scored";
 
+        if (next.Source == PointSource.SupportForTheThrone) return FindSupportProblem(player, next);
+
         if (next.Source == PointSource.Custodians)
         {
             if (CustodiansTaken) return "The custodians token has already been taken";
@@ -475,6 +486,20 @@ public sealed class CompanionState
         return (next.Source == PointSource.PublicObjective ? player.ScoredPublic : player.ScoredSecret)
             ? "Only one public and one secret objective can be scored in the status phase"
             : null;
+    }
+
+    private string? FindSupportProblem(CompanionPlayerState player, CompanionEvent next)
+    {
+        if (next.SupporterIdentifier == null) return "It must be known whose support it is";
+
+        var supporter = Players.FirstOrDefault(x => x.Identifier == next.SupporterIdentifier);
+        if (supporter == null) return "They are not in this game";
+        // The support of somebody who has been eliminated can still be lost
+        if (next.Value < 0) return supporter.Supports == player ? null : $"{supporter.Person.Name} does not support {player.Person.Name}";
+
+        if (supporter == player) return "Nobody can support themselves";
+        if (supporter.Eliminated) return $"{supporter.Person.Name} has been eliminated";
+        return supporter.Supports is { } other ? $"{supporter.Person.Name} already supports {other.Person.Name}" : null;
     }
 
     /// <returns>A public objective that has been revealed, or null if it has not been</returns>
@@ -691,6 +716,8 @@ public sealed class CompanionState
     {
         player.Points += happened.Value;
         if (happened.Source == PointSource.Custodians) CustodiansTaken = true;
+        if (happened is { Source: PointSource.SupportForTheThrone, SupporterIdentifier: { } supporter })
+            Find(supporter).Supports = happened.Value > 0 ? player : null;
         if (happened is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret }) _scoredSecrets.Add(secret);
         var objective = happened.Source == PointSource.PublicObjective ? FindObjective(happened.ObjectiveIdentifier) : null;
         objective?.Score(player);
@@ -722,6 +749,8 @@ public sealed class CompanionState
         player.Eliminated = true;
         player.Cards.Clear();
         player.UsedCards.Clear();
+        // They give back what they had from others, who can then support somebody else
+        foreach (var supporter in Players.Where(x => x.Supports == player)) supporter.Supports = null;
         if (player == Speaker) Speaker = ClockwiseFrom(player).First(x => !x.Eliminated);
         if (player == First) First = null;
         if (player == ReachedGoal) ReachedGoal = InitiativeOrder.FirstOrDefault(x => x.Points >= PointGoal);

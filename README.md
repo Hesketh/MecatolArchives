@@ -71,7 +71,7 @@ The companion also times the game. Time counts for one of these at a time, along
 
 Games can be paused, and nothing can be recorded until they are resumed. Taking something back gives its time to what was happening before it, and keeps any pauses since then. A finished game stops at the last thing that was recorded, and is paused if it is reopened. Games from before they could be started count from the first strategy card that was picked.
 
-Points say what they were for, and can also be recorded outside of the status phase. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
+Points say what they were for, and can also be recorded outside of the status phase. Support for the Throne also says whose it is, and each player can only support one other player at a time. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
 
 Each faction can be given the tile of its home system under Data > Factions. Where that tile is on the map of a game, the player of the faction is shown on it.
 

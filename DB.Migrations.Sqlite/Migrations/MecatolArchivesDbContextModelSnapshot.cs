@@ -369,6 +369,9 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Property<int?>("Source")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("SupporterIdentifier")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Text")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");

@@ -121,6 +121,12 @@ public sealed class CompanionStateTests
             return Do(CompanionEventKind.Score, player, points, source: source);
         }
 
+        public string? TrySupport(char supporter, char player, int points = 1, PointSource source = PointSource.SupportForTheThrone)
+        {
+            return Add(new CompanionEvent(_events.Count + 1, CompanionEventKind.Score, Id(player), points, Source: source,
+                SupporterIdentifier: Id(supporter)));
+        }
+
         public string? TryScore(char player, PointSource source, int points = 1)
         {
             return Try(CompanionEventKind.Score, player, points, source: source);
@@ -445,13 +451,50 @@ public sealed class CompanionStateTests
         Assert.Equal("A does not have that many points to lose", game.TryScore('A', PointSource.Agenda, -1));
 
         // Anybody can gain these at any time, such as when it is not their turn
-        game.Score('B', PointSource.SupportForTheThrone).Score('B', PointSource.SupportForTheThrone, -1);
+        game.Score('B', PointSource.Agenda).Score('B', PointSource.Agenda, -1);
         Assert.Equal(0, game.State.Find(Game.Id('B')).Points);
 
         game.Score('C', PointSource.Custodians);
         Assert.True(game.State.CustodiansTaken);
         Assert.Equal("The custodians token has already been taken", game.TryScore('A', PointSource.Custodians));
         Assert.Equal("It is not the action phase", new Game("ABC").TryScore('A', PointSource.Custodians));
+    }
+
+    [Fact]
+    public void Players_support_one_other_player_at_a_time()
+    {
+        var game = new Game("ABCD");
+        Assert.Equal("It must be known whose support it is", game.TryScore('A', PointSource.SupportForTheThrone));
+        Assert.Equal("Nobody can support themselves", game.TrySupport('A', 'A'));
+        Assert.Equal("They are not in this game", game.TrySupport('Z', 'A'));
+        Assert.Equal("That is not worth that many points", game.TrySupport('B', 'A', 2));
+        Assert.Equal("That is not for Support for the Throne", game.TrySupport('B', 'A', source: PointSource.Other));
+
+        // One player can have the support of many
+        Assert.Null(game.TrySupport('B', 'A'));
+        Assert.Null(game.TrySupport('C', 'A'));
+        Assert.Equal(2, game.State.Find(Game.Id('A')).Points);
+        Assert.Equal("A", game.State.Find(Game.Id('B')).Supports?.Person.Name);
+        Assert.Equal("B already supports A", game.TrySupport('B', 'A'));
+        Assert.Equal("B already supports A", game.TrySupport('B', 'C'));
+
+        game.Score('C', PointSource.Other);
+        Assert.Equal("B does not support C", game.TrySupport('B', 'C', -1));
+        Assert.Null(game.TrySupport('B', 'A', -1));
+        Assert.Null(game.TrySupport('B', 'C'));
+        Assert.Equal((1, 2), (game.State.Find(Game.Id('A')).Points, game.State.Find(Game.Id('C')).Points));
+    }
+
+    [Fact]
+    public void Support_can_be_given_again_after_somebody_is_eliminated()
+    {
+        var game = new Game("ABCD");
+        Assert.Null(game.TrySupport('B', 'A'));
+        Assert.Null(game.TrySupport('A', 'C'));
+        game.Do(CompanionEventKind.Eliminate, 'A');
+        Assert.Null(game.TrySupport('B', 'D'));
+        Assert.Null(game.TrySupport('A', 'C', -1));
+        Assert.Equal("A has been eliminated", game.TrySupport('A', 'C'));
     }
 
     [Fact]
@@ -683,7 +726,9 @@ public sealed class CompanionStateTests
         Assert.Null(game.TryObjective('A', "Spark", source: PointSource.SecretObjective));
         // Neither of these is in a list
         game.Score('A', PointSource.SecretObjective).Score('A', PointSource.PublicObjective);
-        game.Score('A', PointSource.SupportForTheThrone).Score('A', PointSource.Agenda, 2).Score('A', PointSource.SupportForTheThrone, -1);
+        Assert.Null(game.TrySupport('B', 'A'));
+        game.Score('A', PointSource.Agenda, 2);
+        Assert.Null(game.TrySupport('B', 'A', -1));
         game.Score('B', PointSource.SecretObjective).Score('B', PointSource.Agenda, -1);
 
         var players = game.State.Players;

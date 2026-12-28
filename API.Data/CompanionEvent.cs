@@ -139,10 +139,13 @@ public enum PointSource
 /// </param>
 /// <param name="AgendaType">Only for an agenda that is revealed or enacted, and null if nobody said</param>
 /// <param name="Elected">Only for a law that is enacted or changed, and null if it does not elect anything</param>
+/// <param name="SupporterIdentifier">
+/// Only for Support for the Throne: whose it is. Null in games from before that was recorded.
+/// </param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
     string? Text = null, PointSource? Source = null, Guid? ObjectiveIdentifier = null,
     DateTime UtcTime = default, Guid? AgendaIdentifier = null, AgendaType? AgendaType = null,
-    string? Elected = null)
+    string? Elected = null, Guid? SupporterIdentifier = null)
 {
     public const int MaxTextLength = 100;
 

@@ -454,6 +454,27 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Whose_support_it_is_is_kept_with_the_game()
+    {
+        var (draft, link) = await StartGame();
+        var (player, supporter) = (draft.Players[0].Identifier, draft.Players[1].Identifier);
+        var number = (await Player.GetAsync(link)).Events.Count + 1;
+        var support = new CompanionEvent(number, CompanionEventKind.Score, player, 1, Source: PointSource.SupportForTheThrone,
+            SupporterIdentifier: supporter);
+        await Player.AddAsync(link, support);
+        Assert.Equal(player, (await Player.GetAsync(link)).Replay().Find(supporter).Supports?.Identifier);
+        await AssertFails(HttpStatusCode.Conflict, $"{draft.Players[1].Name} already supports {draft.Players[0].Name}",
+            () => Player.AddAsync(link, support with { Number = number + 1 }));
+
+        // The pause moves into its place, and must not keep any of it
+        await Do(link, CompanionEventKind.PauseGame, null);
+        await Player.UndoAsync(link, number);
+        var companion = await Player.GetAsync(link);
+        Assert.Equal((CompanionEventKind.PauseGame, null), (companion.Events[^1].Kind, companion.Events[^1].SupporterIdentifier));
+        Assert.Null(companion.Replay().Find(supporter).Supports);
+    }
+
+    [Fact]
     public async Task Objectives_are_kept_with_the_game()
     {
         var (_, link) = await StartGame();

@@ -46,4 +46,10 @@ public class CompanionEvent
     /// Who or what a law elects, when it did not come from a vote
     /// </summary>
     public string? Elected { get; set; }
+
+    /// <summary>
+    /// Whose Support for the Throne it is
+    /// </summary>
+    /// <remarks>Always one of the seats, which are kept for as long as the game is</remarks>
+    public Guid? SupporterIdentifier { get; set; }
 }

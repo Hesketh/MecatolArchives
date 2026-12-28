@@ -80,7 +80,8 @@ public sealed class CompanionController : ControllerBase
             ObjectiveIdentifier = next.ObjectiveIdentifier,
             AgendaIdentifier = next.AgendaIdentifier,
             AgendaType = (int?)next.AgendaType,
-            Elected = next.Elected
+            Elected = next.Elected,
+            SupporterIdentifier = next.SupporterIdentifier
         });
         entity.ApplyToPlay();
 
@@ -181,6 +182,7 @@ public sealed class CompanionController : ControllerBase
             place.AgendaIdentifier = pause.AgendaIdentifier;
             place.AgendaType = pause.AgendaType;
             place.Elected = pause.Elected;
+            place.SupporterIdentifier = pause.SupporterIdentifier;
         }
 
         entity.Events.Remove(events[^1]);
