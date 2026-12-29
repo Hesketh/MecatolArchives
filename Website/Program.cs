@@ -41,6 +41,7 @@ app.UseAntiforgery();
 
 app.MapAuthenticationEndpoints();
 app.MapFactionIcons();
+app.MapFactionReferenceCards();
 app.MapTileImages();
 app.MapPlayImages();
 app.MapStrategyCardCues();

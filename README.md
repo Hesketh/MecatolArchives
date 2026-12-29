@@ -34,6 +34,8 @@ For example, Mutiny has +1 for those who voted for when the outcome is For, and 
 
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 
+The reference cards that Thunder's Edge added for every faction are kept in the same way, as one PNG, WebP or JPEG image of up to 5 MB for each faction. The list under Data > Factions has a button to open the card of each faction that has one. None come with the site.
+
 Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) or Tabletop Simulator, are drawn on the page of a game. Hovering over a tile, or tapping it on a phone, shows it larger. The pictures of the tiles are also kept in the database and none come with the site. Admins add them under Data > Tiles, as PNG or WebP images of up to 1 MB, at least 364 pixels wide and 1.05 to 1.17 times as wide as they are high, named after their tile number.
 
 For drafting, admins can record what is on each tile under Data > Tiles: whether it is a home system, its anomalies and wormholes, and for each planet or space station its resources, influence, traits, technology specialties and whether it is legendary. A tile needs an image before this can be recorded, and deleting the tile deletes it.

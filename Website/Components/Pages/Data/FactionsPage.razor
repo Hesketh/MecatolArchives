@@ -15,7 +15,7 @@
              ReadOnly="@(!Authenticated)"
              EditMode="DataGridEditMode.Form"
              CommittedItemChanges="CommitItemChanges"
-             StartedEditingItem="@(_ => _newIcon = null)"
+             StartedEditingItem="@(_ => _newIcon = _newReferenceCard = null)"
              EditTrigger="DataGridEditTrigger.Manual"
              @ref="_dataGrid">
     <ColGroup>
@@ -23,6 +23,7 @@
         {
             <col style="width: 50px;"/>
         }
+        <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
         <col style="width: auto"/>
@@ -110,6 +111,25 @@
                 </MudAutocomplete>
             </EditTemplate>
         </TemplateColumn>
+        <TemplateColumn Title="Reference Card" Sortable="false">
+            <CellTemplate>
+                @if (GetReferenceCard(context.Item) is { } address)
+                {
+                    <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Image" Href="@address" Target="_blank"
+                                   aria-label="@($"Reference card of {context.Item.Name}")"/>
+                }
+            </CellTemplate>
+            <EditTemplate>
+                <div class="d-flex align-center mt-4">
+                    @if ((_newReferenceCard?.Preview ?? GetReferenceCard(context.Item)) is { } source)
+                    {
+                        <img src="@source" alt="Reference card" class="mr-4" style="max-width: 240px; max-height: 240px; object-fit: contain"/>
+                    }
+                    <MudButton HtmlTag="label" for="faction-reference-card" Variant="MudBlazor.Variant.Outlined">Choose reference card</MudButton>
+                    <InputFile id="faction-reference-card" accept="image/png,image/webp,image/jpeg" style="display: none" OnChange="ChooseReferenceCard"/>
+                </div>
+            </EditTemplate>
+        </TemplateColumn>
         <TemplateColumn Hidden="@(_dataGrid.ReadOnly)" CellClass="d-flex justify-end" Sortable="false">
             <CellTemplate>
                 <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => Delete(context.Item))"/>
@@ -126,13 +146,17 @@
     private List<string> _tiles = [];
     private List<Expansion> _expansions = [];
 
+    private HashSet<Guid> _referenceCards = [];
+
     private const int MaxIconBytes = 1024 * 1024;
+    private const int MaxReferenceCardBytes = 5 * 1024 * 1024;
 
     // Chosen in the edit form, but only uploaded when the faction is saved
-    private NewIcon? _newIcon;
+    private NewImage? _newIcon;
+    private NewImage? _newReferenceCard;
 
-    // Added to the address of the icons, as they are otherwise not loaded again until the page is
-    private int _iconVersion;
+    // Added to the address of the images, as they are otherwise not loaded again until the page is
+    private int _imageVersion;
 
     [CascadingParameter] public bool Authenticated { get; set; } = false;
     
@@ -145,6 +169,7 @@
     {
         _expansions = (await ExpansionClient.GetAsync()).ToList();
         _factions = new List<Faction>(await FactionClient.GetAsync());
+        _referenceCards = (await FactionClient.GetReferenceCardsAsync()).ToHashSet();
         _tiles = (await TileClient.GetAsync())
             .OrderBy(x => int.TryParse(x, out var value) ? value : int.MaxValue)
             .ThenBy(x => x, StringComparer.Ordinal)
@@ -177,29 +202,49 @@
     {
         return faction.Identifier == Guid.Empty
             ? FactionIconHelper.GetFactionIcon(null)
-            : $"{FactionIconHelper.GetFactionIcon(faction.Identifier)}?v={_iconVersion}";
+            : $"{FactionIconHelper.GetFactionIcon(faction.Identifier)}?v={_imageVersion}";
+    }
+
+    /// <returns>Null if the faction does not have one</returns>
+    private string? GetReferenceCard(Faction faction)
+    {
+        return _referenceCards.Contains(faction.Identifier)
+            ? $"{FactionReferenceCardHelper.GetFactionReferenceCard(faction.Identifier)}?v={_imageVersion}"
+            : null;
     }
 
     private async Task ChooseIcon(InputFileChangeEventArgs args)
     {
-        if (args.File.Size > MaxIconBytes)
+        _newIcon = await ReadImage(args.File, MaxIconBytes, "icon") ?? _newIcon;
+    }
+
+    private async Task ChooseReferenceCard(InputFileChangeEventArgs args)
+    {
+        _newReferenceCard = await ReadImage(args.File, MaxReferenceCardBytes, "reference card") ?? _newReferenceCard;
+    }
+
+    /// <returns>Null if it could not be read, after saying why</returns>
+    private async Task<NewImage?> ReadImage(IBrowserFile file, int maxBytes, string name)
+    {
+        if (file.Size > maxBytes)
         {
-            Snackbar.Add("The icon must be smaller than 1 MB", Severity.Error);
-            return;
+            Snackbar.Add($"The {name} must be smaller than {maxBytes / 1024 / 1024} MB", Severity.Error);
+            return null;
         }
 
         try
         {
             // Read now because the file can't be read once the form has closed
-            await using var stream = args.File.OpenReadStream(MaxIconBytes);
+            await using var stream = file.OpenReadStream(maxBytes);
             using var content = new MemoryStream();
             await stream.CopyToAsync(content);
-            _newIcon = new NewIcon(content.ToArray(),
-                $"data:{args.File.ContentType};base64,{Convert.ToBase64String(content.ToArray())}");
+            return new NewImage(content.ToArray(),
+                $"data:{file.ContentType};base64,{Convert.ToBase64String(content.ToArray())}");
         }
         catch (IOException)
         {
-            Snackbar.Add("Could not read the icon", Severity.Error);
+            Snackbar.Add($"Could not read the {name}", Severity.Error);
+            return null;
         }
     }
 
@@ -222,7 +267,8 @@
     private async Task CommitItemChanges(Faction faction)
     {
         var newIcon = _newIcon;
-        _newIcon = null;
+        var newReferenceCard = _newReferenceCard;
+        _newIcon = _newReferenceCard = null;
 
         var identifier = faction.Identifier;
         var saved = await Snackbar.TryAsync(async () =>
@@ -249,12 +295,19 @@
         {
             await Snackbar.TryAsync(() => FactionClient.UpdateIconAsync(identifier, newIcon.Content),
                 $"{faction.Name} was saved, but its icon could not be");
-            _iconVersion++;
+            _imageVersion++;
+        }
+
+        if (saved && newReferenceCard != null)
+        {
+            await Snackbar.TryAsync(() => FactionClient.UpdateReferenceCardAsync(identifier, newReferenceCard.Content),
+                $"{faction.Name} was saved, but its reference card could not be");
+            _imageVersion++;
         }
 
         // Also undoes the changes shown in the list when they could not be saved
         await Refresh();
     }
 
-    private sealed record NewIcon(byte[] Content, string Preview);
+    private sealed record NewImage(byte[] Content, string Preview);
 }

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Expansion = Hesketh.MecatolArchives.DB.Models.Expansion;
 using Faction = Hesketh.MecatolArchives.DB.Models.Faction;
 using FactionIcon = Hesketh.MecatolArchives.DB.Models.FactionIcon;
+using FactionReferenceCard = Hesketh.MecatolArchives.DB.Models.FactionReferenceCard;
 
 namespace Hesketh.MecatolArchives.API.Controllers;
 
@@ -17,6 +18,8 @@ namespace Hesketh.MecatolArchives.API.Controllers;
 public sealed class FactionController : ControllerBase
 {
     private const int MaxIconBytes = 1024 * 1024;
+    // Larger than an icon, as the text on it has to be readable
+    private const int MaxReferenceCardBytes = 5 * 1024 * 1024;
 
     private readonly MecatolArchivesDbContext _db;
     private readonly CrudControllerHelper<Faction, Data.Faction, Data.Faction, Data.Post.Faction> _crud;
@@ -105,6 +108,53 @@ public sealed class FactionController : ControllerBase
 
         icon.Content = content;
         icon.ContentType = contentType;
+        await _db.SaveChangesAsync();
+
+        return Ok();
+    }
+
+    /// <returns>The factions that have a picture of their reference card</returns>
+    [HttpGet("reference-cards")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ICollection<Guid>>> GetReferenceCards()
+    {
+        return await _db.FactionReferenceCards.Select(x => x.FactionIdentifier).ToListAsync();
+    }
+
+    [HttpGet("{identifier}/reference-card")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetReferenceCard(Guid identifier)
+    {
+        var card = await _db.FactionReferenceCards.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.FactionIdentifier == identifier);
+        if (card == null) return NotFound();
+
+        return File(card.Content, card.ContentType);
+    }
+
+    [HttpPut("{identifier}/reference-card")]
+    public async Task<IActionResult> PutReferenceCard(Guid identifier, IFormFile file)
+    {
+        if (file.Length > MaxReferenceCardBytes) return BadRequest("The reference card must be smaller than 5 MB");
+
+        using var stream = new MemoryStream();
+        await file.CopyToAsync(stream);
+        var content = stream.ToArray();
+
+        var contentType = ImageTypeHelper.GetContentType(content);
+        if (contentType == null) return BadRequest("The reference card must be a PNG, WebP or JPEG image");
+
+        if (!await _db.Factions.AnyAsync(x => x.Identifier == identifier)) return NotFound();
+
+        var card = await _db.FactionReferenceCards.FirstOrDefaultAsync(x => x.FactionIdentifier == identifier);
+        if (card == null)
+        {
+            card = new FactionReferenceCard { FactionIdentifier = identifier };
+            _db.FactionReferenceCards.Add(card);
+        }
+
+        card.Content = content;
+        card.ContentType = contentType;
         await _db.SaveChangesAsync();
 
         return Ok();

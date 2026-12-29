@@ -19,6 +19,7 @@ public sealed class MecatolArchivesDbContext : DbContext
     public DbSet<Expansion> Expansions { get; set; } = null!;
     public DbSet<Faction> Factions { get; set; } = null!;
     public DbSet<FactionIcon> FactionIcons { get; set; } = null!;
+    public DbSet<FactionReferenceCard> FactionReferenceCards { get; set; } = null!;
     public DbSet<GalacticEvent> GalacticEvents { get; set; } = null!;
     public DbSet<HouseRule> HouseRules { get; set; } = null!;
     public DbSet<Map> Maps { get; set; } = null!;
@@ -43,6 +44,15 @@ public sealed class MecatolArchivesDbContext : DbContext
                 .HasForeignKey<FactionIcon>(x => x.FactionIdentifier)
                 .OnDelete(DeleteBehavior.Cascade);
             icon.Property(x => x.ContentType).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<FactionReferenceCard>(card =>
+        {
+            card.HasKey(x => x.FactionIdentifier);
+            card.HasOne(x => x.Faction).WithOne()
+                .HasForeignKey<FactionReferenceCard>(x => x.FactionIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            card.Property(x => x.ContentType).HasMaxLength(50);
         });
 
         modelBuilder.Entity<Faction>().Property(x => x.HomeTile).HasMaxLength(32);

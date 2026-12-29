@@ -846,6 +846,25 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("FactionIcons");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionReferenceCard", b =>
+                {
+                    b.Property<Guid>("FactionIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("FactionIdentifier");
+
+                    b.ToTable("FactionReferenceCards");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.GalacticEvent", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -1557,6 +1576,17 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", "Faction")
                         .WithOne()
                         .HasForeignKey("Hesketh.MecatolArchives.DB.Models.FactionIcon", "FactionIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Faction");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.FactionReferenceCard", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Faction", "Faction")
+                        .WithOne()
+                        .HasForeignKey("Hesketh.MecatolArchives.DB.Models.FactionReferenceCard", "FactionIdentifier")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
