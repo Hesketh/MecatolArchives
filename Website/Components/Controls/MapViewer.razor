@@ -50,6 +50,27 @@ else if (_tiles.Count > 0)
                 }
             </div>
         }
+
+        @if (Outlines is { Count: > 0 })
+        {
+            <svg class="map-outlines" viewBox="@Format($"0 0 {_width} {_height}")" aria-hidden="true">
+                <clipPath id="@_clip"><polygon points="@string.Join(' ', Corners.Select(x => Format($"{x.X},{x.Y}")))"/></clipPath>
+                @foreach (var colour in _tiles.Where(x => Outlines.ContainsKey((x.Q, x.R))).GroupBy(x => Outlines[(x.Q, x.R)]))
+                {
+                    <g @key="colour.Key" class="map-outline" style="@($"--outline: {colour.Key}")">
+                        @foreach (var tile in colour)
+                        {
+                            var (x, y) = GetCorner(tile);
+                            @* Only the half of each line that is inside of the tile, so that two colours fit beside each other *@
+                            <g @key="tile" transform="@Format($"translate({x - _left} {y - _top})")" clip-path="@($"url(#{_clip})")">
+                                <path class="map-outline-edge" d="@GetOutline(tile, colour.Key)"/>
+                                <path d="@GetOutline(tile, colour.Key)"/>
+                            </g>
+                        }
+                    </g>
+                }
+            </svg>
+        }
     </div>
 
     @if (_tiles.FirstOrDefault(x => (x.Q, x.R) == Magnified) is { Number: { } magnified } large && _images.Contains(magnified))
@@ -91,6 +112,23 @@ else if (_tiles.Count > 0)
     /// Where the tile that is shown large over the map is. Those without a picture cannot be.
     /// </summary>
     [Parameter] public (int Q, int R)? Magnified { get; set; }
+
+    /// <summary>
+    /// The colours of the tiles that are outlined, by where they are on the map. Tiles of the same colour that are next
+    /// to each other are outlined as one.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<(int Q, int R), string>? Outlines { get; set; }
+
+    // Of a tile, clockwise from the top left, and what is on the other side of the edge from each to the next
+    private static readonly (double X, double Y)[] Corners =
+    [
+        (0.25 * TileImage.Width, 0), (0.75 * TileImage.Width, 0), (TileImage.Width, 0.5 * TileImage.Height),
+        (0.75 * TileImage.Width, TileImage.Height), (0.25 * TileImage.Width, TileImage.Height), (0, 0.5 * TileImage.Height)
+    ];
+    private static readonly (int Q, int R)[] Neighbours = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
+
+    // There can be several maps on a page
+    private readonly string _clip = $"tile-{Guid.NewGuid():N}";
 
     private string? _loadedMap;
     private Dictionary<(int Q, int R), string> _labels = [];
@@ -148,6 +186,17 @@ else if (_tiles.Count > 0)
             $"left: {(x - _left) / _width:P4}; top: {(y - _top) / _height:P4}; width: {TileImage.Width / _width:P4}; height: {TileImage.Height / _height:P4}")
             .Replace(" %", "%");
     }
+
+    /// <returns>The edges of a tile, other than those shared with a tile of the same colour</returns>
+    private string GetOutline(MapTile tile, string colour)
+    {
+        return string.Concat(Enumerable.Range(0, Corners.Length)
+            .Where(x => Outlines!.GetValueOrDefault((tile.Q + Neighbours[x].Q, tile.R + Neighbours[x].R)) != colour)
+            .Select(x => (From: Corners[x], To: Corners[(x + 1) % Corners.Length]))
+            .Select(x => Format($"M{x.From.X} {x.From.Y}L{x.To.X} {x.To.Y}")));
+    }
+
+    private static string Format(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     private List<Player> GetResidents(MapTile tile)
     {

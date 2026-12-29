@@ -2,7 +2,7 @@ namespace Hesketh.MecatolArchives.Website.Services;
 
 /// <summary>
 /// What the TV displays of games show other than the game itself, as chosen from their control page. That is either the
-/// map or the reference cards of some of the factions, whichever was chosen last. A tile of the map can be magnified.
+/// map or the reference cards of some of the factions, whichever was chosen last. Tiles of the map can be magnified and outlined.
 /// </summary>
 /// <remarks>
 /// Only kept in memory, as every page is run by this server and it is easily chosen again after a restart
@@ -13,6 +13,7 @@ public sealed class TvDisplays
     private readonly HashSet<Guid> _maps = [];
     private readonly Dictionary<Guid, IReadOnlySet<Guid>> _factions = [];
     private readonly Dictionary<Guid, (int Q, int R)> _tiles = [];
+    private readonly Dictionary<Guid, IReadOnlyDictionary<(int Q, int R), string>> _outlines = [];
 
     /// <summary>
     /// Raised on the thread of whichever page made the change
@@ -64,6 +65,35 @@ public sealed class TvDisplays
             else if (!_tiles.Remove(playIdentifier)) return;
         }
 
+        Changed?.Invoke();
+    }
+
+    /// <returns>The colours of the tiles that are outlined, by where they are on the map</returns>
+    public IReadOnlyDictionary<(int Q, int R), string> FindOutlines(Guid playIdentifier)
+    {
+        lock (_lock) return _outlines.GetValueOrDefault(playIdentifier) ?? new Dictionary<(int Q, int R), string>();
+    }
+
+    /// <param name="playIdentifier">The game whose map it is</param>
+    /// <param name="tile">Where the tile is on the map</param>
+    /// <param name="hex">The colour to outline it with, or null for none</param>
+    public void OutlineTile(Guid playIdentifier, (int Q, int R) tile, string? hex)
+    {
+        lock (_lock)
+        {
+            // A copy, as pages can be reading the one that is there
+            var outlines = _outlines.GetValueOrDefault(playIdentifier)?.ToDictionary() ?? [];
+            if (hex == null) outlines.Remove(tile);
+            else outlines[tile] = hex;
+            _outlines[playIdentifier] = outlines;
+        }
+
+        Changed?.Invoke();
+    }
+
+    public void ClearOutlines(Guid playIdentifier)
+    {
+        lock (_lock) _outlines.Remove(playIdentifier);
         Changed?.Invoke();
     }
 

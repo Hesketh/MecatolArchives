@@ -744,6 +744,42 @@ html, body {
     cursor: default;
 }
 
+/* The tools are beside the map, as that is about as high as it is wide */
+.control-map-page {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    min-height: 0;
+}
+
+.map-tools {
+    display: flex;
+    flex: 0 0 180px;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.map-tools > .key {
+    flex-shrink: 0;
+}
+
+.map-colours {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.map-colour {
+    padding: 0;
+    background: var(--outline);
+}
+
+.map-colour-on {
+    border-color: transparent;
+    box-shadow: inset 0 0 0 3px white, inset 0 0 0 6px black;
+}
+
 /* The map on the control page, as large as fits without scrolling */
 .control-map {
     position: relative;

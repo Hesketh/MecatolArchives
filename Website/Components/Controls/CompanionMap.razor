@@ -3,6 +3,7 @@
 @using Hesketh.MecatolArchives.Website.Services
 @implements IDisposable
 @inject PlayClient PlayClient
+@inject ColourClient ColourClient
 @inject TvDisplays TvDisplays
 
 @* The map of a game, which is only loaded once it is looked at as the companion does not have it *@
@@ -12,13 +13,35 @@
 }
 else if (IsControl)
 {
-    <div class="control-map">
-        <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="TvDisplays.FindTile(PlayIdentifier)" OnPick="Pick"/>
+    var outlines = TvDisplays.FindOutlines(PlayIdentifier);
+    <div class="control-map-page">
+        <div class="control-map">
+            <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="TvDisplays.FindTile(PlayIdentifier)" Outlines="outlines" OnPick="Pick"/>
+        </div>
+        <div class="map-tools">
+            <button type="button" class="@($"key {(_outlining ? "key-on" : null)}")" aria-pressed="@(_outlining ? "true" : "false")"
+                    @onclick="ToggleOutlining"><MudIcon Icon="@Icons.Material.Filled.Hexagon"/><span>Outline tiles</span></button>
+            @if (_outlining)
+            {
+                <div class="map-colours" role="group" aria-label="Colour of the outline">
+                    @foreach (var colour in _colours)
+                    {
+                        <button type="button" @key="colour.Identifier" class="@($"key map-colour {(_colour == colour.Hex ? "map-colour-on" : null)}")" style="@($"--outline: {colour.Hex}")"
+                                title="@colour.Name" aria-label="@colour.Name" aria-pressed="@(_colour == colour.Hex ? "true" : "false")"
+                                @onclick="@(() => _colour = colour.Hex)"></button>
+                    }
+                </div>
+                <button type="button" class="@($"key {(_colour == null ? "key-on" : null)}")" aria-pressed="@(_colour == null ? "true" : "false")"
+                        @onclick="@(() => _colour = null)">Remove</button>
+                <button type="button" class="key" disabled="@(outlines.Count == 0)" @onclick="@(() => TvDisplays.ClearOutlines(PlayIdentifier))">Clear all</button>
+            }
+        </div>
     </div>
 }
 else
 {
-    <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="@(FollowsControl ? TvDisplays.FindTile(PlayIdentifier) : null)"/>
+    <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="@(FollowsControl ? TvDisplays.FindTile(PlayIdentifier) : null)"
+               Outlines="@(FollowsControl ? TvDisplays.FindOutlines(PlayIdentifier) : null)"/>
 }
 
 @code
@@ -32,6 +55,12 @@ else
     [Parameter] public bool IsControl { get; set; }
 
     private Play? _play;
+    private List<Colour> _colours = [];
+
+    // Whether pressing a tile outlines it instead of magnifying it, and with which colour. Null is to remove it.
+    private bool _outlining;
+    private string? _colour;
+
     private string? _message = "Loading the map";
 
     protected override async Task OnInitializedAsync()
@@ -40,6 +69,13 @@ else
 
         try
         {
+            if (IsControl)
+            {
+                // Not those without a colour to show, such as for when it is unknown
+                _colours = (await ColourClient.GetAsync()).Where(x => !string.IsNullOrWhiteSpace(x.Hex)).OrderBy(x => x.Name).ToList();
+                _colour = _colours.FirstOrDefault()?.Hex;
+            }
+
             _play = await PlayClient.GetAsync(PlayIdentifier);
             _message = string.IsNullOrWhiteSpace(_play.Map) ? "This game does not have a map" : null;
         }
@@ -61,9 +97,25 @@ else
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void ToggleOutlining()
+    {
+        _outlining = !_outlining;
+        // It would be in the way of the tiles
+        TvDisplays.MagnifyTile(PlayIdentifier, null);
+    }
+
     private void Pick(MapTile tile)
     {
         var position = (tile.Q, tile.R);
+        // One that was magnified from another device is still closed by pressing it
+        if (_outlining && TvDisplays.FindTile(PlayIdentifier) == null)
+        {
+            // Pressing a tile again takes its outline away
+            var current = TvDisplays.FindOutlines(PlayIdentifier).GetValueOrDefault(position);
+            TvDisplays.OutlineTile(PlayIdentifier, position, current == _colour ? null : _colour);
+            return;
+        }
+
         TvDisplays.MagnifyTile(PlayIdentifier, TvDisplays.FindTile(PlayIdentifier) == position ? null : position);
     }
 }

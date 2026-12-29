@@ -356,6 +356,34 @@
     background: rgba(255, 255, 255, 0.3);
 }
 
+/* Around tiles, in the pixels of their pictures */
+.map-outlines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.map-outline {
+    filter: drop-shadow(0 0 7px var(--outline)) drop-shadow(0 0 14px var(--outline));
+}
+
+/* Half of the width is outside of the tile, where it is not shown */
+.map-outline path {
+    fill: none;
+    stroke: var(--outline);
+    stroke-width: 32px;
+    stroke-linecap: round;
+}
+
+/* So that dark colours can be seen on the tiles, which are dark as well */
+.map-outline .map-outline-edge {
+    stroke: color-mix(in srgb, var(--outline) 45%, white);
+    stroke-width: 42px;
+}
+
 /* A tile over the whole map, as large as fits in what the map is in */
 .map-magnified {
     position: absolute;
