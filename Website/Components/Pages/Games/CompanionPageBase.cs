@@ -30,7 +30,7 @@ public abstract class CompanionPageBase : ComponentBase, IDisposable
 
     protected bool InProgress => Companion?.Status == PlayStatus.InProgress;
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         _closed.Cancel();
         _closed.Dispose();

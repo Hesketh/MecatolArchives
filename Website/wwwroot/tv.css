@@ -355,6 +355,31 @@ body {
     max-width: none;
 }
 
+/* The map, instead of the board while it is chosen on the control page */
+.tv-map {
+    /* The theme of the site is not there on the TV */
+    --mud-palette-lines-inputs: #ffffff40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    container-type: size;
+    font-size: 3.2rem;
+}
+
+/* As large as fits, whichever way the map is longer */
+.tv-map .map-viewer {
+    flex-shrink: 0;
+    width: min(100cqw, 100cqh * var(--map-ratio));
+    max-width: none;
+}
+
+/* There is no room for the list of missing pictures, whose tiles show their numbers */
+.tv-map .mud-typography {
+    display: none;
+}
+
 /* The laws in play, below the objectives */
 .tv-laws {
     display: grid;

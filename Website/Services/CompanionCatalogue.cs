@@ -24,6 +24,9 @@ public sealed class CompanionCatalogue
     /// </summary>
     public required IReadOnlyList<CataloguePlanet> Planets { get; init; }
 
+    /// <summary>Whether the game has a map that can be drawn</summary>
+    public required bool HasMap { get; init; }
+
     public IEnumerable<Agenda> FindAgendas(CompanionState state)
     {
         return Agendas.Where(x => state.Laws.All(y => y.AgendaIdentifier != x.Identifier));
@@ -106,7 +109,8 @@ public sealed class CompanionCatalogueLoader(PlayClient plays, AgendaClient agen
             PublicObjectives = (await allPublic).Where(x => CompanionHelper.IsInGame(x.ExpansionIdentifier, play)).OrderBy(x => x.Name).ToList(),
             SecretObjectives = ExpansionRules.FindAvailable((await allSecret).ToList(), expansions).OrderBy(x => x.Name).ToList(),
             Planets = CompanionCatalogue.FindPlanets(play, await details,
-                (await allFactions).Select(x => x.HomeTile).OfType<string>().ToHashSet())
+                (await allFactions).Select(x => x.HomeTile).OfType<string>().ToHashSet()),
+            HasMap = MapString.Parse(play.Map) is { Count: > 0 }
         };
     }
 }

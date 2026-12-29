@@ -1,0 +1,34 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@inject PlayClient PlayClient
+
+@* The map of a game, which is only loaded once it is looked at as the companion does not have it *@
+@if (_message != null)
+{
+    <div class="message">@_message</div>
+}
+else
+{
+    <MapViewer Map="@_play!.Map" Players="_play.Players"/>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
+
+    private Play? _play;
+    private string? _message = "Loading the map";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _play = await PlayClient.GetAsync(PlayIdentifier);
+            _message = string.IsNullOrWhiteSpace(_play.Map) ? "This game does not have a map" : null;
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _message = "Could not load the map";
+        }
+    }
+}

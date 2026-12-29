@@ -107,6 +107,9 @@ else
                     }
                     <CompanionLaws State="State"/>
                     break;
+                case Tab.Map:
+                    <CompanionMap PlayIdentifier="Companion.PlayIdentifier"/>
+                    break;
             }
         </main>
 
@@ -115,6 +118,7 @@ else
             @TabButton(Tab.Players, Icons.Material.Filled.Groups)
             @TabButton(Tab.Objectives, Icons.Material.Filled.Stars)
             @TabButton(Tab.Laws, Icons.Material.Filled.Gavel)
+            @TabButton(Tab.Map, Icons.Material.Filled.Map)
         </nav>
     </div>
 }
@@ -126,7 +130,8 @@ else
         Turn,
         Players,
         Objectives,
-        Laws
+        Laws,
+        Map
     }
 
     private Tab _tab;

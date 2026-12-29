@@ -99,7 +99,7 @@ else if (_tiles.Count > 0)
         _top = _tiles.Min(x => GetCorner(x).Y);
         _width = _tiles.Max(x => GetCorner(x).X) - _left + TileImage.Width;
         _height = _tiles.Max(x => GetCorner(x).Y) - _top + TileImage.Height;
-        _mapStyle = string.Create(CultureInfo.InvariantCulture, $"aspect-ratio: {_width} / {_height}");
+        _mapStyle = string.Create(CultureInfo.InvariantCulture, $"aspect-ratio: {_width} / {_height}; --map-ratio: {_width / _height}");
     }
 
     /// <summary>

@@ -14,6 +14,7 @@
 @inject PublicObjectiveClient PublicObjectiveClient
 @inject AgendaClient AgendaClient
 @inject SharedCompanions SharedCompanions
+@inject TvMaps TvMaps
 @inject IJSRuntime JS
 
 @* The most important things about a game, for a screen next to the table. Nothing can be changed from it. *@
@@ -33,81 +34,89 @@ else
     // For the whole phase, so that nothing moves between its two agendas
     var voting = InProgress && _state.Phase == CompanionPhase.Agenda;
     <div class="@($"tv {(popped ? "tv-popped" : null)} {(voting ? "tv-voting" : null)} {(_state.Laws.Count > 0 ? "tv-with-laws" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
-        <div class="tv-board">
-            @if (!voting)
-            {
-                @Row(_state.Objectives.Where(x => x.Points == 1).ToList(), "tv-stage-1", "I", "1 point")
-            }
-            <div class="tv-track" role="list" aria-label="Points">
-                @for (var i = 0; i <= LastPoint; i++)
+        @if (TvMaps.IsShown(_companion.PlayIdentifier))
+        {
+            @* Instead of the board, so that the players and their points can still be seen *@
+            <div class="tv-map"><CompanionMap PlayIdentifier="_companion.PlayIdentifier"/></div>
+        }
+        else
+        {
+            <div class="tv-board">
+                @if (!voting)
                 {
-                    var points = i;
-                    var there = _state.Players.Where(x => x.Points == points).ToList();
-                    <div @key="points" role="listitem" aria-label="@($"{points} points")"
-                         class="@($"tv-space {(there.Count > 0 ? "tv-space-taken" : null)} {(points == _state.PointGoal ? "tv-goal" : null)}")">
-                        <span class="tv-number">@points</span>
-                        <div class="@($"tv-tokens {TokenSize(there.Count)}")">
-                            @foreach (var player in there)
-                            {
-                                @Token(player)
-                            }
-                        </div>
-                    </div>
+                    @Row(_state.Objectives.Where(x => x.Points == 1).ToList(), "tv-stage-1", "I", "1 point")
                 }
-            </div>
-            @if (popped)
-            {
-                var card = _state.ResolvingCard!.Value;
-                var name = _state.Current!.Person.Name;
-                // Makes room for itself, so that nothing is ever behind it
-                <div @key="@($"{name} {card}")" class="@($"tv-announcement strategy-card-{card}")" role="status">
-                    <span class="tv-announcement-number">@card</span>
-                    <span class="tv-announcement-text" style="@FitAnnouncement($"{name} popped {StrategyCard.Name(card)}")"><b>@name</b> popped <b>@StrategyCard.Name(card)</b></span>
-                    <div class="tv-announcement-times">
-                        @Clock(CompanionTimer.ForCard(card), latestUse: true)
-                        <div class="tv-announcement-total">
-                            <span>Game total</span>
-                            @Clock(CompanionTimer.ForCard(card))
-                        </div>
-                    </div>
-                </div>
-            }
-            @if (voting)
-            {
-                @Vote
-            }
-            else
-            {
-                @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
-            }
-            @if (_state.Laws.Count > 0)
-            {
-                @* Only their names when there is no room for what they do *@
-                var brief = popped || _state.Laws.Count > MaxDescribedLaws;
-                <div class="@($"tv-laws {(brief ? "tv-laws-brief" : null)}")" style="@($"--laws: {Math.Max(3, _state.Laws.Count)}")" role="list" aria-label="Laws in play">
-                    @foreach (var law in _state.Laws)
+                <div class="tv-track" role="list" aria-label="Points">
+                    @for (var i = 0; i <= LastPoint; i++)
                     {
-                        <div @key="law.Number" class="tv-law" role="listitem">
-                            <div class="@($"tv-law-name {(!brief && law.Name.Length > 22 ? "tv-law-name-long" : null)}")">
-                                <b>@law.Name</b>
-                                @if (law.Owner is { } owner)
+                        var points = i;
+                        var there = _state.Players.Where(x => x.Points == points).ToList();
+                        <div @key="points" role="listitem" aria-label="@($"{points} points")"
+                             class="@($"tv-space {(there.Count > 0 ? "tv-space-taken" : null)} {(points == _state.PointGoal ? "tv-goal" : null)}")">
+                            <span class="tv-number">@points</span>
+                            <div class="@($"tv-tokens {TokenSize(there.Count)}")">
+                                @foreach (var player in there)
                                 {
-                                    @Token(owner)
-                                }
-                                else if (law.Elected != null)
-                                {
-                                    <span class="tv-law-elected">@law.Elected</span>
+                                    @Token(player)
                                 }
                             </div>
-                            @if (!brief && law.AgendaIdentifier is { } agenda && _agendas.GetValueOrDefault(agenda) is { } known && AgendaHelper.DescribeLaw(known) is { Length: > 0 } effect)
-                            {
-                                <div class="tv-law-effect">@effect</div>
-                            }
                         </div>
                     }
                 </div>
-            }
-        </div>
+                @if (popped)
+                {
+                    var card = _state.ResolvingCard!.Value;
+                    var name = _state.Current!.Person.Name;
+                    // Makes room for itself, so that nothing is ever behind it
+                    <div @key="@($"{name} {card}")" class="@($"tv-announcement strategy-card-{card}")" role="status">
+                        <span class="tv-announcement-number">@card</span>
+                        <span class="tv-announcement-text" style="@FitAnnouncement($"{name} popped {StrategyCard.Name(card)}")"><b>@name</b> popped <b>@StrategyCard.Name(card)</b></span>
+                        <div class="tv-announcement-times">
+                            @Clock(CompanionTimer.ForCard(card), latestUse: true)
+                            <div class="tv-announcement-total">
+                                <span>Game total</span>
+                                @Clock(CompanionTimer.ForCard(card))
+                            </div>
+                        </div>
+                    </div>
+                }
+                @if (voting)
+                {
+                    @Vote
+                }
+                else
+                {
+                    @Row(_state.Objectives.Where(x => x.Points > 1).ToList(), "tv-stage-2", "II", "2 points")
+                }
+                @if (_state.Laws.Count > 0)
+                {
+                    @* Only their names when there is no room for what they do *@
+                    var brief = popped || _state.Laws.Count > MaxDescribedLaws;
+                    <div class="@($"tv-laws {(brief ? "tv-laws-brief" : null)}")" style="@($"--laws: {Math.Max(3, _state.Laws.Count)}")" role="list" aria-label="Laws in play">
+                        @foreach (var law in _state.Laws)
+                        {
+                            <div @key="law.Number" class="tv-law" role="listitem">
+                                <div class="@($"tv-law-name {(!brief && law.Name.Length > 22 ? "tv-law-name-long" : null)}")">
+                                    <b>@law.Name</b>
+                                    @if (law.Owner is { } owner)
+                                    {
+                                        @Token(owner)
+                                    }
+                                    else if (law.Elected != null)
+                                    {
+                                        <span class="tv-law-elected">@law.Elected</span>
+                                    }
+                                </div>
+                                @if (!brief && law.AgendaIdentifier is { } agenda && _agendas.GetValueOrDefault(agenda) is { } known && AgendaHelper.DescribeLaw(known) is { Length: > 0 } effect)
+                                {
+                                    <div class="tv-law-effect">@effect</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
 
         <div class="tv-side">
             <div class="tv-heading">
@@ -241,7 +250,8 @@ else
 
     protected override Task OnInitializedAsync()
     {
-        SharedCompanions.Changed += ShowShared;
+        SharedCompanions.Changed += ShowChosen;
+        TvMaps.Changed += ShowChosen;
         return CheckAsync();
     }
 
@@ -267,14 +277,16 @@ else
         }
     }
 
-    private void ShowShared()
+    // What the control page has the TV show, other than the game itself
+    private void ShowChosen()
     {
         _ = InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
     {
-        SharedCompanions.Changed -= ShowShared;
+        SharedCompanions.Changed -= ShowChosen;
+        TvMaps.Changed -= ShowChosen;
         _closed.Cancel();
         _closed.Dispose();
     }
