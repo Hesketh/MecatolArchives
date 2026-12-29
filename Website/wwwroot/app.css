@@ -335,6 +335,51 @@
     font-size: 2.5cqw;
 }
 
+/* Presses a tile. In its shape, as the corners of tiles are over those next to them. */
+.map-tile:has(.map-tile-pick) {
+    pointer-events: none;
+}
+
+.map-tile-pick {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+}
+
+.map-tile-pick:focus-visible {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* A tile over the whole map, as large as fits in what the map is in */
+.map-magnified {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.map-magnified:disabled {
+    cursor: default;
+}
+
+.map-magnified img {
+    width: min(92cqw, 92cqh * 1.16);
+    filter: drop-shadow(0 4px 12px black);
+}
+
 /* Three columns of tiles, each half a tile higher or lower than the next */
 .slice-map {
     position: relative;

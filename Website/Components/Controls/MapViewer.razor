@@ -13,7 +13,7 @@ else if (_tiles.Count > 0)
     <div class="map-viewer" style="@_mapStyle" role="group" aria-label="Map of the game">
         @foreach (var tile in _tiles)
         {
-            <div class="map-tile" data-tile-zoom style="@GetStyle(tile)" title="@GetTitle(tile)">
+            <div class="map-tile" data-tile-zoom="@(OnPick.HasDelegate ? null : string.Empty)" style="@GetStyle(tile)" title="@GetTitle(tile)">
                 @if (tile.Number != null && _images.Contains(tile.Number))
                 {
                     <img src="@TileImageHelper.GetTileImage(tile.Number)" alt="" loading="lazy" decoding="async" fetchpriority="low"
@@ -43,9 +43,22 @@ else if (_tiles.Count > 0)
                         }
                     </div>
                 }
+
+                @if (OnPick.HasDelegate)
+                {
+                    <button type="button" class="map-tile-pick" title="@GetTitle(tile)" aria-label="@GetTitle(tile)" @onclick="@(() => OnPick.InvokeAsync(tile))"></button>
+                }
             </div>
         }
     </div>
+
+    @if (_tiles.FirstOrDefault(x => (x.Q, x.R) == Magnified) is { Number: { } magnified } large && _images.Contains(magnified))
+    {
+        <button type="button" class="map-magnified" title="Back to the map" aria-label="@($"{GetTitle(large)}, back to the map")"
+                disabled="@(!OnPick.HasDelegate)" @onclick="@(() => OnPick.InvokeAsync(large))">
+            <img src="@TileImageHelper.GetTileImage(magnified)" alt="" style="@($"transform: rotate({large.Rotation * 60}deg)")"/>
+        </button>
+    }
 
     @if (_missing.Count > 0)
     {
@@ -68,6 +81,18 @@ else if (_tiles.Count > 0)
     /// </summary>
     [Parameter] public IReadOnlyDictionary<int, string>? Labels { get; set; }
 
+    /// <summary>
+    /// Called with a tile when it is pressed, or pressed again while it is magnified. Without this, tiles are magnified
+    /// by the browser and only there.
+    /// </summary>
+    [Parameter] public EventCallback<MapTile> OnPick { get; set; }
+
+    /// <summary>
+    /// Where the tile that is shown large over the map is. Those without a picture cannot be.
+    /// </summary>
+    [Parameter] public (int Q, int R)? Magnified { get; set; }
+
+    private string? _loadedMap;
     private Dictionary<(int Q, int R), string> _labels = [];
     private IReadOnlyList<MapTile> _tiles = [];
     private bool _invalid;
@@ -92,7 +117,13 @@ else if (_tiles.Count > 0)
 
         if (_tiles.Count == 0) return;
 
-        _images = (await TileClient.GetAsync()).ToHashSet();
+        // Not each time that something else about the map changes
+        if (_loadedMap != Map)
+        {
+            _images = (await TileClient.GetAsync()).ToHashSet();
+            _loadedMap = Map;
+        }
+
         _missing = _tiles.Select(x => x.Number).OfType<string>().Where(x => !_images.Contains(x)).Distinct().ToList();
 
         _left = _tiles.Min(x => GetCorner(x).X);

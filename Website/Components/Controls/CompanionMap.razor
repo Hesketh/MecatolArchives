@@ -1,26 +1,43 @@
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Services
+@implements IDisposable
 @inject PlayClient PlayClient
+@inject TvDisplays TvDisplays
 
 @* The map of a game, which is only loaded once it is looked at as the companion does not have it *@
 @if (_message != null)
 {
     <div class="message">@_message</div>
 }
+else if (IsControl)
+{
+    <div class="control-map">
+        <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="TvDisplays.FindTile(PlayIdentifier)" OnPick="Pick"/>
+    </div>
+}
 else
 {
-    <MapViewer Map="@_play!.Map" Players="_play.Players"/>
+    <MapViewer Map="@_play!.Map" Players="_play.Players" Magnified="@(FollowsControl ? TvDisplays.FindTile(PlayIdentifier) : null)"/>
 }
 
 @code
 {
     [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
 
+    /// <summary>Whether what is chosen on the control page is shown</summary>
+    [Parameter] public bool FollowsControl { get; set; }
+
+    /// <summary>Whether that can be chosen here</summary>
+    [Parameter] public bool IsControl { get; set; }
+
     private Play? _play;
     private string? _message = "Loading the map";
 
     protected override async Task OnInitializedAsync()
     {
+        if (FollowsControl) TvDisplays.Changed += ShowChange;
+
         try
         {
             _play = await PlayClient.GetAsync(PlayIdentifier);
@@ -30,5 +47,23 @@ else
         {
             _message = "Could not load the map";
         }
+    }
+
+    public void Dispose()
+    {
+        TvDisplays.Changed -= ShowChange;
+        // Nobody could tell why the TV still shows it once the map has been left
+        if (IsControl) TvDisplays.MagnifyTile(PlayIdentifier, null);
+    }
+
+    private void ShowChange()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Pick(MapTile tile)
+    {
+        var position = (tile.Q, tile.R);
+        TvDisplays.MagnifyTile(PlayIdentifier, TvDisplays.FindTile(PlayIdentifier) == position ? null : position);
     }
 }

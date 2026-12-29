@@ -744,6 +744,29 @@ html, body {
     cursor: default;
 }
 
+/* The map on the control page, as large as fits without scrolling */
+.control-map {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    container-type: size;
+}
+
+.control-map .map-viewer {
+    flex-shrink: 0;
+    width: min(100cqw, 100cqh * var(--map-ratio));
+    max-width: none;
+}
+
+/* The tiles without a picture show their numbers, so there is no need to list them */
+.control-map .mud-typography {
+    display: none;
+}
+
 .history {
     display: grid;
     flex: 1;

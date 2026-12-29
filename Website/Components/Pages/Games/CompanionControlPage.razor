@@ -90,6 +90,9 @@ else
                 case Tab.Factions:
                     <CompanionFactions PlayIdentifier="Companion.PlayIdentifier" State="State" IsControl="true"/>
                     break;
+                case Tab.Map:
+                    <CompanionMap PlayIdentifier="Companion.PlayIdentifier" FollowsControl="true" IsControl="true"/>
+                    break;
                 case Tab.History:
                     <div class="history">
                         <div>
@@ -168,6 +171,7 @@ else
                 @TabButton(Tab.Laws, $"Laws ({State.Laws.Count})")
                 @TabButton(Tab.Points, "Points")
                 @TabButton(Tab.Factions, "Factions")
+                @TabButton(Tab.Map, "Map")
                 @TabButton(Tab.History, "History")
             </nav>
             <span class="control-last">@LastDescription</span>
@@ -193,6 +197,7 @@ else
         Laws,
         Points,
         Factions,
+        Map,
         History
     }
 

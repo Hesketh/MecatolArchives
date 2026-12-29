@@ -37,7 +37,7 @@ else
         @if (TvDisplays.IsMapShown(_companion.PlayIdentifier))
         {
             @* Instead of the board, so that the players and their points can still be seen *@
-            <div class="tv-map"><CompanionMap PlayIdentifier="_companion.PlayIdentifier"/></div>
+            <div class="tv-map"><CompanionMap PlayIdentifier="_companion.PlayIdentifier" FollowsControl="true"/></div>
         }
         else
         {

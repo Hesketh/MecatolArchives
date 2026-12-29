@@ -359,6 +359,9 @@ body {
 .tv-map {
     /* The theme of the site is not there on the TV */
     --mud-palette-lines-inputs: #ffffff40;
+    position: relative;
+    /* So that the magnified tile stays below what covers the game */
+    isolation: isolate;
     display: flex;
     align-items: center;
     justify-content: center;
