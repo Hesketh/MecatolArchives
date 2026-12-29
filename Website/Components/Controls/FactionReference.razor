@@ -40,6 +40,6 @@ else
     {
         return DialogService.ShowAsync<FactionCardDialog>(Faction.Name,
             new DialogParameters<FactionCardDialog> { { x => x.Faction, Faction } },
-            new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.False, CloseButton = true, CloseOnEscapeKey = true });
     }
 }

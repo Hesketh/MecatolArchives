@@ -511,25 +511,39 @@
     text-decoration: underline;
 }
 
-/* As large as fits in a dialog that covers the screen, with the link below it */
-.faction-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    padding-bottom: 16px;
+/* As large as is useful in a dialog, with the link below it. Some of the page is always left around the dialog to click on. */
+.mud-dialog:has(.faction-card) {
+    width: auto;
+    max-width: none;
+    max-height: none;
 }
 
 .faction-card {
-    --card-height: calc(100vh - 150px);
-    --card-height: calc(100dvh - 150px);
+    --card-width: calc(100vw - 112px);
+    --card-height: calc(100vh - 200px);
+    --card-height: calc(100dvh - 200px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 12px;
 }
 
 /* Reference cards are 12 wide for every 7 high. They are enlarged as well, as their text is small. */
 .faction-card img {
-    width: min(100%, var(--card-height) * 12 / 7);
+    width: min(1200px, var(--card-width), var(--card-height) * 12 / 7);
     max-height: var(--card-height);
     object-fit: contain;
+}
+
+@media (max-width: 600px) {
+    .mud-dialog:has(.faction-card) .mud-dialog-content {
+        padding: 0 8px;
+    }
+
+    .faction-card {
+        --card-width: calc(100vw - 32px);
+    }
 }
 
 /* A phone on its side, where there is only room for the card and the link. The card has the name of the faction. */
@@ -542,16 +556,18 @@
         display: none;
     }
 
+    /* Room for the close button next to the card */
     .mud-dialog:has(.faction-card) .mud-dialog-content {
         margin: 0;
-        padding: 6px 0 0;
+        padding: 6px 56px 0;
     }
 
     .faction-card {
-        --card-height: calc(100vh - 42px);
-        --card-height: calc(100dvh - 42px);
+        --card-width: calc(100vw - 144px);
+        --card-height: calc(100vh - 54px);
+        --card-height: calc(100dvh - 54px);
         gap: 4px;
-        padding: 0;
+        padding-bottom: 4px;
     }
 }
 
