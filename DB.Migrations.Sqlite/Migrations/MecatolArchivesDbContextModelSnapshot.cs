@@ -235,6 +235,25 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.ToTable("Agendas");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.AgendaPoints", b =>
+                {
+                    b.Property<Guid>("AgendaIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Moment")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AgendaIdentifier", "Moment", "Target");
+
+                    b.ToTable("AgendaPoints");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Colour", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -337,6 +356,25 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("Companions");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionAward", b =>
+                {
+                    b.Property<Guid>("PlayIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PersonIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("PlayIdentifier", "Number", "PersonIdentifier");
+
+                    b.ToTable("CompanionAward");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionEvent", b =>
@@ -1418,6 +1456,15 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                     b.Navigation("Expansion");
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.AgendaPoints", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.Agenda", null)
+                        .WithMany("Points")
+                        .HasForeignKey("AgendaIdentifier")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
                 {
                     b.HasOne("Hesketh.MecatolArchives.DB.Models.Play", "Play")
@@ -1427,6 +1474,15 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .IsRequired();
 
                     b.Navigation("Play");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionAward", b =>
+                {
+                    b.HasOne("Hesketh.MecatolArchives.DB.Models.CompanionEvent", null)
+                        .WithMany("Awards")
+                        .HasForeignKey("PlayIdentifier", "Number")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionEvent", b =>
@@ -1637,11 +1693,21 @@ namespace Hesketh.MecatolArchives.DB.Migrations.Sqlite.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Agenda", b =>
+                {
+                    b.Navigation("Points");
+                });
+
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Companion", b =>
                 {
                     b.Navigation("Events");
 
                     b.Navigation("Seats");
+                });
+
+            modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.CompanionEvent", b =>
+                {
+                    b.Navigation("Awards");
                 });
 
             modelBuilder.Entity("Hesketh.MecatolArchives.DB.Models.Draft", b =>

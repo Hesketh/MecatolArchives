@@ -152,19 +152,25 @@ public enum PointSource
 /// <param name="UtcTime">Set by the API</param>
 /// <param name="AgendaIdentifier">
 /// The agenda that was revealed or enacted, unless it is not a known one. The API sets the text, value and type to those of it, so
-/// that they are still known if the agenda is deleted.
+/// that they are still known if the agenda is deleted. Also the one that points are for, of which only the text is set.
 /// </param>
 /// <param name="AgendaType">Only for an agenda that is revealed or enacted, and null if nobody said</param>
 /// <param name="Elected">Only for a law that is enacted or changed, and null if it does not elect anything</param>
 /// <param name="SupporterIdentifier">
 /// Only for Support for the Throne: whose it is. Null in games from before that was recorded.
 /// </param>
+/// <param name="Awards">
+/// Whose points change because an agenda is resolved, or a law is enacted, changed or discarded. Null if nobody's do.
+/// </param>
 public sealed record CompanionEvent(int Number, CompanionEventKind Kind, Guid? PersonIdentifier = null, int Value = 0,
     string? Text = null, PointSource? Source = null, Guid? ObjectiveIdentifier = null,
     DateTime UtcTime = default, Guid? AgendaIdentifier = null, AgendaType? AgendaType = null,
-    string? Elected = null, Guid? SupporterIdentifier = null)
+    string? Elected = null, Guid? SupporterIdentifier = null, IReadOnlyList<PointAward>? Awards = null)
 {
     public const int MaxTextLength = 100;
+
+    /// <summary>How many points an agenda can give or take from a player at a time</summary>
+    public const int MaxAgendaPoints = 3;
 
     /// <summary>
     /// Whether it only stops or continues the clock, without changing anything else about the game

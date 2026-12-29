@@ -43,4 +43,9 @@ public sealed class Agenda
     /// The expansions that take the agenda out of the deck
     /// </summary>
     public ICollection<Guid> RemovedByIdentifiers { get; set; } = [];
+
+    /// <summary>
+    /// Whose points it changes, and when
+    /// </summary>
+    public ICollection<AgendaPoints> Points { get; set; } = [];
 }

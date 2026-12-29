@@ -29,6 +29,12 @@ public sealed class CompanionCatalogue
         return Agendas.Where(x => state.Laws.All(y => y.AgendaIdentifier != x.Identifier));
     }
 
+    /// <returns>Null if it is not a known one, or is not in the game</returns>
+    public Agenda? FindAgenda(Guid? identifier)
+    {
+        return Agendas.FirstOrDefault(x => x.Identifier == identifier);
+    }
+
     /// <returns>Those that have not been revealed yet</returns>
     public IEnumerable<PublicObjective> FindPublicObjectives(CompanionState state)
     {

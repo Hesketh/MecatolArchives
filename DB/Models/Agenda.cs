@@ -39,4 +39,9 @@ public class Agenda : IEntity, INamed
     /// The expansions that take the agenda out of the deck
     /// </summary>
     public virtual ICollection<Expansion> RemovedBy { get; set; } = null!;
+
+    /// <summary>
+    /// Whose points it changes, and when
+    /// </summary>
+    public virtual ICollection<AgendaPoints> Points { get; set; } = [];
 }

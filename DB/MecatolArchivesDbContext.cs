@@ -84,7 +84,14 @@ public sealed class MecatolArchivesDbContext : DbContext
             agenda.HasMany(x => x.RemovedBy).WithMany()
                 .UsingEntity(x => x.ToTable("AgendaRemovals"));
             agenda.Navigation(x => x.RemovedBy).AutoInclude();
+            agenda.HasMany(x => x.Points).WithOne()
+                .HasForeignKey(x => x.AgendaIdentifier)
+                .OnDelete(DeleteBehavior.Cascade);
+            agenda.Navigation(x => x.Points).AutoInclude();
         });
+
+        modelBuilder.Entity<AgendaPoints>(points =>
+            points.HasKey(x => new { x.AgendaIdentifier, x.Moment, x.Target }));
 
         modelBuilder.Entity<PublicObjective>(objective =>
         {
@@ -182,7 +189,14 @@ public sealed class MecatolArchivesDbContext : DbContext
             happened.HasKey(x => new { x.PlayIdentifier, x.Number });
             happened.Property(x => x.Text).HasMaxLength(100);
             happened.Property(x => x.Elected).HasMaxLength(100);
+            happened.HasMany(x => x.Awards).WithOne()
+                .HasForeignKey(x => new { x.PlayIdentifier, x.Number })
+                .OnDelete(DeleteBehavior.Cascade);
+            happened.Navigation(x => x.Awards).AutoInclude();
         });
+
+        modelBuilder.Entity<CompanionAward>(award =>
+            award.HasKey(x => new { x.PlayIdentifier, x.Number, x.PersonIdentifier }));
 
         modelBuilder.Entity<PlayImage>(image =>
         {

@@ -43,6 +43,7 @@ public sealed class AgendaController : ControllerBase
     {
         var entity = model.ToEntity();
         if (await SetRemovedBy(entity, model.RemovedByIdentifiers) is { } problem) return problem;
+        if (SetPoints(entity, model.Points) is { } pointsProblem) return pointsProblem;
 
         _db.Agendas.Add(entity);
         await _db.SaveChangesAsync();
@@ -58,6 +59,7 @@ public sealed class AgendaController : ControllerBase
 
         model.ApplyTo(entity);
         if (await SetRemovedBy(entity, model.RemovedByIdentifiers) is { } problem) return problem;
+        if (SetPoints(entity, model.Points) is { } pointsProblem) return pointsProblem;
 
         await _db.SaveChangesAsync();
 
@@ -95,5 +97,30 @@ public sealed class AgendaController : ControllerBase
 
         agenda.RemovedBy = found;
         return null;
+    }
+
+    /// <summary>
+    /// Checks and sets whose points an agenda changes
+    /// </summary>
+    /// <returns>Null if there is nothing wrong</returns>
+    private ActionResult? SetPoints(DBM.Agenda agenda, ICollection<AgendaPoints> points)
+    {
+        if (AgendaPoints.FindProblem(points.ToList(), (AgendaType)agenda.Type, (AgendaChoice)agenda.Choice) is { } problem)
+            return BadRequest(problem);
+
+        // Those that are still there are changed in place, as their keys cannot be added again
+        foreach (var old in agenda.Points.Where(x => !points.Any(y => Matches(x, y))).ToList()) agenda.Points.Remove(old);
+        foreach (var change in points)
+        {
+            var entity = agenda.Points.FirstOrDefault(x => Matches(x, change));
+            if (entity == null)
+                agenda.Points.Add(entity = new DBM.AgendaPoints { Moment = (int)change.When, Target = (int)change.Target });
+            entity.Points = change.Points;
+        }
+
+        return null;
+
+        static bool Matches(DBM.AgendaPoints entity, AgendaPoints model) =>
+            entity.Moment == (int)model.When && entity.Target == (int)model.Target;
     }
 }

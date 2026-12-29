@@ -1,0 +1,51 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+@* Whose points an agenda changes, which the companion then suggests *@
+<div class="mt-4">
+    <MudText Typo="Typo.body2">Points that it changes</MudText>
+    @foreach (var change in Points)
+    {
+        <div @key="change" class="d-flex align-center gap-2">
+            <MudSelect T="AgendaMoment" @bind-Value="change.When" Label="When" ToStringFunc="AgendaHelper.Describe">
+                @foreach (var moment in Moments.Append(change.When).Distinct())
+                {
+                    <MudSelectItem T="AgendaMoment" Value="@moment">@AgendaHelper.Describe(moment)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="AgendaTarget" @bind-Value="change.Target" Label="Whose" ToStringFunc="AgendaHelper.Describe">
+                @foreach (var target in Targets.Append(change.Target).Distinct())
+                {
+                    <MudSelectItem T="AgendaTarget" Value="@target">@AgendaHelper.Describe(target)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudNumericField T="int" @bind-Value="change.Points" Label="Points" Min="-CompanionEvent.MaxAgendaPoints" Max="CompanionEvent.MaxAgendaPoints"/>
+            <MudIconButton Size="@Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="Remove points" OnClick="@(() => Points.Remove(change))"/>
+        </div>
+    }
+    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="Add">Add points</MudButton>
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public ICollection<AgendaPoints> Points { get; set; } = null!;
+    [Parameter, EditorRequired] public AgendaType Type { get; set; }
+    [Parameter, EditorRequired] public AgendaChoice Choice { get; set; }
+
+    private bool IsVote => Choice == AgendaChoice.ForOrAgainst;
+
+    private AgendaMoment[] Moments => IsVote ? [AgendaMoment.For, AgendaMoment.Against]
+        : Type == AgendaType.Law ? [AgendaMoment.Gained, AgendaMoment.Lost, AgendaMoment.Repealed]
+        : [AgendaMoment.Gained];
+
+    private AgendaTarget[] Targets => IsVote
+        ? [AgendaTarget.VotedFor, AgendaTarget.MostPoints, AgendaTarget.FewestPoints]
+        : [AgendaTarget.Owner];
+
+    private void Add()
+    {
+        // The first that is not there yet, as each can only be there once
+        var moment = Moments.FirstOrDefault(x => Points.All(y => y.When != x), Moments[0]);
+        Points.Add(new AgendaPoints { When = moment, Target = Targets[0], Points = moment is AgendaMoment.Lost or AgendaMoment.Repealed ? -1 : 1 });
+    }
+}

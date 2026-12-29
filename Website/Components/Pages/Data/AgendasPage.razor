@@ -1,6 +1,7 @@
 @page "/data/agendas"
 @using Hesketh.MecatolArchives.API.Client.Clients
 @using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Controls
 @using Hesketh.MecatolArchives.Website.Helpers
 @inject AgendaClient AgendaClient
 @inject ExpansionClient ExpansionClient
@@ -74,6 +75,10 @@
                 {
                     <MudText Typo="Typo.body2" Style="white-space: pre-line"><b>Against:</b> @context.Item.AgainstEffect</MudText>
                 }
+                @foreach (var change in context.Item.Points)
+                {
+                    <MudChip T="string" Size="Size.Small">@AgendaHelper.Describe(change)</MudChip>
+                }
             </CellTemplate>
             <EditTemplate>
                 <MudTextField T="string?" @bind-Value="context.Item.Description" Label="Description" Lines="4" MaxLength="2000" Counter="2000"/>
@@ -81,6 +86,7 @@
                               HelperText="Only when voting for or against"/>
                 <MudTextField T="string?" @bind-Value="context.Item.AgainstEffect" Label="Against" Lines="3" MaxLength="2000" Counter="2000"
                               HelperText="Only when voting for or against"/>
+                <AgendaPointsEditor Points="context.Item.Points" Type="context.Item.Type" Choice="context.Item.Choice"/>
             </EditTemplate>
         </TemplateColumn>
         <TemplateColumn Title="Expansion" SortBy="x => NameExpansion(x.ExpansionIdentifier)">
@@ -192,7 +198,8 @@
                     ForEffect = agenda.ForEffect,
                     AgainstEffect = agenda.AgainstEffect,
                     ExpansionIdentifier = agenda.ExpansionIdentifier,
-                    RemovedByIdentifiers = agenda.RemovedByIdentifiers
+                    RemovedByIdentifiers = agenda.RemovedByIdentifiers,
+                    Points = agenda.Points
                 });
             }
         }, $"Could not save {agenda.Name}");

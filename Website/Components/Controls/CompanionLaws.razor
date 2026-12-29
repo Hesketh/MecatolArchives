@@ -9,19 +9,24 @@
 {
     <div @key="law.Number" class="d-flex align-center gap-2 mb-2">
         <div>
-            <MudText><b>@law.Name</b>@(law.Elected == null ? null : $": {law.Owner?.Person.Name ?? law.Elected}")</MudText>
+            <MudText><b>@law.Name</b>@(law.Elected == null ? null : $": {law.Owner?.Person.Name ?? law.Elected}")@(law.Owner == null && law.Holder is { } holder ? $" ({holder.Person.Name})" : null)</MudText>
             <MudText Typo="Typo.body2" Style="white-space: pre-line">@(law.AgendaIdentifier is { } agenda ? _effects.GetValueOrDefault(agenda) : null)</MudText>
         </div>
         <MudSpacer/>
         @if (IsPlaying)
         {
+            @if (CanMove(law))
+            {
+                <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" aria-label="@($"{law.Elected} changed hands")"
+                           OnClick="@(() => Move(law))">Planet changed hands</MudButton>
+            }
             @if (law.Choice != AgendaChoice.ForOrAgainst)
             {
                 <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" aria-label="@($"Change {law.Name}")"
                            OnClick="@(() => Edit(law))">Change</MudButton>
             }
             <MudButton Class="flex-shrink-0" Variant="MudBlazor.Variant.Outlined" Disabled="@(!CanChange)" aria-label="@($"Repeal {law.Name}")"
-                       OnClick="@(() => Act(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number)))">Repeal</MudButton>
+                       OnClick="@(() => Repeal(law))">Repeal</MudButton>
         }
     </div>
 }
@@ -32,7 +37,14 @@
     [Parameter] public bool IsPlaying { get; set; }
 
     [Parameter] public bool CanChange { get; set; }
-    [Parameter] public Func<CompanionEvent, Task> Act { get; set; } = null!;
+    /// <summary>Takes a law out of play</summary>
+    [Parameter] public Func<CompanionLaw, Task> Repeal { get; set; } = null!;
+
+    /// <summary>Whether whoever controls the planet that a law elects matters</summary>
+    [Parameter] public Func<CompanionLaw, bool> CanMove { get; set; } = _ => false;
+
+    /// <summary>Has who controls the planet that a law elects changed</summary>
+    [Parameter] public Func<CompanionLaw, Task> Move { get; set; } = null!;
 
     /// <summary>Has who or what a law elects changed</summary>
     [Parameter] public Func<CompanionLaw, Task> Edit { get; set; } = null!;

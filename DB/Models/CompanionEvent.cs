@@ -52,4 +52,9 @@ public class CompanionEvent
     /// </summary>
     /// <remarks>Always one of the seats, which are kept for as long as the game is</remarks>
     public Guid? SupporterIdentifier { get; set; }
+
+    /// <summary>
+    /// Whose points changed because of an agenda
+    /// </summary>
+    public virtual ICollection<CompanionAward> Awards { get; set; } = [];
 }

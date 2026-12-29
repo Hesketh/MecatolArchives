@@ -88,6 +88,9 @@ public sealed class CompanionStateTests
 
         public static Guid ObjectiveId(string objective) => new(objective[0], 1, 0, new byte[8]);
 
+        /// <returns>What is recorded, whatever its number says</returns>
+        public string? TryEvent(CompanionEvent next) => Add(next with { Number = _events.Count + 1 });
+
         private string? Add(CompanionEvent next)
         {
             var problem = _companion.FindProblem(next);
@@ -940,5 +943,181 @@ public sealed class CompanionStateTests
         Assert.Equal("A", game.State.ReachedGoal!.Person.Name);
         game.Do(CompanionEventKind.Eliminate, 'A');
         Assert.Null(game.State.ReachedGoal);
+    }
+
+    private static AgendaPoints Change(AgendaMoment when, AgendaTarget target, int points)
+    {
+        return new AgendaPoints { When = when, Target = target, Points = points };
+    }
+
+    private static readonly AgendaPoints Gained = Change(AgendaMoment.Gained, AgendaTarget.Owner, 1);
+    private static readonly AgendaPoints Lost = Change(AgendaMoment.Lost, AgendaTarget.Owner, -1);
+    private static readonly AgendaPoints Repealed = Change(AgendaMoment.Repealed, AgendaTarget.Owner, -1);
+
+    private static readonly Agenda Mutiny = new()
+    {
+        Name = "Mutiny", Type = AgendaType.Directive, Choice = AgendaChoice.ForOrAgainst,
+        Points = [Change(AgendaMoment.For, AgendaTarget.VotedFor, 1), Change(AgendaMoment.Against, AgendaTarget.VotedFor, -1)]
+    };
+
+    private static readonly Agenda Seed = new()
+    {
+        Name = "Seed of an Empire", Type = AgendaType.Directive, Choice = AgendaChoice.ForOrAgainst,
+        Points = [Change(AgendaMoment.For, AgendaTarget.MostPoints, 1), Change(AgendaMoment.Against, AgendaTarget.FewestPoints, 1)]
+    };
+
+    private static readonly Agenda Censure = new()
+        { Name = "Political Censure", Type = AgendaType.Law, Choice = AgendaChoice.Player, Points = [Gained, Lost, Repealed] };
+
+    private static readonly Agenda Shard = new()
+        { Name = "Shard of the Throne", Type = AgendaType.Law, Choice = AgendaChoice.Player, Points = [Gained, Lost] };
+
+    private static readonly Agenda Ixth = new()
+        { Name = "Holy Planet of Ixth", Type = AgendaType.Law, Choice = AgendaChoice.CulturalPlanet, Points = [Gained, Lost] };
+
+    /// <summary>Votes on an agenda, and changes the points of whoever it says</summary>
+    private static List<PointAwardGroup> Vote(Game game, Agenda agenda, string outcome, string votedFor = "")
+    {
+        Assert.Null(game.TryAgenda(agenda.Name, agenda.Type, agenda.Choice));
+        while (game.Current is { } player)
+        {
+            if (votedFor.Contains(player)) game.Do(CompanionEventKind.Vote, player, 1, "For");
+            else game.Do(CompanionEventKind.Vote, player);
+        }
+
+        return PointAwards.ForOutcome(agenda, game.State, outcome);
+    }
+
+    private static void Resolve(Game game, string outcome, List<PointAwardGroup> groups)
+    {
+        Assert.Null(game.TryEvent(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: outcome, Awards: PointAwards.Combine(groups))));
+    }
+
+    private static string PointsOf(Game game) => string.Join(",", game.State.Players.Select(x => x.Points));
+
+    [Fact]
+    public void Mutiny_changes_the_points_of_those_who_voted_for()
+    {
+        // The custodians token was taken by one of them
+        var game = StartAgenda();
+        var taker = game.State.Players.Single(x => x.Points == 1).Person.Name[0];
+        var before = game.State.Players.Select(x => x.Points).ToArray();
+
+        Resolve(game, "For", Vote(game, Mutiny, "For", "AB"));
+        Assert.Equal([before[0] + 1, before[1] + 1, before[2], before[3]], game.State.Players.Select(x => x.Points));
+        Assert.Equal((PointSource.Agenda, 1, "Mutiny"),
+            game.State.Players[0].Scores.Select(x => (x.Source, x.Points, x.Text)).Last());
+        Assert.All(game.State.Players, x => Assert.Equal(x.Points, x.Scores.Sum(y => y.Points)));
+
+        // All of it is taken back at once
+        game.Undo();
+        Assert.Equal(before, game.State.Players.Select(x => x.Points));
+        Assert.Equal(1, game.State.AgendaNumber);
+
+        // Nobody can have fewer than no points
+        var lost = Assert.Single(PointAwards.ForOutcome(Mutiny, game.State, "against"));
+        Assert.Equal(-1, lost.Points);
+        Assert.Equal("AB".Contains(taker) ? [Game.Id(taker)] : [], lost.Chosen);
+    }
+
+    [Fact]
+    public void Seed_of_an_empire_is_for_everybody_who_is_tied()
+    {
+        var game = StartAgenda();
+        foreach (var player in game.State.Players.Where(x => x.Points == 1).Select(x => x.Person.Name[0]).ToList())
+            game.Score(player, PointSource.Agenda, -1);
+        game.Score('A', PointSource.Other, 3).Score('B', PointSource.Other, 3).Score('C', PointSource.Other);
+
+        Assert.Equal([Game.Id('D')], Assert.Single(PointAwards.ForOutcome(Seed, game.State, "Against")).Chosen);
+        var groups = Vote(game, Seed, "For");
+        Assert.Equal([Game.Id('A'), Game.Id('B')], Assert.Single(groups).Chosen.Order());
+
+        // It can be corrected
+        groups[0].Toggle(Game.Id('B'));
+        groups[0].Toggle(Game.Id('C'));
+        Resolve(game, "For", groups);
+        Assert.Equal("4,3,2,0", PointsOf(game));
+    }
+
+    [Fact]
+    public void A_point_moves_along_with_the_law_that_it_is_for()
+    {
+        var game = StartAgenda();
+        var before = game.State.Players.Select(x => x.Points).ToArray();
+        Resolve(game, "A", Vote(game, Shard, "A"));
+        var law = Assert.Single(game.State.Laws);
+        Assert.Equal((law.Owner, before[0] + 1), (law.Holder, law.Holder!.Points));
+
+        Assert.Empty(PointAwards.ForTransfer(Shard, game.State, law, game.State.Players[0]));
+        var awards = PointAwards.Combine(PointAwards.ForTransfer(Shard, game.State, game.State.Laws[0], game.State.Players[1]));
+        Assert.Equal([new PointAward(Game.Id('B'), 1), new PointAward(Game.Id('A'), -1)], awards);
+        Assert.Null(game.TryEvent(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: law.Number, Elected: "B", Awards: awards)));
+        Assert.Equal([before[0], before[1] + 1, before[2], before[3]], game.State.Players.Select(x => x.Points));
+        Assert.Equal("B", game.State.Laws[0].Holder!.Person.Name);
+
+        // Only some are lost when they are repealed
+        Assert.Empty(PointAwards.ForRepeal(Shard, game.State, game.State.Laws[0]));
+        var repealed = PointAwards.Combine(PointAwards.ForRepeal(Censure, game.State, game.State.Laws[0]));
+        Assert.Equal([new PointAward(Game.Id('B'), -1)], repealed);
+        Assert.Null(game.TryEvent(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number, Awards: repealed)));
+        Assert.Equal(before, game.State.Players.Select(x => x.Points));
+    }
+
+    [Fact]
+    public void Whoever_controls_an_elected_planet_is_known_from_the_points()
+    {
+        var game = StartAgenda();
+        var groups = Vote(game, Ixth, "Quann");
+        Assert.Empty(Assert.Single(groups).Chosen);
+        // There can only be one, so another one replaces them
+        groups[0].Toggle(Game.Id('A'));
+        groups[0].Toggle(Game.Id('C'));
+        Resolve(game, "Quann", groups);
+        var law = game.State.Laws[0];
+        Assert.Equal((null, "C"), (law.Owner, law.Holder!.Person.Name));
+
+        // Correcting the planet does not change who has it
+        Assert.Null(game.TryChange(CompanionEventKind.ChangeLaw, law.Number, "Lodor"));
+        Assert.Equal(("Lodor", "C"), (game.State.Laws[0].Elected, game.State.Laws[0].Holder!.Person.Name));
+
+        // Nobody has to gain it
+        var awards = PointAwards.Combine(PointAwards.ForTransfer(Ixth, game.State, game.State.Laws[0], null));
+        Assert.Equal([new PointAward(Game.Id('C'), -1)], awards);
+        Assert.Null(game.TryEvent(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: law.Number, Elected: "Lodor", Awards: awards)));
+        Assert.Null(game.State.Laws[0].Holder);
+    }
+
+    [Fact]
+    public void The_first_in_speaker_order_wins_when_an_agenda_takes_several_there()
+    {
+        var game = StartAgenda();
+        foreach (var player in game.State.Players.Select(x => (Name: x.Person.Name[0], x.Points)).ToList())
+            for (var points = player.Points; points < 9; points += Math.Min(3, 9 - points))
+                game.Score(player.Name, PointSource.Other, Math.Min(3, 9 - points));
+
+        var groups = Vote(game, Mutiny, "For", "ABD");
+        Resolve(game, "For", groups);
+        Assert.Equal("10,10,9,10", PointsOf(game));
+        Assert.Equal("D", game.State.ReachedGoal!.Person.Name);
+    }
+
+    [Fact]
+    public void Points_from_an_agenda_must_be_possible()
+    {
+        var game = new Game("ABC").Do(CompanionEventKind.Eliminate, 'C');
+        Assert.Null(game.TryLaw("Shard of the Throne", AgendaChoice.Player, "A"));
+        var law = game.State.Laws[0].Number;
+
+        Assert.Equal("That does not change the points of others", Try(CompanionEventKind.Score, new PointAward(Game.Id('A'), 1)));
+        Assert.Equal("They are not in this game", Try(CompanionEventKind.DiscardLaw, new PointAward(Guid.NewGuid(), 1)));
+        Assert.Equal("C has been eliminated", Try(CompanionEventKind.DiscardLaw, new PointAward(Game.Id('C'), 1)));
+        Assert.Equal("That is not worth that many points", Try(CompanionEventKind.DiscardLaw, new PointAward(Game.Id('A'), 4)));
+        Assert.Equal("That is not worth that many points", Try(CompanionEventKind.DiscardLaw, new PointAward(Game.Id('A'), 0)));
+        Assert.Equal("A does not have that many points to lose", Try(CompanionEventKind.DiscardLaw, new PointAward(Game.Id('A'), -1)));
+        Assert.Equal("Nobody can be given points twice at once",
+            Try(CompanionEventKind.DiscardLaw, new PointAward(Game.Id('A'), 1), new PointAward(Game.Id('A'), 1)));
+
+        string? Try(CompanionEventKind kind, params PointAward[] awards) =>
+            game.TryEvent(new CompanionEvent(0, kind, Game.Id('A'), law, Awards: awards));
     }
 }

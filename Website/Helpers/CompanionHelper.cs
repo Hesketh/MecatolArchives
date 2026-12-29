@@ -72,16 +72,35 @@ public static class CompanionHelper
             CompanionEventKind.RevealAgenda => $"Agenda: {happened.Text ?? "not named"}",
             CompanionEventKind.Vote when happened.Text == null => $"{name} abstained",
             CompanionEventKind.Vote => $"{name} cast {happened.Value} vote{(happened.Value == 1 ? "" : "s")} for {happened.Text}",
-            CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}",
+            CompanionEventKind.ResolveAgenda => $"Outcome: {happened.Text}{DescribeAwards(happened, companion)}",
             CompanionEventKind.RevealObjective => $"Objective revealed: {happened.Text}",
-            CompanionEventKind.DiscardLaw => $"Law repealed: {happened.Text}",
-            CompanionEventKind.EnactLaw => $"Law added: {happened.Text}{(happened.Elected == null ? null : $" ({happened.Elected})")}",
-            CompanionEventKind.ChangeLaw => $"Law changed: {happened.Text} ({happened.Elected})",
+            CompanionEventKind.DiscardLaw => $"Law repealed: {happened.Text}{DescribeAwards(happened, companion)}",
+            CompanionEventKind.EnactLaw => $"Law added: {happened.Text}{(happened.Elected == null ? null : $" ({happened.Elected})")}{DescribeAwards(happened, companion)}",
+            CompanionEventKind.ChangeLaw => $"Law changed: {happened.Text} ({happened.Elected}){DescribeAwards(happened, companion)}",
             CompanionEventKind.StartGame => "The game started",
             CompanionEventKind.PauseGame => "The game was paused",
             CompanionEventKind.ResumeGame => "The game was resumed",
             _ => happened.Kind.ToString()
         };
+    }
+
+    /// <returns>Such as "A +1, B -1 VP"</returns>
+    public static string DescribeAwards(IEnumerable<PointAward> awards, IEnumerable<CompanionPlayer> players)
+    {
+        var names = players.ToDictionary(x => x.Person.Identifier, x => x.Person.Name);
+        return $"{string.Join(", ", awards.Select(x => $"{names.GetValueOrDefault(x.PersonIdentifier)} {x.Points:+0;-0}"))} VP";
+    }
+
+    private static string? DescribeAwards(CompanionEvent happened, Companion companion)
+    {
+        return happened.Awards is { Count: > 0 } awards ? $". {DescribeAwards(awards, companion.Players)}" : null;
+    }
+
+    /// <returns>The style that gives something the colour of a player</returns>
+    public static string PlayerColour(CompanionPlayerState player)
+    {
+        // The unknown colour has nothing to show
+        return $"--player: {(player.Player.Colour?.Hex is { Length: > 0 } hex ? hex : "gray")}";
     }
 
     public static string Describe(PointSource source)

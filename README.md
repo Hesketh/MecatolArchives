@@ -25,6 +25,13 @@ Public objectives have a name, a description and the points that they are worth,
 
 Agendas are set by admins under Data > Agendas. Each is a law or a directive, and has what is voted for, such as for or against, a player or a kind of planet. Those voted for or against have an effect for each, and any can have a description as well. They can belong to an expansion like objectives do, and can be removed by any number of expansions, as Prophecy of Kings does to some from the base game. The companion of a game offers those that are left with its expansions.
 
+An agenda can also change points, by up to 3 at a time. Each change has when it happens, whose points it is for and how many, which can be negative:
+
+- **For** and **Against** are for those voted for or against, and change the points of everybody who voted for, or of whoever has the most or fewest points.
+- **Gained**, **Lost** and **Repealed** are for those that elect something, and change the points of the owner: the player that is elected, or whoever controls the planet that is. An owner gains a law when it is voted for or taken from somebody else, who then loses it. Only laws can be lost or repealed.
+
+For example, Mutiny has +1 for those who voted for when the outcome is For, and -1 for them when it is Against. Shard of the Throne has +1 when it is gained and -1 when it is lost, and Political Censure also has -1 when it is repealed. A new database has no agendas, so these are entered along with them.
+
 Faction icons are kept in the database. Admins can add or replace them by editing a faction under Data > Factions, so new content for the game does not need an update to the site. A new database starts without any icons.
 
 Map strings, as made by [the TI4 map generator](https://keeganw.github.io/ti4/) or Tabletop Simulator, are drawn on the page of a game. Hovering over a tile, or tapping it on a phone, shows it larger. The pictures of the tiles are also kept in the database and none come with the site. Admins add them under Data > Tiles, as PNG or WebP images of up to 1 MB, at least 364 pixels wide and 1.05 to 1.17 times as wide as they are high, named after their tile number.
@@ -62,6 +69,8 @@ Public objectives are chosen from those under Data as they are revealed, out of 
 
 A law stays in play once it has passed, unless it was voted against, along with who or what was elected. It can be repealed at any time, such as when its owner discards it or another agenda repeals it. A law can also be added without a vote, or have who or what was elected changed, such as when The Crown of Emphidia is taken by another player. An agenda that is typed in is only taken for a law if that is chosen.
 
+When an agenda changes points, the companion shows who should gain or lose them before the outcome is confirmed, and the same goes for adding, changing or repealing a law. That can be corrected first. Everybody who is tied for the most or fewest points is chosen, and nobody can have fewer than 0. The app does not know who controls a planet, so that has to be chosen, and the laws have a button for when such a planet changes hands. The points are recorded together with the outcome or the law, so taking that back takes back both. The points tab lists these agendas as well, and moves the law along with its points. Agendas that are typed in, or that are decided by another one such as Covert Legislation, have their points recorded by hand.
+
 The TV display has the point track, the objectives and the laws in play, and for each player their strategy cards, total points, how many secret objectives they have scored and their points for anything else. What the laws do is left out when there are more than four, and while a strategy card is being used. While one is, it says who popped it and how long that has taken, with the time of the card in the whole game beside it. The time of each player is below their points, and that of the whole game is at the top. Nothing can be changed from it, and it follows the game by itself. It fits any landscape screen, and is made for 1080p.
 
 When a strategy card is used, the TV display plays its audio cue. Admins upload those under Data > Strategy Cards, as WAV, MP3, Ogg or M4A files of up to 2 MB, and a card without one is silent. They are kept in the database and none come with the site. Browsers can refuse to play sounds on a page that nobody has clicked on, so press the full screen button of the TV display once at the start of a game. The app for TVs does not need that from version 1.1.
@@ -76,7 +85,7 @@ The companion also times the game. Time counts for one of these at a time, along
 
 Games can be paused, and nothing can be recorded until they are resumed. Taking something back gives its time to what was happening before it, and keeps any pauses since then. A finished game stops at the last thing that was recorded, and is paused if it is reopened. Games from before they could be started count from the first strategy card that was picked.
 
-Points say what they were for, and can also be recorded outside of the status phase. Support for the Throne also says whose it is, and each player can only support one other player at a time. Whoever first reaches the point goal is suggested as the winner. Units, planets, technologies, command tokens and the text of cards are not kept track of.
+Points say what they were for, and can also be recorded outside of the status phase. Support for the Throne also says whose it is, and each player can only support one other player at a time. Whoever first reaches the point goal is suggested as the winner. If an agenda takes several players there at once, that is the first of them in speaker order, or in initiative order outside of the agenda phase. Units, planets, technologies, command tokens and the text of cards are not kept track of.
 
 ### App for TVs
 `AndroidTv` is an app for Google TV and Android TV, such as a Chromecast with Google TV. It opens the list at `/tv`, where games are chosen with the arrows and middle button of a remote or gamepad, and back returns to the list. The pages come from the website, so the app rarely needs an update itself.

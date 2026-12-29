@@ -44,7 +44,7 @@ else
         <ChildContent>
             <div class="agenda">
                 <b>@(State.Agenda.Name ?? $"Agenda {State.AgendaNumber}")</b>
-                @if (Catalogue.Agendas.FirstOrDefault(x => x.Identifier == State.Agenda.Identifier) is { } agenda)
+                @if (Catalogue.FindAgenda(State.Agenda.Identifier) is { } agenda)
                 {
                     <span>@Describe(agenda)</span>
                 }
@@ -59,19 +59,26 @@ else
                     }
                 </div>
             }
-            else if (IsTied)
+            else if (IsTied && _groups == null)
             {
                 <p>@(State.Tally.Count == 0 ? "Nobody voted" : "The vote is tied"), so @State.Speaker.Person.Name decides as the speaker.</p>
             }
-            <div class="vote">
-                <div class="vote-outcome">
-                    <ElectionPicker State="State" Catalogue="Catalogue" Choice="State.Agenda.Choice" @bind-Value="_outcome" Voted="State.Tally.Select(x => x.Outcome)"/>
+            @if (_groups != null)
+            {
+                <AwardPicker State="State" Groups="_groups" Changed="StateHasChanged"/>
+            }
+            else
+            {
+                <div class="vote">
+                    <div class="vote-outcome">
+                        <ElectionPicker State="State" Catalogue="Catalogue" Choice="State.Agenda.Choice" @bind-Value="_outcome" Voted="State.Tally.Select(x => x.Outcome)"/>
+                    </div>
+                    @if (voting)
+                    {
+                        <Numpad Label="@($"{_voter!.Person.Name}'s votes")" @bind-Value="_votes" Max="CompanionState.MaxVotes"/>
+                    }
                 </div>
-                @if (voting)
-                {
-                    <Numpad Label="@($"{_voter!.Person.Name}'s votes")" @bind-Value="_votes" Max="CompanionState.MaxVotes"/>
-                }
-            </div>
+            }
             @if (State.Tally.Count > 0)
             {
                 <div class="tally" role="status">
@@ -90,10 +97,17 @@ else
                     @(_votes > 0 && !string.IsNullOrWhiteSpace(_outcome) ? $"Cast {_votes} for {_outcome}" : "Cast votes")
                 </button>
             }
+            else if (_groups != null)
+            {
+                var awards = PointAwards.Combine(_groups);
+                <button type="button" class="key" @onclick="@(() => _groups = null)">Back</button>
+                <button type="button" class="key key-main" disabled="@(!CanChange)"
+                        @onclick="@(() => Resolve(awards))">Confirm @_outcome: @(awards == null ? "no points" : CompanionHelper.DescribeAwards(awards, State.Players.Select(x => x.Player)))</button>
+            }
             else
             {
                 <button type="button" class="key key-main" disabled="@(!CanChange || string.IsNullOrWhiteSpace(_outcome))"
-                        @onclick="@(() => Act(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: _outcome)))">@(string.IsNullOrWhiteSpace(_outcome) ? "Confirm outcome" : $"Confirm outcome: {_outcome}")</button>
+                        @onclick="ConfirmOutcome">@(string.IsNullOrWhiteSpace(_outcome) ? "Confirm outcome" : $"Confirm outcome: {_outcome}")</button>
             }
         </Foot>
     </CompanionStep>
@@ -115,6 +129,10 @@ else
     private string? _outcome;
     private CompanionPlayerState? _voter;
 
+    // Whose points the outcome changes, once it has been chosen
+    private List<PointAwardGroup>? _groups;
+    private string? _groupedFor;
+
     // What the fields were last filled in for, so that nothing chosen is lost when the page is shown again
     private (int Round, int Agenda, CompanionAgenda? Revealed, int Votes, Guid? Speaker) _filledFor;
 
@@ -129,10 +147,14 @@ else
         _voter = State.Players.FirstOrDefault(x => x.Identifier == _voter?.Identifier && !x.Eliminated && State.Votes.All(y => y.Player != x))
                  ?? State.Current;
 
+        // Who it is can depend on the points of everybody
+        if (_groupedFor != Points) _groups = null;
+
         var fillFor = (State.Round, State.AgendaNumber, State.Agenda, State.Votes.Count, (Guid?)State.Speaker.Identifier);
         if (fillFor == _filledFor) return;
 
         _filledFor = fillFor;
+        _groups = null;
         _voter = State.Current;
         _votes = 0;
         _outcome = State.Agenda != null && State.Current == null && !IsTied ? State.Tally[0].Outcome : null;
@@ -152,6 +174,22 @@ else
             string.IsNullOrEmpty(agenda.ForEffect) ? null : $"For: {agenda.ForEffect}",
             string.IsNullOrEmpty(agenda.AgainstEffect) ? null : $"Against: {agenda.AgainstEffect}"
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    }
+
+    private string Points => string.Join(",", State.Players.Select(x => x.Points));
+
+    private Task ConfirmOutcome()
+    {
+        var groups = Catalogue.FindAgenda(State.Agenda!.Identifier) is { } agenda ? PointAwards.ForOutcome(agenda, State, _outcome!) : [];
+        if (groups.Count == 0) return Resolve(null);
+
+        (_groups, _groupedFor) = (groups, Points);
+        return Task.CompletedTask;
+    }
+
+    private Task Resolve(IReadOnlyList<PointAward>? awards)
+    {
+        return Act(new CompanionEvent(0, CompanionEventKind.ResolveAgenda, Text: _outcome, Awards: awards));
     }
 
     private Task Reveal()

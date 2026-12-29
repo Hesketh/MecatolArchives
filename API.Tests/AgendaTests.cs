@@ -53,6 +53,49 @@ public sealed class AgendaTests(SqliteApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Agendas_can_change_points()
+    {
+        var created = await Agendas.CreateAsync(new Post.Agenda
+        {
+            Name = "Political Censure", Type = AgendaType.Law, Choice = AgendaChoice.Player,
+            Points = [Change(AgendaMoment.Gained, 1), Change(AgendaMoment.Lost, -1)]
+        });
+        Assert.Equal([(AgendaMoment.Gained, 1), (AgendaMoment.Lost, -1)], created.Points.Select(x => (x.When, x.Points)));
+
+        // One is kept, one is removed and one is added
+        created.Points = [Change(AgendaMoment.Gained, 2), Change(AgendaMoment.Repealed, -1)];
+        await Agendas.UpdateAsync(created);
+        Assert.Equivalent(created, await Agendas.GetAsync(created.Identifier), strict: true);
+
+        await Check("An agenda cannot change points by nothing", Change(AgendaMoment.Gained, 0));
+        await Check(null, Change(AgendaMoment.Gained, 4));
+        await Check(null, Change((AgendaMoment)9, 1));
+        await Check("An agenda can only change the points of the same players once at a time",
+            Change(AgendaMoment.Gained, 1), Change(AgendaMoment.Gained, 2));
+        await Check("Only an agenda that is voted for or against can change points for each of them",
+            Change(AgendaMoment.For, 1, AgendaTarget.VotedFor));
+        await Check("Only the points of its owner can change then", Change(AgendaMoment.Gained, 1, AgendaTarget.MostPoints));
+        Assert.Equivalent(created, await Agendas.GetAsync(created.Identifier), strict: true);
+
+        created.Type = AgendaType.Directive;
+        await Check("Only a law can be lost or repealed", Change(AgendaMoment.Lost, -1));
+        created.Choice = AgendaChoice.ForOrAgainst;
+        await Check("An agenda that is voted for or against has no owner", Change(AgendaMoment.Gained, 1));
+        await Check("An agenda that is voted for or against has no owner", Change(AgendaMoment.For, 1));
+
+        await Agendas.DeleteAsync(created.Identifier);
+
+        Task Check(string? message, params AgendaPoints[] points) => AssertFails(HttpStatusCode.BadRequest, message,
+            () => Agendas.UpdateAsync(new Agenda
+            {
+                Identifier = created.Identifier, Name = created.Name, Type = created.Type, Choice = created.Choice, Points = points
+            }));
+
+        static AgendaPoints Change(AgendaMoment when, int points, AgendaTarget target = AgendaTarget.Owner) =>
+            new() { When = when, Target = target, Points = points };
+    }
+
+    [Fact]
     public async Task An_expansion_with_agendas_cannot_be_deleted()
     {
         var expansion = await CreateExpansion("Expansion");

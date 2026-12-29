@@ -28,12 +28,29 @@ else
             {
                 <p>There are no laws in play</p>
             }
-            <CompanionLaws State="State" IsPlaying="true" CanChange="CanChange" Act="Act" Edit="Change"/>
+            <CompanionLaws State="State" IsPlaying="true" CanChange="CanChange" Edit="Change" Repeal="Repeal" CanMove="CanMove" Move="Move"/>
         </ChildContent>
         <Foot><button type="button" class="key key-main" disabled="@(!CanChange)" @onclick="@(() => _adding = true)">Add law</button></Foot>
     </CompanionStep>
 }
-@if (_electing != null || _law != null)
+@if (_groups != null)
+{
+    var awards = PointAwards.Combine(_groups);
+    <div class="panel-over">
+        <CompanionStep>
+            <ChildContent>
+                <p><b>@_title</b></p>
+                <AwardPicker State="State" Groups="_groups" Changed="StateHasChanged"/>
+            </ChildContent>
+            <Foot>
+                <button type="button" class="key" @onclick="Close">Cancel</button>
+                <button type="button" class="key key-main" disabled="@(!CanChange || _needsPoints && awards == null)"
+                        @onclick="@(() => Record(_pending! with { Awards = awards }))">Confirm: @(awards == null ? "no points" : CompanionHelper.DescribeAwards(awards, State.Players.Select(x => x.Player)))</button>
+            </Foot>
+        </CompanionStep>
+    </div>
+}
+else if (_electing != null || _law != null)
 {
     <div class="panel-over">
         <CompanionStep>
@@ -62,15 +79,58 @@ else
     private CompanionLaw? _law;
     private string? _elected;
 
+    // What to record once it has been confirmed whose points it changes
+    private CompanionEvent? _pending;
+    private List<PointAwardGroup>? _groups;
+    private string? _title;
+    private bool _needsPoints;
+
     private List<PickItem> Laws => Catalogue.FindAgendas(State).Where(x => x.Type == AgendaType.Law)
         .Select(x => new PickItem(x.Name, AgendaHelper.Describe(x.Choice), AgendaHelper.DescribeLaw(x), x.Identifier)).ToList();
 
-    private AgendaChoice Choice => Catalogue.Agendas.FirstOrDefault(x => x.Identifier == _chosen?.Identifier)?.Choice ?? AgendaChoice.ForOrAgainst;
+    private AgendaChoice Choice => Catalogue.FindAgenda(_chosen?.Identifier)?.Choice ?? AgendaChoice.ForOrAgainst;
 
     private void Close()
     {
         _adding = false;
         (_chosen, _electing, _law, _elected) = (null, null, null, null);
+        (_pending, _groups, _title, _needsPoints) = (null, null, null, false);
+    }
+
+    private Task Record(CompanionEvent next)
+    {
+        Close();
+        return Act(next);
+    }
+
+    /// <summary>
+    /// Asks whose points it changes first, unless it changes none
+    /// </summary>
+    private Task RecordWithPoints(CompanionEvent next, string title, List<PointAwardGroup> groups)
+    {
+        if (groups.Count == 0) return Record(next);
+
+        (_pending, _title, _groups) = (next, title, groups);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private Task Repeal(CompanionLaw law)
+    {
+        return RecordWithPoints(new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number), $"Repeal {law.Name}",
+            Catalogue.FindAgenda(law.AgendaIdentifier) is { } agenda ? PointAwards.ForRepeal(agenda, State, law) : []);
+    }
+
+    private bool CanMove(CompanionLaw law)
+    {
+        return law.Choice is not (AgendaChoice.ForOrAgainst or AgendaChoice.Player)
+               && Catalogue.FindAgenda(law.AgendaIdentifier)?.Points.Any(x => x.When is AgendaMoment.Gained or AgendaMoment.Lost) == true;
+    }
+
+    private Task Move(CompanionLaw law)
+    {
+        _needsPoints = true;
+        return RecordWithPoints(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: law.Number, Elected: law.Elected),
+            $"{law.Name}: {law.Elected} changed hands", PointAwards.ForTransfer(Catalogue.FindAgenda(law.AgendaIdentifier)!, State, law, null));
     }
 
     private Task Change(CompanionLaw law)
@@ -80,23 +140,23 @@ else
         return InvokeAsync(StateHasChanged);
     }
 
-    private async Task Enact(string? elected)
+    private Task Enact(string? elected)
     {
-        var next = new CompanionEvent(0, CompanionEventKind.EnactLaw, AgendaType: AgendaType.Law, AgendaIdentifier: _chosen!.Identifier, Elected: elected);
-        Close();
-        await Act(next);
+        var agenda = Catalogue.FindAgenda(_chosen!.Identifier);
+        return RecordWithPoints(
+            new CompanionEvent(0, CompanionEventKind.EnactLaw, AgendaType: AgendaType.Law, AgendaIdentifier: _chosen.Identifier, Elected: elected),
+            $"{_chosen.Name}{(elected == null ? null : $": {elected}")}",
+            agenda == null ? [] : PointAwards.ForGain(agenda, State, State.FindOwner(agenda.Choice, elected)));
     }
 
-    private async Task Confirm()
+    private Task Confirm()
     {
-        if (_law == null)
-        {
-            await Enact(_elected);
-            return;
-        }
+        if (_law == null) return Enact(_elected);
 
-        var next = new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: _law.Number, Elected: _elected);
-        Close();
-        await Act(next);
+        // Electing another planet only corrects which one it is, as whoever controls it is changed separately
+        var agenda = _law.Choice == AgendaChoice.Player ? Catalogue.FindAgenda(_law.AgendaIdentifier) : null;
+        return RecordWithPoints(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: _law.Number, Elected: _elected),
+            $"{_law.Name}: {_elected}",
+            agenda == null ? [] : PointAwards.ForTransfer(agenda, State, _law, State.FindOwner(_law.Choice, _elected)));
     }
 }

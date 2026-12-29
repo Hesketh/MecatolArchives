@@ -488,6 +488,50 @@ public sealed class CompanionTests(SqliteApiFactory factory) : ApiTest(factory)
             Text: "Made up", AgendaIdentifier: identifier, AgendaType: AgendaType.Law, Elected: elected));
     }
 
+    [Fact]
+    public async Task Points_from_agendas_are_kept_with_what_gave_them()
+    {
+        var (draft, link) = await StartGame();
+        var agendas = AdminClients.GetRequiredService<AgendaClient>();
+        var law = await agendas.CreateAsync(new Post.Agenda { Name = "Shard of the Throne", Choice = AgendaChoice.Player });
+        var (first, second) = (draft.Players[0].Identifier, draft.Players[1].Identifier);
+
+        var enacted = await Add(new CompanionEvent(0, CompanionEventKind.EnactLaw, AgendaIdentifier: law.Identifier,
+            AgendaType: AgendaType.Law, Elected: draft.Players[0].Name, Awards: [new PointAward(first, 1)]));
+        Assert.Equal((1u, 0u), await Results());
+        Assert.Equal("Shard of the Throne", Assert.Single(enacted.Replay().Find(first).Scores).Text);
+
+        await Add(new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: enacted.Events[^1].Number, Elected: draft.Players[1].Name,
+            Awards: [new PointAward(first, -1), new PointAward(second, 1)]));
+        Assert.Equal((0u, 1u), await Results());
+
+        // The pauses take its place, without its points
+        var number = (await Player.GetAsync(link)).Events.Count;
+        await Do(link, CompanionEventKind.PauseGame, null);
+        await Do(link, CompanionEventKind.ResumeGame, null);
+        await Player.UndoAsync(link, number);
+        Assert.Equal((1u, 0u), await Results());
+        Assert.All((await Player.GetAsync(link)).Events.Skip(number - 1), x => Assert.Null(x.Awards));
+
+        // By itself, as in the list of points, where only its name is looked up
+        await AssertFails(HttpStatusCode.Conflict, "There is no such agenda", () => Score(Guid.NewGuid()));
+        var scored = (await Score(law.Identifier)).Events[^1];
+        Assert.Equal(("Shard of the Throne", 2, null), (scored.Text, scored.Value, scored.AgendaType));
+        await agendas.DeleteAsync(law.Identifier);
+
+        async Task<Companion> Add(CompanionEvent next) =>
+            await Player.AddAsync(link, next with { Number = (await Player.GetAsync(link)).Events.Count + 1 });
+
+        Task<Companion> Score(Guid agenda) => Add(new CompanionEvent(0, CompanionEventKind.Score, second, 2,
+            Source: PointSource.Agenda, AgendaIdentifier: agenda));
+
+        async Task<(uint, uint)> Results()
+        {
+            var players = (await Plays.GetAsync(draft.PlayIdentifier!.Value)).Players;
+            return (players.Single(x => x.Person.Identifier == first).Points, players.Single(x => x.Person.Identifier == second).Points);
+        }
+    }
+
     private async Task ReachAgendaPhase(Guid link)
     {
         var companion = await PickCards(link);

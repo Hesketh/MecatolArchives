@@ -44,5 +44,10 @@ public sealed class Agenda : IEntity
     /// </summary>
     public ICollection<Guid> RemovedByIdentifiers { get; set; } = [];
 
+    /// <summary>
+    /// Whose points it changes, and when
+    /// </summary>
+    public ICollection<AgendaPoints> Points { get; set; } = [];
+
     public Guid Identifier { get; set; }
 }

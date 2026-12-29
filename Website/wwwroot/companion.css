@@ -387,6 +387,25 @@ html, body {
     -webkit-line-clamp: 3;
 }
 
+.awards {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.awards p {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.awards .key {
+    flex-direction: column;
+    min-width: 110px;
+    min-height: 60px;
+}
+
 .vote {
     display: flex;
     flex: 1;

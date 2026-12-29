@@ -22,8 +22,12 @@ public sealed record CompanionAgenda(string? Name, AgendaChoice Choice, AgendaTy
 /// <param name="Choice">What was voted for</param>
 /// <param name="Elected">Who or what was elected, or null if it was voted for</param>
 /// <param name="Owner">Null unless a player was elected</param>
+/// <param name="Holder">
+/// Whose points it counts towards: its owner, or whoever last gained points for the planet that was elected. Null if
+/// that is nobody, or is not known.
+/// </param>
 public sealed record CompanionLaw(int Number, string Name, Guid? AgendaIdentifier, AgendaChoice Choice, string? Elected,
-    CompanionPlayerState? Owner);
+    CompanionPlayerState? Owner, CompanionPlayerState? Holder);
 
 /// <param name="Outcome">Null if they abstained</param>
 public sealed record CompanionVote(CompanionPlayerState Player, int Votes, string? Outcome);
@@ -425,8 +429,17 @@ public sealed class CompanionState
         if (next.SupporterIdentifier != null && next is not { Kind: CompanionEventKind.Score, Source: PointSource.SupportForTheThrone })
             return "That is not for Support for the Throne";
 
-        if (next.Kind is not (CompanionEventKind.RevealAgenda or CompanionEventKind.EnactLaw) && (next.AgendaIdentifier != null || next.AgendaType != null))
+        var isForAgenda = next.Kind is CompanionEventKind.RevealAgenda or CompanionEventKind.EnactLaw;
+        var isAgendaScore = next is { Kind: CompanionEventKind.Score, Source: PointSource.Agenda };
+        if (next.AgendaIdentifier != null && !isForAgenda && !isAgendaScore || next.AgendaType != null && !isForAgenda)
             return "That is not for an agenda";
+
+        if (next.Awards is { Count: > 0 } awards)
+        {
+            if (next.Kind is not (CompanionEventKind.ResolveAgenda or CompanionEventKind.EnactLaw or CompanionEventKind.ChangeLaw
+                or CompanionEventKind.DiscardLaw)) return "That does not change the points of others";
+            if (FindAwardsProblem(awards) is { } awardsProblem) return awardsProblem;
+        }
 
         if (next.Elected != null && next.Kind is not (CompanionEventKind.EnactLaw or CompanionEventKind.ChangeLaw))
             return "That does not elect anything";
@@ -566,6 +579,27 @@ public sealed class CompanionState
         return next.Text == null ? "There must be an outcome" : null;
     }
 
+    private string? FindAwardsProblem(IReadOnlyList<PointAward> awards)
+    {
+        if (awards.DistinctBy(x => x.PersonIdentifier).Count() != awards.Count) return "Nobody can be given points twice at once";
+
+        foreach (var award in awards)
+        {
+            var player = Players.FirstOrDefault(x => x.Identifier == award.PersonIdentifier);
+            if (player == null) return "They are not in this game";
+            if (player.Eliminated) return $"{player.Person.Name} has been eliminated";
+            if (!IsAgendaWorth(award.Points)) return "That is not worth that many points";
+            if (player.Points + award.Points < 0) return $"{player.Person.Name} does not have that many points to lose";
+        }
+
+        return null;
+    }
+
+    private static bool IsAgendaWorth(int points)
+    {
+        return points is >= -CompanionEvent.MaxAgendaPoints and <= CompanionEvent.MaxAgendaPoints and not 0;
+    }
+
     private string? FindScoreProblem(CompanionPlayerState player, CompanionEvent next)
     {
         var objective = next.Source == PointSource.PublicObjective ? FindObjective(next.ObjectiveIdentifier) : null;
@@ -578,13 +612,14 @@ public sealed class CompanionState
             PointSource.PublicObjective => next.Value is 1 or 2,
             PointSource.SecretObjective or PointSource.Custodians or PointSource.Imperial => next.Value == 1,
             PointSource.SupportForTheThrone => next.Value is 1 or -1,
-            PointSource.Agenda or PointSource.Other => next.Value is >= -3 and <= 3 and not 0,
+            PointSource.Agenda or PointSource.Other => IsAgendaWorth(next.Value),
             _ => false
         };
         if (!allowed) return "That is not worth that many points";
         if (player.Points + next.Value < 0) return $"{player.Person.Name} does not have that many points to lose";
 
         if (next.ObjectiveIdentifier != null && next.Text == null) return "There is no such objective";
+        if (next.AgendaIdentifier != null && next.Text == null) return "There is no such agenda";
         if (objective?.ScoredBy.Contains(player) == true) return $"{player.Person.Name} has already scored that objective";
         if (next is { Source: PointSource.SecretObjective, ObjectiveIdentifier: { } secret } && player.HasScoredSecret(secret))
             return $"{player.Person.Name} has already scored that objective";
@@ -794,7 +829,9 @@ public sealed class CompanionState
                 break;
 
             case CompanionEventKind.ResolveAgenda:
-                Enact(happened.Text!);
+                // Before the phase changes, as that decides who is first when several get to the point goal
+                Award(happened.Awards, Agenda?.Name);
+                Enact(happened.Text!, happened.Awards);
                 if (AgendaNumber == 1) StartAgenda(2);
                 else StartRound();
                 break;
@@ -805,20 +842,27 @@ public sealed class CompanionState
                 break;
 
             case CompanionEventKind.DiscardLaw:
+                Award(happened.Awards, happened.Text);
                 _laws.RemoveAll(x => x.Number == happened.Value);
                 if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 break;
 
             case CompanionEventKind.EnactLaw:
-                Enact(happened.Number, happened.Text!, happened.AgendaIdentifier, (AgendaChoice)happened.Value, happened.Elected);
+                Award(happened.Awards, happened.Text);
+                Enact(happened.Number, happened.Text!, happened.AgendaIdentifier, (AgendaChoice)happened.Value, happened.Elected,
+                    happened.Awards);
                 if (Phase == CompanionPhase.Strategy) UpdatePicking();
                 break;
 
             case CompanionEventKind.ChangeLaw:
+                Award(happened.Awards, happened.Text);
                 var place = _laws.FindIndex(x => x.Number == happened.Value);
+                var owner = FindOwner(_laws[place].Choice, happened.Elected);
                 _laws[place] = _laws[place] with
                 {
-                    Elected = happened.Elected, Owner = FindOwner(_laws[place].Choice, happened.Elected)
+                    Elected = happened.Elected, Owner = owner,
+                    // Without any points, only which planet it is was corrected
+                    Holder = owner ?? (happened.Awards is { Count: > 0 } ? FindGainer(happened.Awards) : _laws[place].Holder)
                 };
                 break;
 
@@ -835,23 +879,61 @@ public sealed class CompanionState
     /// <summary>
     /// Puts the agenda into play if it is a law, unless it was voted against
     /// </summary>
-    private void Enact(string outcome)
+    private void Enact(string outcome, IReadOnlyList<PointAward>? awards)
     {
         if (Agenda is not { Type: AgendaType.Law, Name: { } name } agenda) return;
 
         var isElection = agenda.Choice != AgendaChoice.ForOrAgainst;
         if (!isElection && !outcome.Equals("For", StringComparison.OrdinalIgnoreCase)) return;
 
-        Enact(_agendaRevealed, name, agenda.Identifier, agenda.Choice, isElection ? outcome : null);
+        Enact(_agendaRevealed, name, agenda.Identifier, agenda.Choice, isElection ? outcome : null, awards);
     }
 
-    private void Enact(int number, string name, Guid? agenda, AgendaChoice choice, string? elected)
+    private void Enact(int number, string name, Guid? agenda, AgendaChoice choice, string? elected, IReadOnlyList<PointAward>? awards)
     {
-        _laws.Add(new CompanionLaw(number, name, agenda, choice, elected, FindOwner(choice, elected)));
+        var owner = FindOwner(choice, elected);
+        var holder = owner ?? (choice == AgendaChoice.ForOrAgainst ? null : FindGainer(awards));
+        _laws.Add(new CompanionLaw(number, name, agenda, choice, elected, owner, holder));
+    }
+
+    private CompanionPlayerState? FindGainer(IReadOnlyList<PointAward>? awards)
+    {
+        return awards?.FirstOrDefault(x => x.Points > 0) is { } award ? Find(award.PersonIdentifier) : null;
+    }
+
+    /// <summary>
+    /// Changes the points of everybody at the same time, because of an agenda
+    /// </summary>
+    private void Award(IReadOnlyList<PointAward>? awards, string? name)
+    {
+        if (awards is not { Count: > 0 }) return;
+
+        // Those that were already there got there first, if whoever was before them loses points now
+        var alreadyThere = Players.Where(x => x.Points >= PointGoal).ToHashSet();
+        foreach (var award in awards)
+        {
+            var player = Find(award.PersonIdentifier);
+            player.Points += award.Points;
+            player.OtherPoints += award.Points;
+            player.AddScore(new CompanionScore(PointSource.Agenda, award.Points, name, null, null));
+        }
+
+        if (ReachedGoal?.Points < PointGoal) ReachedGoal = null;
+        ReachedGoal ??= FindAtGoal(alreadyThere.Contains) ?? FindAtGoal(_ => true);
+    }
+
+    /// <summary>
+    /// The first of those that have enough points to win: in speaker order in the agenda phase, as nobody has strategy
+    /// cards by then, and otherwise in initiative order
+    /// </summary>
+    private CompanionPlayerState? FindAtGoal(Func<CompanionPlayerState, bool> predicate)
+    {
+        var order = Phase == CompanionPhase.Agenda ? ClockwiseFrom(Speaker).Where(x => !x.Eliminated) : InitiativeOrder;
+        return order.FirstOrDefault(x => x.Points >= PointGoal && predicate(x));
     }
 
     /// <returns>The player that was elected, or null if none was</returns>
-    private CompanionPlayerState? FindOwner(AgendaChoice choice, string? elected)
+    public CompanionPlayerState? FindOwner(AgendaChoice choice, string? elected)
     {
         return choice == AgendaChoice.Player
             ? Players.FirstOrDefault(x => x.Person.Name.Equals(elected, StringComparison.OrdinalIgnoreCase))
@@ -886,7 +968,7 @@ public sealed class CompanionState
 
         // Somebody else may still be there when whoever was first loses points
         if (ReachedGoal?.Points < PointGoal) ReachedGoal = null;
-        ReachedGoal ??= player.Points >= PointGoal ? player : InitiativeOrder.FirstOrDefault(x => x.Points >= PointGoal);
+        ReachedGoal ??= player.Points >= PointGoal ? player : FindAtGoal(_ => true);
     }
 
     private void Eliminate(CompanionPlayerState player)
@@ -901,7 +983,7 @@ public sealed class CompanionState
         foreach (var supporter in Players.Where(x => x.Supports == player)) supporter.Supports = null;
         if (player == Speaker) Speaker = ClockwiseFrom(player).First(x => !x.Eliminated);
         if (player == First) First = null;
-        if (player == ReachedGoal) ReachedGoal = InitiativeOrder.FirstOrDefault(x => x.Points >= PointGoal);
+        if (player == ReachedGoal) ReachedGoal = FindAtGoal(_ => true);
 
         if (Phase == CompanionPhase.Strategy)
             UpdatePicking();

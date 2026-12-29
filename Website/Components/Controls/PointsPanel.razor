@@ -8,7 +8,7 @@
         <div class="chips" role="group" aria-label="Player">
             @foreach (var player in State.Players.Where(x => !x.Eliminated))
             {
-                <button type="button" @key="player.Identifier" class="@($"key key-player {(player.Identifier == _player ? "key-on" : null)}")" style="@Border(player)" aria-pressed="@(player.Identifier == _player ? "true" : "false")"
+                <button type="button" @key="player.Identifier" class="@($"key key-player {(player.Identifier == _player ? "key-on" : null)}")" style="@CompanionHelper.PlayerColour(player)" aria-pressed="@(player.Identifier == _player ? "true" : "false")"
                         @onclick="@(() => ChoosePlayer(player.Identifier))">@player.Person.Name</button>
             }
         </div>
@@ -40,13 +40,24 @@
                 @foreach (var supporter in Supporters)
                 {
                     var isLost = supporter.Supports?.Identifier == _player;
-                    <button type="button" @key="supporter.Identifier" class="@($"key key-player {(supporter.Identifier == _supporter ? "key-on" : null)}")" style="@Border(supporter)"
+                    <button type="button" @key="supporter.Identifier" class="@($"key key-player {(supporter.Identifier == _supporter ? "key-on" : null)}")" style="@CompanionHelper.PlayerColour(supporter)"
                             aria-pressed="@(supporter.Identifier == _supporter ? "true" : "false")" disabled="@(supporter.Supports != null && !isLost)"
                             @onclick="@(() => ChooseSupporter(supporter.Identifier, isLost ? -1 : 1))">
                         <span>@supporter.Person.Name</span>
                         <small>@(isLost ? "Take back, -1 VP" : supporter.Supports is { } other ? $"Supports {other.Person.Name}" : "+1 VP")</small>
                     </button>
                 }
+            </div>
+        }
+        else if (IsListingAgendas)
+        {
+            <div class="choices choices-many" role="group" aria-label="Agenda">
+                @foreach (var option in AgendaOptions)
+                {
+                    <button type="button" @key="option.Key" class="@($"key {(option.Key == _agenda ? "key-on" : null)}")" aria-pressed="@(option.Key == _agenda ? "true" : "false")"
+                            disabled="@(option.Event == null)" @onclick="@(() => _agenda = option.Key)"><span>@option.Name</span><small>@option.Detail</small></button>
+                }
+                <button type="button" class="key" @onclick="@(() => _unlisted = true)">Not listed</button>
             </div>
         }
         else
@@ -101,6 +112,7 @@
     private Guid? _objective;
     private PickItem? _secret;
     private Guid? _supporter;
+    private string? _agenda;
     private int? _points;
     private string? _note;
     private bool _eliminating;
@@ -112,6 +124,7 @@
         PointSource.PublicObjective when !_unlisted => _objective != null,
         PointSource.SecretObjective when !_unlisted => _secret != null,
         PointSource.SupportForTheThrone => _supporter != null,
+        PointSource.Agenda when IsListingAgendas => ChosenAgenda != null,
         _ => _points != null
     };
 
@@ -120,6 +133,62 @@
         && (!x.Eliminated || x.Supports?.Identifier == _player));
 
     private List<PickItem> Secrets => Catalogue.FindSecretObjectives(State, _player);
+
+    /// <param name="Event">What it records, or null if it cannot happen to the player that is chosen</param>
+    private sealed record AgendaOption(string Key, string Name, string Detail, CompanionEvent? Event);
+
+    private IEnumerable<Agenda> PointAgendas => Catalogue.Agendas.Where(x => x.Points.Count > 0);
+    private bool IsListingAgendas => _source == PointSource.Agenda && !_unlisted && PointAgendas.Any();
+    private CompanionEvent? ChosenAgenda => AgendaOptions.FirstOrDefault(x => x.Key == _agenda)?.Event;
+
+    // What the agendas that change points can do for the player that is chosen
+    private IEnumerable<AgendaOption> AgendaOptions
+    {
+        get
+        {
+            if (State.Players.FirstOrDefault(x => x.Identifier == _player) is not { } player) return [];
+
+            return PointAgendas.SelectMany(agenda => agenda is { Type: AgendaType.Law, Choice: not AgendaChoice.ForOrAgainst }
+                ? [DescribeLaw(agenda, player)]
+                : agenda.Points.Select(x => x.Points).Distinct().OrderDescending().Select(points => new AgendaOption(
+                    $"{agenda.Identifier} {points}", agenda.Name, AgendaHelper.DescribePoints(points), player.Points + points < 0 ? null
+                        : new CompanionEvent(0, CompanionEventKind.Score, player.Identifier, points, Source: PointSource.Agenda,
+                            AgendaIdentifier: agenda.Identifier))));
+        }
+    }
+
+    /// <summary>
+    /// Changes the law itself along with the points, so that it always says who has it
+    /// </summary>
+    private AgendaOption DescribeLaw(Agenda agenda, CompanionPlayerState player)
+    {
+        var isPlayer = agenda.Choice == AgendaChoice.Player;
+        if (State.Laws.FirstOrDefault(x => x.AgendaIdentifier == agenda.Identifier) is not { } law)
+            return isPlayer
+                ? Describe("Elected", new CompanionEvent(0, CompanionEventKind.EnactLaw, AgendaType: AgendaType.Law,
+                    AgendaIdentifier: agenda.Identifier, Elected: player.Person.Name), PointAwards.ForGain(agenda, State, player))
+                : new AgendaOption($"{agenda.Identifier}", agenda.Name, "Not in play, so add it under Laws", null);
+
+        if (law.Holder != player)
+            return Describe(law.Holder == null ? "Gains it" : $"Takes it from {law.Holder.Person.Name}",
+                new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: law.Number, Elected: isPlayer ? player.Person.Name : law.Elected),
+                PointAwards.ForTransfer(agenda, State, law, player));
+
+        if (!isPlayer)
+            return Describe("Loses the planet", new CompanionEvent(0, CompanionEventKind.ChangeLaw, Value: law.Number, Elected: law.Elected),
+                PointAwards.ForTransfer(agenda, State, law, null));
+
+        return agenda.Points.Any(x => x.When == AgendaMoment.Repealed)
+            ? Describe("Repealed", new CompanionEvent(0, CompanionEventKind.DiscardLaw, Value: law.Number), PointAwards.ForRepeal(agenda, State, law))
+            : new AgendaOption($"{agenda.Identifier}", agenda.Name, "Already has it", null);
+
+        AgendaOption Describe(string what, CompanionEvent next, List<PointAwardGroup> groups)
+        {
+            var awards = PointAwards.Combine(groups);
+            var points = awards == null ? "no points" : CompanionHelper.DescribeAwards(awards, State.Players.Select(x => x.Player));
+            return new AgendaOption($"{agenda.Identifier}", agenda.Name, $"{what}: {points}", next with { Awards = awards });
+        }
+    }
 
     private int[] Choices => _source switch
     {
@@ -143,6 +212,7 @@
         // They may have scored it already, or have the support already
         _objective = _supporter = null;
         _secret = null;
+        _agenda = null;
     }
 
     private void ChooseSource(PointSource source)
@@ -151,6 +221,7 @@
         _unlisted = false;
         _objective = _supporter = null;
         _secret = null;
+        _agenda = null;
         _points = Choices is [var only] ? only : null;
     }
 
@@ -166,14 +237,10 @@
         _points = points;
     }
 
-    private static string Border(CompanionPlayerState player)
-    {
-        // The unknown colour has nothing to show
-        return $"--player: {(player.Player.Colour?.Hex is { Length: > 0 } hex ? hex : "gray")}";
-    }
-
     private Task Record()
     {
+        if (IsListingAgendas) return Act(ChosenAgenda!);
+
         var objective = _unlisted ? null : _source switch
         {
             PointSource.PublicObjective => _objective,

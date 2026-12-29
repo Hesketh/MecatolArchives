@@ -180,6 +180,8 @@ public sealed class CompanionController : ControllerBase
             place.AgendaType = pause.AgendaType;
             place.Elected = pause.Elected;
             place.SupporterIdentifier = pause.SupporterIdentifier;
+            // Pauses never have any
+            place.Awards.Clear();
         }
 
         entity.Events.Remove(events[^1]);
@@ -198,7 +200,11 @@ public sealed class CompanionController : ControllerBase
         AgendaIdentifier = next.AgendaIdentifier,
         AgendaType = (int?)next.AgendaType,
         Elected = next.Elected,
-        SupporterIdentifier = next.SupporterIdentifier
+        SupporterIdentifier = next.SupporterIdentifier,
+        Awards = (next.Awards ?? []).Select(x => new DBM.CompanionAward
+        {
+            PersonIdentifier = x.PersonIdentifier, Points = x.Points
+        }).ToList()
     };
 
     private async Task<CompanionEvent> DescribeAsync(Data.Companion companion, CompanionEvent next)
@@ -249,6 +255,8 @@ public sealed class CompanionController : ControllerBase
     private async Task<CompanionEvent> DescribeAgendaAsync(CompanionEvent next)
     {
         var agenda = await _db.Agendas.FirstOrDefaultAsync(x => x.Identifier == next.AgendaIdentifier);
+        if (next.Kind == CompanionEventKind.Score) return next with { Text = Shorten(agenda?.Name) };
+
         return next with
         {
             Text = Shorten(agenda?.Name), Value = agenda?.Choice ?? 0, AgendaType = (AgendaType?)agenda?.Type

@@ -1,0 +1,36 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+@* Whose points an agenda changes, which starts as it should be by the rules and can be corrected *@
+<div class="awards">
+    @foreach (var group in Groups)
+    {
+        var label = $"{AgendaHelper.DescribePoints(group.Points)} for {AgendaHelper.Describe(group.When, group.Target)}";
+        <p>@label</p>
+        <div class="chips" role="group" aria-label="@label">
+            @foreach (var player in State.Players.Where(x => !x.Eliminated))
+            {
+                var isChosen = group.Chosen.Contains(player.Identifier);
+                <button type="button" @key="player.Identifier" class="@($"key key-player {(isChosen ? "key-on" : null)}")" style="@CompanionHelper.PlayerColour(player)"
+                        aria-pressed="@(isChosen ? "true" : "false")" disabled="@(!isChosen && player.Points + group.Points < 0)" @onclick="@(() => Toggle(group, player.Identifier))">
+                    <span>@player.Person.Name</span><small>@player.Points VP</small>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code
+{
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<PointAwardGroup> Groups { get; set; } = [];
+
+    /// <summary>After who is chosen in any of the groups has changed</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task Toggle(PointAwardGroup group, Guid player)
+    {
+        group.Toggle(player);
+        return Changed.InvokeAsync();
+    }
+}

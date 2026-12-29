@@ -122,10 +122,14 @@ public static class EntityMapper
         ForEffect = entity.ForEffect,
         AgainstEffect = entity.AgainstEffect,
         ExpansionIdentifier = entity.ExpansionIdentifier,
-        RemovedByIdentifiers = entity.RemovedBy.Select(x => x.Identifier).ToList()
+        RemovedByIdentifiers = entity.RemovedBy.Select(x => x.Identifier).ToList(),
+        Points = entity.Points.OrderBy(x => x.Moment).ThenBy(x => x.Target).Select(x => new DTM.AgendaPoints
+        {
+            When = (DTM.AgendaMoment)x.Moment, Target = (DTM.AgendaTarget)x.Target, Points = x.Points
+        }).ToList()
     };
 
-    /// <remarks>The expansions that remove it must be looked up and set by the caller</remarks>
+    /// <remarks>The expansions that remove it, and the points, must be checked and set by the caller</remarks>
     public static DBM.Agenda ToEntity(this DTPost.Agenda model) => new()
     {
         Name = model.Name,
@@ -137,7 +141,7 @@ public static class EntityMapper
         ExpansionIdentifier = model.ExpansionIdentifier
     };
 
-    /// <remarks>The expansions that remove it must be looked up and set by the caller</remarks>
+    /// <remarks>The expansions that remove it, and the points, must be checked and set by the caller</remarks>
     public static void ApplyTo(this DTM.Agenda model, DBM.Agenda entity)
     {
         entity.Name = model.Name;
@@ -287,7 +291,9 @@ public static class EntityMapper
         Events = entity.Events.OrderBy(x => x.Number).Select(x => new DTM.CompanionEvent(x.Number,
             (DTM.CompanionEventKind)x.Kind, x.PersonIdentifier, x.Value, x.Text,
             (DTM.PointSource?)x.Source, x.ObjectiveIdentifier, x.UtcTime, x.AgendaIdentifier,
-            (DTM.AgendaType?)x.AgendaType, x.Elected, x.SupporterIdentifier)).ToList()
+            (DTM.AgendaType?)x.AgendaType, x.Elected, x.SupporterIdentifier,
+            x.Awards.Count == 0 ? null : x.Awards.OrderBy(y => y.PersonIdentifier)
+                .Select(y => new DTM.PointAward(y.PersonIdentifier, y.Points)).ToList())).ToList()
     };
     #endregion
 
