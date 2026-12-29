@@ -1,0 +1,42 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject IJSRuntime JS
+
+@* Covers the whole TV, as the text on several cards could not be read next to anything else *@
+<div class="tv-factions">
+    @foreach (var player in Players)
+    {
+        var faction = player.Player.Faction!;
+        <div @key="faction.Identifier" class="tv-faction-card" style="@($"--player: {player.Player.Colour?.Hex ?? "gray"}")">
+            <div class="tv-faction-picture">
+                <img onload="tvCards.fit()" src="@FactionReferenceCardHelper.GetFactionReferenceCard(faction.Identifier)" alt="@($"Reference card of {faction.Name}")"/>
+                @* Over the portrait, as there is no text there and the card has the name of the faction *@
+                <b class="tv-faction-player">@player.Person.Name</b>
+            </div>
+        </div>
+    }
+</div>
+
+@code
+{
+    /// <summary>Those whose faction has its card shown</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CompanionPlayerState> Players { get; set; } = [];
+
+    private int _fitted;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Cards that are added also do this once they have loaded, but not those that make room by going away
+        if (_fitted == Players.Count) return;
+
+        _fitted = Players.Count;
+        try
+        {
+            await JS.InvokeVoidAsync("tvCards.fit");
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // They are still shown, only not as large as they could be
+        }
+    }
+}

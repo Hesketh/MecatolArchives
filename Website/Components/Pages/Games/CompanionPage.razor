@@ -97,6 +97,9 @@ else
                     <CompanionPlayers State="State" Times="Times" InProgress="InProgress"/>
                     <CompanionPoints State="State"/>
                     break;
+                case Tab.Factions:
+                    <CompanionFactions PlayIdentifier="Companion.PlayIdentifier" State="State"/>
+                    break;
                 case Tab.Objectives:
                     <CompanionBoard State="State"/>
                     break;
@@ -116,6 +119,7 @@ else
         <nav class="player-tabs">
             @TabButton(Tab.Turn, Icons.Material.Filled.TouchApp)
             @TabButton(Tab.Players, Icons.Material.Filled.Groups)
+            @TabButton(Tab.Factions, Icons.Material.Filled.Flag)
             @TabButton(Tab.Objectives, Icons.Material.Filled.Stars)
             @TabButton(Tab.Laws, Icons.Material.Filled.Gavel)
             @TabButton(Tab.Map, Icons.Material.Filled.Map)
@@ -129,6 +133,7 @@ else
     {
         Turn,
         Players,
+        Factions,
         Objectives,
         Laws,
         Map

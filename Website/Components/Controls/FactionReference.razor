@@ -1,0 +1,45 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Components.Dialogs
+@using Hesketh.MecatolArchives.Website.Helpers
+@inject IDialogService DialogService
+
+@* Leads to the reference card of a faction, or straight to its page on the wiki if it does not have one *@
+@if (HasCard)
+{
+    <button type="button" class="@Class" @onclick="Open"
+            data-card-zoom="@(Hover ? FactionReferenceCardHelper.GetFactionReferenceCard(Faction.Identifier) : null)">@Content</button>
+}
+else if (!string.IsNullOrEmpty(Faction.Link))
+{
+    <a class="@Class" href="@Faction.Link" target="_blank" rel="noopener">@Content</a>
+}
+else
+{
+    <span class="@PlainClass">@Content</span>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public Faction Faction { get; set; } = null!;
+    [Parameter, EditorRequired] public bool HasCard { get; set; }
+
+    /// <summary>Whether to also show the card while the mouse is over it</summary>
+    [Parameter] public bool Hover { get; set; }
+
+    [Parameter] public string Class { get; set; } = "faction-reference";
+
+    /// <summary>For when there is nothing to open</summary>
+    [Parameter] public string? PlainClass { get; set; }
+
+    /// <summary>The name of the faction, unless given</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private RenderFragment Content => ChildContent ?? (@<text>@Faction.Name</text>);
+
+    private Task Open()
+    {
+        return DialogService.ShowAsync<FactionCardDialog>(Faction.Name,
+            new DialogParameters<FactionCardDialog> { { x => x.Faction, Faction } },
+            new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true });
+    }
+}

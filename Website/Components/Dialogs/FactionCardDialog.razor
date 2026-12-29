@@ -1,0 +1,20 @@
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+
+@* Made to cover the screen, so that the text on the card can be read *@
+<MudDialog>
+    <DialogContent>
+        <div class="faction-card">
+            <img src="@FactionReferenceCardHelper.GetFactionReferenceCard(Faction.Identifier)" alt="@($"Reference card of {Faction.Name}")"/>
+            @if (!string.IsNullOrEmpty(Faction.Link))
+            {
+                <MudLink Href="@Faction.Link" Target="_blank" rel="noopener">@Faction.Name on the wiki</MudLink>
+            }
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code
+{
+    [Parameter, EditorRequired] public Faction Faction { get; set; } = null!;
+}

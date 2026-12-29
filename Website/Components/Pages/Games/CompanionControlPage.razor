@@ -10,7 +10,7 @@
 @inject CompanionCatalogueLoader CatalogueLoader
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
-@inject TvMaps TvMaps
+@inject TvDisplays TvDisplays
 
 @* Runs a whole game from a tablet. Everything fits on a landscape screen, and nothing that is known has to be typed in. *@
 <PageTitle>Control</PageTitle>
@@ -86,6 +86,9 @@ else
                     break;
                 case Tab.Laws:
                     <LawsPanel State="State" Catalogue="_catalogue" CanChange="CanChange" Act="Act"/>
+                    break;
+                case Tab.Factions:
+                    <CompanionFactions PlayIdentifier="Companion.PlayIdentifier" State="State" IsControl="true"/>
                     break;
                 case Tab.History:
                     <div class="history">
@@ -164,16 +167,17 @@ else
                 @TabButton(Tab.Objectives, $"Objectives ({State.Objectives.Count})")
                 @TabButton(Tab.Laws, $"Laws ({State.Laws.Count})")
                 @TabButton(Tab.Points, "Points")
+                @TabButton(Tab.Factions, "Factions")
                 @TabButton(Tab.History, "History")
             </nav>
             <span class="control-last">@LastDescription</span>
             @{
-                var mapShown = TvMaps.IsShown(Companion.PlayIdentifier);
+                var mapShown = TvDisplays.IsMapShown(Companion.PlayIdentifier);
                 var mapTitle = !_catalogue.HasMap ? "This game does not have a map" : mapShown ? "Hide the map on the TV" : "Show the map on the TV";
             }
             <button type="button" class="@($"key {(mapShown ? "key-on" : null)}")" disabled="@(!_catalogue.HasMap && !mapShown)" title="@mapTitle"
                     aria-label="Map on the TV" aria-pressed="@(mapShown ? "true" : "false")"
-                    @onclick="@(() => TvMaps.Show(Companion.PlayIdentifier, !mapShown))"><MudIcon Icon="@Icons.Material.Filled.Map"/></button>
+                    @onclick="@(() => TvDisplays.ShowMap(Companion.PlayIdentifier, !mapShown))"><MudIcon Icon="@Icons.Material.Filled.Map"/></button>
             <a class="key" href="@($"companion/{Companion.PlayerLink}/tv")" target="_blank" title="TV display" aria-label="TV display"><MudIcon Icon="@Icons.Material.Filled.Tv"/></a>
             <button type="button" class="key" title="Share with players" aria-label="Share with players" @onclick="Share"><MudIcon Icon="@Icons.Material.Filled.QrCode2"/></button>
         </footer>
@@ -188,6 +192,7 @@ else
         Objectives,
         Laws,
         Points,
+        Factions,
         History
     }
 
@@ -208,18 +213,18 @@ else
 
     protected override Task OnInitializedAsync()
     {
-        TvMaps.Changed += ShowMapChange;
+        TvDisplays.Changed += ShowTvChange;
         return base.OnInitializedAsync();
     }
 
     public override void Dispose()
     {
-        TvMaps.Changed -= ShowMapChange;
+        TvDisplays.Changed -= ShowTvChange;
         base.Dispose();
     }
 
     // The game can be controlled from more than one device
-    private void ShowMapChange()
+    private void ShowTvChange()
     {
         _ = InvokeAsync(StateHasChanged);
     }

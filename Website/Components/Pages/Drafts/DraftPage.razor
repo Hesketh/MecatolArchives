@@ -10,6 +10,7 @@
 @inject DraftClient DraftClient
 @inject CompanionClient CompanionClient
 @inject TileClient TileClient
+@inject FactionClient FactionClient
 @inject IPreferenceStore Preferences
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
@@ -105,7 +106,20 @@ else
                     <td>@player.Name</td>
                     @foreach (var category in _draft.Categories)
                     {
-                        <td>@(_draft.PickOf(player.Identifier, category) is { } pick ? Describe(pick) : "-")</td>
+                        <td>
+                            @if (_draft.PickOf(player.Identifier, category) is not { } pick)
+                            {
+                                <text>-</text>
+                            }
+                            else if (category == DraftCategory.Faction && _draft.Factions.FirstOrDefault(x => x.Identifier == pick.FactionIdentifier) is { } picked)
+                            {
+                                @Reference(picked)
+                            }
+                            else
+                            {
+                                @Describe(pick)
+                            }
+                        </td>
                     }
                 </tr>
             }
@@ -211,14 +225,7 @@ else
                 <MudItem @key="faction.Identifier" xs="12" sm="6" md="4">
                     <div class="@($"d-flex align-center gap-2 {(taken == null ? null : "draft-taken")}")" style="min-height: 44px">
                         <img src="@FactionIconHelper.GetFactionIcon(faction.Identifier)" alt="" width="32" height="32" loading="lazy" style="object-fit: contain"/>
-                        @if (string.IsNullOrEmpty(faction.Link))
-                        {
-                            <MudText>@faction.Name</MudText>
-                        }
-                        else
-                        {
-                            <MudLink Href="@faction.Link" Target="_blank" rel="noopener">@faction.Name</MudLink>
-                        }
+                        <MudText>@Reference(faction)</MudText>
                         <MudSpacer/>
                         @PickButton(taken, DraftCategory.Faction, 0, faction)
                     </div>
@@ -237,6 +244,7 @@ else
 
     private readonly CancellationTokenSource _closed = new();
     private IReadOnlyDictionary<string, TileDetails> _details = new Dictionary<string, TileDetails>();
+    private HashSet<Guid> _referenceCards = [];
     private Draft? _draft;
 
     // Only for admins, once the game has started
@@ -273,6 +281,7 @@ else
         _loading = Snackbar.TryAsync(async () =>
         {
             _details = await TileClient.GetDetailsAsync();
+            _referenceCards = (await FactionClient.GetReferenceCardsAsync()).ToHashSet();
             await Load();
         }, "Could not load the draft");
         await _loading;
@@ -411,6 +420,11 @@ else
     {
         _me = identifier;
         await Preferences.SetPreferenceAsync<Guid?>(PreferenceKey, identifier);
+    }
+
+    private RenderFragment Reference(Faction faction)
+    {
+        return @<FactionReference Faction="faction" HasCard="@_referenceCards.Contains(faction.Identifier)" Hover="true"/>;
     }
 
     private RenderFragment PickButton(Person? taken, DraftCategory category, int value, Faction? faction = null)

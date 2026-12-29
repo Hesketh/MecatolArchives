@@ -14,7 +14,7 @@
 @inject PublicObjectiveClient PublicObjectiveClient
 @inject AgendaClient AgendaClient
 @inject SharedCompanions SharedCompanions
-@inject TvMaps TvMaps
+@inject TvDisplays TvDisplays
 @inject IJSRuntime JS
 
 @* The most important things about a game, for a screen next to the table. Nothing can be changed from it. *@
@@ -34,7 +34,7 @@ else
     // For the whole phase, so that nothing moves between its two agendas
     var voting = InProgress && _state.Phase == CompanionPhase.Agenda;
     <div class="@($"tv {(popped ? "tv-popped" : null)} {(voting ? "tv-voting" : null)} {(_state.Laws.Count > 0 ? "tv-with-laws" : null)} {(_state.CardsPerPlayer > 1 ? "tv-few" : _state.Players.Count > 6 ? "tv-many" : null)}")">
-        @if (TvMaps.IsShown(_companion.PlayIdentifier))
+        @if (TvDisplays.IsMapShown(_companion.PlayIdentifier))
         {
             @* Instead of the board, so that the players and their points can still be seen *@
             <div class="tv-map"><CompanionMap PlayIdentifier="_companion.PlayIdentifier"/></div>
@@ -186,6 +186,12 @@ else
             </div>
         </div>
     </div>
+    var factions = TvDisplays.FindFactions(_companion.PlayIdentifier);
+    var withCards = _state.Players.Where(x => x.Player.Faction is { } faction && factions.Contains(faction.Identifier)).ToList();
+    @if (withCards.Count > 0)
+    {
+        <TvFactionCards Players="withCards"/>
+    }
     @* Also when the game was opened from the list of games, as that is how the app for TVs gets here. Anybody can see it there,
        but only for as long as it is being shared. *@
     @if (SharedCompanions.Find(_companion.PlayIdentifier) is { } shared)
@@ -251,7 +257,7 @@ else
     protected override Task OnInitializedAsync()
     {
         SharedCompanions.Changed += ShowChosen;
-        TvMaps.Changed += ShowChosen;
+        TvDisplays.Changed += ShowChosen;
         return CheckAsync();
     }
 
@@ -286,7 +292,7 @@ else
     public void Dispose()
     {
         SharedCompanions.Changed -= ShowChosen;
-        TvMaps.Changed -= ShowChosen;
+        TvDisplays.Changed -= ShowChosen;
         _closed.Cancel();
         _closed.Dispose();
     }

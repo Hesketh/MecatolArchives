@@ -485,6 +485,76 @@
     filter: drop-shadow(0 4px 12px black);
 }
 
+/* The reference card of a faction. How high it can be depends on where it is shown. */
+.tile-zoom.tile-zoom-card {
+    width: auto;
+}
+
+.tile-zoom.tile-zoom-card img {
+    width: auto;
+    max-width: min(900px, 96vw);
+}
+
+/* The name of a faction, which opens its card or its page on the wiki */
+.faction-reference {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-primary);
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.faction-reference:hover, .faction-reference:focus-visible {
+    text-decoration: underline;
+}
+
+/* As large as fits in a dialog that covers the screen, with the link below it */
+.faction-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 16px;
+}
+
+.faction-card {
+    --card-height: calc(100vh - 150px);
+    --card-height: calc(100dvh - 150px);
+}
+
+/* Reference cards are 12 wide for every 7 high. They are enlarged as well, as their text is small. */
+.faction-card img {
+    width: min(100%, var(--card-height) * 12 / 7);
+    max-height: var(--card-height);
+    object-fit: contain;
+}
+
+/* A phone on its side, where there is only room for the card and the link. The card has the name of the faction. */
+@media (max-height: 500px) {
+    .mud-dialog:has(.faction-card) .mud-dialog-title {
+        padding: 0;
+    }
+
+    .mud-dialog:has(.faction-card) .mud-dialog-title > :not(button) {
+        display: none;
+    }
+
+    .mud-dialog:has(.faction-card) .mud-dialog-content {
+        margin: 0;
+        padding: 6px 0 0;
+    }
+
+    .faction-card {
+        --card-height: calc(100vh - 42px);
+        --card-height: calc(100dvh - 42px);
+        gap: 4px;
+        padding: 0;
+    }
+}
+
 /* Covers the page, so that tapping anywhere closes it */
 .tile-zoom.tile-zoom-open.tile-zoom-tapped {
     display: flex;

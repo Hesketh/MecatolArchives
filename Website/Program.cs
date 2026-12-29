@@ -15,7 +15,7 @@ builder.Services.AddTransient<IPreferenceStore, LocalStoragePreferenceStore>();
 builder.Services.AddScoped<BeforeLogin>();
 builder.Services.AddTransient<CompanionCatalogueLoader>();
 builder.Services.AddSingleton<SharedCompanions>();
-builder.Services.AddSingleton<TvMaps>();
+builder.Services.AddSingleton<TvDisplays>();
 
 var apiUrl = builder.Configuration.GetValue<string>("APIUrl");
 if (string.IsNullOrEmpty(apiUrl))

@@ -706,6 +706,44 @@ html, body {
     margin-top: 4px;
 }
 
+/* The factions in the game, two beside each other on a tablet and one on a phone */
+.factions {
+    display: grid;
+    flex: 1;
+    align-content: start;
+    grid-auto-rows: minmax(56px, 88px);
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.faction {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+}
+
+.faction-open {
+    flex: 1;
+    justify-content: flex-start;
+    min-width: 0;
+    text-align: start;
+}
+
+.faction-open img {
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+.faction-open small {
+    display: block;
+}
+
+.faction-plain {
+    cursor: default;
+}
+
 .history {
     display: grid;
     flex: 1;
@@ -971,6 +1009,13 @@ html, body {
     font-size: 0.85rem;
     opacity: 0.65;
     cursor: pointer;
+}
+
+/* So that the longest name fits when it is bold */
+@media (max-width: 420px) {
+    .player-tab {
+        font-size: 0.72rem;
+    }
 }
 
 .player-tab-on {

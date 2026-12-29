@@ -1,0 +1,74 @@
+@using Hesketh.MecatolArchives.API.Client.Clients
+@using Hesketh.MecatolArchives.API.Data
+@using Hesketh.MecatolArchives.Website.Helpers
+@using Hesketh.MecatolArchives.Website.Services
+@inject FactionClient FactionClient
+@inject TvDisplays TvDisplays
+
+@* The factions in a game, whose reference cards can be opened and, from the control page, shown on the TV *@
+@if (_message != null)
+{
+    <div class="message">@_message</div>
+}
+else
+{
+    var shown = TvDisplays.FindFactions(PlayIdentifier);
+    <div class="factions">
+        @foreach (var player in State.Players)
+        {
+            @if (player.Player.Faction is { } faction)
+            {
+                var hasCard = _cards.Contains(faction.Identifier);
+                var onTv = shown.Contains(faction.Identifier);
+                <div @key="player.Identifier" class="faction" style="@($"--player: {player.Player.Colour?.Hex ?? "gray"}")">
+                    <FactionReference Faction="faction" HasCard="hasCard" Class="key key-player faction-open" PlainClass="key key-player faction-open faction-plain">
+                        <img src="@FactionIconHelper.GetFactionIcon(faction.Identifier)" alt="" width="36" height="36"/>
+                        <span>@faction.Name<small>@player.Person.Name</small></span>
+                    </FactionReference>
+                    @if (IsControl)
+                    {
+                        <button type="button" class="@($"key {(onTv ? "key-on" : null)}")" disabled="@(!hasCard && !onTv)"
+                                title="@(!hasCard ? "This faction does not have a reference card" : onTv ? "Hide the card on the TV" : "Show the card on the TV")"
+                                aria-label="@($"{faction.Name} on the TV")" aria-pressed="@(onTv ? "true" : "false")"
+                                @onclick="@(() => TvDisplays.ToggleFaction(PlayIdentifier, faction.Identifier))"><MudIcon Icon="@Icons.Material.Filled.Tv"/></button>
+                    }
+                </div>
+            }
+        }
+    </div>
+    @if (IsControl)
+    {
+        <div class="step-foot">
+            <button type="button" class="key" disabled="@(shown.Count == 0)" @onclick="@(() => TvDisplays.ShowFactions(PlayIdentifier, []))">Hide cards on the TV</button>
+            <button type="button" class="key key-main" disabled="@(Available.All(shown.Contains))" @onclick="@(() => TvDisplays.ShowFactions(PlayIdentifier, Available))">Show all on the TV</button>
+        </div>
+    }
+}
+
+@code
+{
+    [Parameter, EditorRequired] public Guid PlayIdentifier { get; set; }
+    [Parameter, EditorRequired] public CompanionState State { get; set; } = null!;
+
+    /// <summary>Whether what is on the TV can be chosen</summary>
+    [Parameter] public bool IsControl { get; set; }
+
+    private HashSet<Guid> _cards = [];
+    private string? _message = "Loading the factions";
+
+    /// <summary>The factions in the game that have a card</summary>
+    private IEnumerable<Guid> Available => State.Players.Select(x => x.Player.Faction?.Identifier).OfType<Guid>().Where(_cards.Contains);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _cards = (await FactionClient.GetReferenceCardsAsync()).ToHashSet();
+            _message = null;
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _message = "Could not load the factions";
+        }
+    }
+}
